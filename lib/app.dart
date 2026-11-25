@@ -10,6 +10,7 @@ import 'features/saved.dart';
 import 'features/challenge.dart';
 import 'features/routes.dart';
 import 'features/weather.dart';
+import 'i18n/i18n.dart';
 import 'ui/common.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
@@ -26,13 +27,17 @@ class OreumApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final choice = ref.watch(themeControllerProvider);
-    final theme = buildOreumTheme(choice);
+    final i18n = ref.watch(i18nProvider);
+    final locale = ref.watch(localeProvider);
+    final theme = buildOreumTheme(choice, languageCode: locale.code);
     return MaterialApp(
       title: '오름잇 · OREUM IT',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('ko'),
-      supportedLocales: const [Locale('ko')],
+      locale: locale.flutterLocale,
+      supportedLocales: AppLocale.supportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) =>
+          I18nScope(i18n: i18n, child: child ?? const SizedBox.shrink()),
       theme: theme,
       darkTheme: theme,
       themeMode: choice.isDark ? ThemeMode.dark : ThemeMode.light,

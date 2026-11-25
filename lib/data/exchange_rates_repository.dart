@@ -23,6 +23,11 @@ class ExchangeRatesRepository extends ChangeNotifier
   final DateTime Function() _now;
   KrwRates? _rates;
   bool _loading = false;
+  bool _fetched = false;
+
+  /// Whether this session already asked the server (home-currency.ts
+  /// `fetched`): rates kept without the chosen currency are re-fetched once.
+  bool get fetched => _fetched;
 
   @override
   KrwRates? get value => _rates;
@@ -50,6 +55,7 @@ class ExchangeRatesRepository extends ChangeNotifier
       }
     }
     _loading = true;
+    _fetched = true;
     try {
       final result = ExchangeRatesResult(
         asMap(await _api.get('/exchange-rates')),

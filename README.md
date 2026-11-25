@@ -50,6 +50,8 @@ flutter run -d <device-id> --dart-define=API_BASE_URL=https://your-backend.examp
 - `lib/core/kst.dart` — 제주(KST) 날짜·분·요일, UTC 날짜 계산, 30초 시계. `lib/core/cache/memo_store.dart` — TTL·중복 요청 합치기 캐시.
 - `lib/data/` — 장소·날씨·메타·기상청·혼잡·환율·설정·공공자료 허브·정적 JSON 저장소와 Riverpod 공급자(`providers.dart`), `lib/data/static/` 우도·부속섬 배편·출발지.
 - `lib/models/` — `src/shared/types.ts`에서 옮긴 모델(관대한 변환기 `json.dart`). `lib/stores/` — 담은 코스(`oreum-course-draft`)·관심 장소(`oreum-course-marks`)·공공자료 장소(`oreum-hub-places-v1`)·충전소 좌표 보정·검색 규칙.
+- `lib/i18n/` — 웹과 같은 9개 화면 언어(ko·en·ja·zh·zh-TW·yue·th·id·ms, `oreum-locale`). 한국어 문구가 번역 키입니다: `context.t('코스 빌더')`, `ref.watch(translatorProvider)`, BuildContext 없이 `t()`. 찾는 순서는 사전 → 자동 번역 캐시 → (광둥어만) 번체 → 영어 → 한국어 키이며, 결과의 원화에 자국 통화 어림값(`oreum-display-currency`, 환율 `GET /api/exchange-rates`)을 붙입니다. 사전 16개(`assets/i18n/*.json`, zh-TW·places.zh-TW·places.yue는 웹이 OpenCC로 만든 파일)는 앱에 들어 있고, 실행 중 `https://www.oreumit.com/assets/i18n/`에서 ETag로 새로 받아 기기에 보관합니다. 사전에 없는 문구는 `POST /api/translate`(서버의 유료 엔진)로 200개씩 묶어 번역해 `oreum-mt-<언어>`에 3000개까지 남깁니다.
+- `lib/auth/` — Supabase 로그인 기반(화면 없음): 세션(Keychain/Keystore 보관, PKCE), 이메일·비밀번호와 인증코드 가입, Google·카카오·네이버(`custom:naver`)·LINE(`custom:line`·`-tw`·`-th`) 로그인과 계정 연결, `memberHeaders`(계정이 바뀌면 '로그인 후 이용해 주세요.'), 로그인 후 돌아갈 곳(30분), 네이버 프로필 채우기, 헤더 별명. 앱 콜백 주소 `kr.oreumit.app://auth-callback`은 Supabase Auth 허용 목록에 관리자가 추가해야 합니다.
 - `lib/theme/` — `index.html`과 같은 색 토큰(`OreumTokens`), 글자 크기, 기준 너비, 화면 모드 컨트롤러.
 - 글꼴: `assets/fonts/PretendardVariable.ttf`(Pretendard v1.3.9, SIL OFL 1.1 — `assets/fonts/Pretendard-LICENSE.txt`). 사진 출처는 `assets/images/CREDITS.md`.
 

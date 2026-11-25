@@ -1,0 +1,331 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/api/api_config.dart';
+import '../data/config_repository.dart';
+import 'auth_controller.dart';
+import 'social_auth.dart';
+import 'supabase_bootstrap.dart';
+
+/// [SocialAuthBackend] over the Supabase SDK. Custom providers
+/// (`custom:naver`, `custom:line*`) go through `OAuthProvider('custom:…')`,
+/// which the SDK sends unchanged (the PKCE verifier is stored by the SDK, so
+/// the callback exchange works for them too).
+class GoTrueSocialBackend implements SocialAuthBackend {
+  GoTrueSocialBackend(this.auth);
+  final GoTrueClient auth;
+
+  @override
+  Future<SocialUser?> verifiedUser() async {
+    final user = (await auth.getUser()).user;
+    if (user == null) return null;
+    return (
+      id: user.id,
+      identities: [
+        for (final i in user.identities ?? const <UserIdentity>[]) i.provider,
+      ],
+    );
+  }
+
+  @override
+  Future<String?> sessionUserId() async => auth.currentSession?.user.id;
+
+  @override
+  Future<String> signInUrl(
+    SocialProvider provider, {
+    required String redirectTo,
+    required Map<String, String> queryParams,
+  }) async {
+    final res = await auth.getOAuthSignInUrl(
+      provider: OAuthProvider(provider.id),
+      redirectTo: redirectTo,
+      queryParams: queryParams,
+    );
+    return res.url;
+  }
+
+  @override
+  Future<String> linkUrl(
+    SocialProvider provider, {
+    required String redirectTo,
+    required Map<String, String> queryParams,
+  }) async {
+    try {
+      final res = await auth.getLinkIdentityUrl(
+        OAuthProvider(provider.id),
+        redirectTo: redirectTo,
+        queryParams: queryParams,
+      );
+      return res.url;
+    } on AuthException catch (e) {
+      throw SocialAuthException(e.code ?? e.message);
+    }
+  }
+}
+
+/// Opens a URL for the OAuth round trip.
+typedef UrlOpener = Future<bool> Function(Uri url, SocialProvider provider);
+
+Future<bool> _defaultOpen(Uri url, SocialProvider provider) {
+  // Google refuses embedded web views: use the external browser on Android
+  // (same rule as supabase_flutter).
+  final external =
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      provider == SocialProvider.google;
+  return launchUrl(
+    url,
+    mode: external
+        ? LaunchMode.externalApplication
+        : LaunchMode.platformDefault,
+    webOnlyWindowName: '_self',
+  );
+}
+
+/// Social sign-in / identity linking (client/features/auth/SocialAuth.tsx,
+/// without the UI): which providers are on, starting an attempt (persisted
+/// in prefs `oreum-social-attempt`, 30 min), and classifying the callback.
+class SocialAuthService extends ChangeNotifier {
+  SocialAuthService({
+    required AuthController auth,
+    SharedPreferences? prefs,
+    ConfigRepository? config,
+    SocialAuthBackend? backend,
+    http.Client? client,
+    UrlOpener? open,
+    Stream<Uri>? links,
+    DateTime Function()? clock,
+    this.callbackWait = const Duration(seconds: 15),
+  }) : _authController = auth,
+       _prefs = prefs,
+       _config = config,
+       _backend =
+           backend ??
+           (auth.auth != null ? GoTrueSocialBackend(auth.auth!) : null),
+       _client = client ?? http.Client(),
+       _open = open ?? _defaultOpen,
+       _now = clock ?? DateTime.now {
+    _linkSub = links?.listen(handleLink);
+  }
+
+  /// Listens to app links (native) for the callback.
+  factory SocialAuthService.withAppLinks({
+    required AuthController auth,
+    SharedPreferences? prefs,
+    ConfigRepository? config,
+  }) => SocialAuthService(
+    auth: auth,
+    prefs: prefs,
+    config: config,
+    links: kIsWeb ? null : AppLinks().uriLinkStream,
+  );
+
+  final AuthController _authController;
+  final SharedPreferences? _prefs;
+  final ConfigRepository? _config;
+  final SocialAuthBackend? _backend;
+  final http.Client _client;
+  final UrlOpener _open;
+  final DateTime Function() _now;
+  final Duration callbackWait;
+  StreamSubscription<Uri>? _linkSub;
+  bool _disposed = false;
+
+  Map<SocialProvider, bool>? _providers;
+  bool _settingsError = false;
+  SocialProvider? _busy;
+  String _error = '';
+  String _message = '';
+  SocialReturn? _lastReturn;
+
+  /// Null until loaded.
+  Map<SocialProvider, bool>? get providers => _providers;
+  bool get settingsError => _settingsError;
+  SocialProvider? get busy => _busy;
+
+  /// i18n keys for the last outcome.
+  String get error => _error;
+  String get message => _message;
+  SocialReturn? get lastReturn => _lastReturn;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  void clearMessages() {
+    _error = '';
+    _message = '';
+    _notify();
+  }
+
+  /// Loads provider switches: Supabase /auth/v1/settings (10 s) OR'ed with
+  /// /api/config for the custom ones. A failure sets [settingsError] (the UI
+  /// offers '로그인 옵션 다시 불러오기').
+  Future<void> loadProviders() async {
+    _settingsError = false;
+    _notify();
+    try {
+      final res = await _client
+          .get(
+            Uri.parse('${ApiConfig.supabaseUrl}/auth/v1/settings'),
+            headers: {'apikey': ApiConfig.supabasePublishableKey},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw StateError('HTTP ${res.statusCode}');
+      }
+      final settings = jsonDecode(utf8.decode(res.bodyBytes));
+      final cfg = await _config?.getOrNull();
+      _providers = providerAvailability(settings, cfg);
+    } catch (_) {
+      _settingsError = true;
+    }
+    _notify();
+  }
+
+  /// The pending attempt (null when none or expired).
+  SocialAttempt? readAttempt() {
+    try {
+      return SocialAttempt.decode(
+        _prefs?.getString(SocialAttempt.prefKey),
+        now: _now(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _clearAttempt() {
+    try {
+      _prefs?.remove(SocialAttempt.prefKey);
+    } catch (_) {}
+  }
+
+  /// Starts sign-in (signed out) or linking (signed in) with [provider] and
+  /// opens the provider page. Ignored while busy or when the provider is off.
+  Future<void> start(SocialProvider provider, {bool disabled = false}) async {
+    if (disabled || _busy != null || _providers?[provider] != true) return;
+    final backend = _backend;
+    _busy = provider;
+    _error = '';
+    _message = '';
+    _notify();
+    try {
+      if (backend == null) throw const SocialAuthException('not_ready');
+      final attempt = SocialAttempt(
+        provider: provider,
+        owner: _authController.userId,
+        startedAt: _now().millisecondsSinceEpoch,
+      );
+      await _prefs?.setString(SocialAttempt.prefKey, attempt.encode());
+      final url = await beginSocialAuth(
+        backend,
+        provider,
+        attempt.owner,
+        AuthRedirect.url,
+      );
+      final opened = await _open(Uri.parse(url), provider);
+      if (!opened) throw const SocialAuthException('launch_failed');
+      // Busy stays set on the web (the page navigates away); on devices the
+      // browser returns through the deep link.
+      if (!kIsWeb) {
+        _busy = null;
+        _notify();
+      }
+    } catch (e) {
+      _clearAttempt();
+      final code = e is SocialAuthException
+          ? e.code
+          : e is AuthException
+          ? (e.code ?? e.message)
+          : null;
+      _error = SocialAuthMessages.forStartError(code);
+      _busy = null;
+      _notify();
+    }
+  }
+
+  /// Handles an incoming link; non-callback links are ignored.
+  Future<void> handleLink(Uri uri) async {
+    if (!AuthRedirect.isCallback(uri)) return;
+    await finishCallback(failed: AuthRedirect.isFailure(uri));
+  }
+
+  /// Classifies the return from the provider (SocialAuth.tsx finish()). The
+  /// SDK exchanges the code itself; this waits for that auth event, then
+  /// checks the user with the server.
+  Future<SocialReturn?> finishCallback({bool failed = false}) async {
+    final attempt = readAttempt();
+    if (attempt == null) {
+      if (failed) {
+        _error = SocialAuthMessages.failed;
+        _notify();
+      }
+      return null;
+    }
+    SocialReturn result;
+    try {
+      if (failed) throw const SocialAuthException('oauth_failed');
+      final backend = _backend;
+      if (backend == null) throw const SocialAuthException('not_ready');
+      Future<SocialReturn> check() async {
+        final user = await backend.verifiedUser();
+        return socialReturnResult(attempt, user?.id, user?.identities);
+      }
+
+      // The SDK may already have exchanged the code (web start-up); if not,
+      // wait for its auth event and check again.
+      result = _authController.userId != null
+          ? await check().catchError((_) => SocialReturn.failed)
+          : SocialReturn.failed;
+      if (result == SocialReturn.failed) {
+        await _waitForAuthEvent();
+        result = await check();
+      }
+    } catch (_) {
+      result = SocialReturn.failed;
+    } finally {
+      _clearAttempt();
+    }
+    _lastReturn = result;
+    if (result == SocialReturn.mismatch || result == SocialReturn.failed) {
+      _error = SocialAuthMessages.forReturn(result);
+    } else {
+      _message = SocialAuthMessages.forReturn(result);
+    }
+    _busy = null;
+    _notify();
+    return result;
+  }
+
+  /// Waits for the next auth state change (the SDK's code exchange), at most
+  /// [callbackWait].
+  Future<void> _waitForAuthEvent() async {
+    final c = Completer<void>();
+    void done() {
+      if (!c.isCompleted) c.complete();
+    }
+
+    _authController.addListener(done);
+    try {
+      await c.future.timeout(callbackWait, onTimeout: () {});
+    } finally {
+      _authController.removeListener(done);
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _linkSub?.cancel();
+    _client.close();
+    super.dispose();
+  }
+}

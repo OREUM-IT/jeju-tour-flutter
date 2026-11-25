@@ -309,6 +309,38 @@ class ApiClient {
     );
   }
 
+  /// Like [request], but returns the whole envelope for routes that put
+  /// fields next to `data` (POST /member/profile/naver → `updated`). Errors
+  /// follow the same envelope rules.
+  Future<Map<String, dynamic>> requestEnvelope(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+    Duration? timeout,
+    CancelToken? cancel,
+    ApiAuth auth = ApiAuth.auto,
+  }) async {
+    final h = <String, String>{'Accept': 'application/json', ...?headers};
+    Uint8List? bytes;
+    if (body != null) {
+      h.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');
+      bytes = utf8.encode(body is String ? body : jsonEncode(body));
+    }
+    final response = await _send(
+      method,
+      path,
+      headers: h,
+      bytes: bytes,
+      timeout: timeout,
+      cancel: cancel,
+      auth: auth,
+    );
+    final decoded = _decodeJson(response.bodyBytes);
+    envelopeData(response.statusCode, decoded);
+    return Map<String, dynamic>.from(decoded as Map);
+  }
+
   /// `{success:true,data}` → data; anything else → [ApiException].
   static dynamic parseEnvelope(int status, List<int> bodyBytes) =>
       envelopeData(status, _decodeJson(bodyBytes));
