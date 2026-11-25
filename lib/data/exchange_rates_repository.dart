@@ -1,0 +1,76 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/api/api_client.dart';
+import '../models/exchange.dart';
+import '../models/json.dart';
+
+/// Approximate KRW rates for home-currency annotations
+/// (client/lib/home-currency.ts ensureRates): cached 12 h in prefs
+/// 'oreum-krw-rates'. A failure leaves only won amounts on screen.
+class ExchangeRatesRepository extends ChangeNotifier
+    implements ValueListenable<KrwRates?> {
+  ExchangeRatesRepository(this._api, this._prefs, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now;
+
+  static const key = 'oreum-krw-rates';
+  static const ttl = Duration(hours: 12);
+
+  final ApiClient _api;
+  final SharedPreferences _prefs;
+  final DateTime Function() _now;
+  KrwRates? _rates;
+  bool _loading = false;
+
+  @override
+  KrwRates? get value => _rates;
+  Map<String, double>? get perUnit => _rates?.perUnit;
+  String get basisDate => _rates?.basisDate ?? '';
+
+  KrwRates? _cachedRates() {
+    try {
+      final s = _prefs.getString(key);
+      final c = s == null ? null : KrwRates.fromJson(jsonDecode(s));
+      if (c != null && _now().difference(c.at) < ttl) return c;
+    } catch (_) {}
+    return null;
+  }
+
+  /// Loads once; [fresh] skips the cached copy and asks the server.
+  Future<void> ensure({bool fresh = false}) async {
+    if ((_rates != null && !fresh) || _loading) return;
+    if (!fresh) {
+      final c = _cachedRates();
+      if (c != null) {
+        _rates = c;
+        notifyListeners();
+        return;
+      }
+    }
+    _loading = true;
+    try {
+      final result = ExchangeRatesResult(
+        asMap(await _api.get('/exchange-rates')),
+      );
+      final s = result.snapshot;
+      if (s == null) return;
+      final map = s.perUnit;
+      if (map.isEmpty) return;
+      _rates = KrwRates(at: _now(), basisDate: s.basisDate, perUnit: map);
+      try {
+        await _prefs.setString(key, jsonEncode(_rates!.toJson()));
+      } catch (_) {}
+      notifyListeners();
+    } catch (_) {
+      // Won amounts only.
+    } finally {
+      _loading = false;
+    }
+  }
+
+  /// Full GET /api/exchange-rates result (travel-info exchange screen).
+  Future<ExchangeRatesResult> fetchResult() async =>
+      ExchangeRatesResult(asMap(await _api.get('/exchange-rates')));
+}

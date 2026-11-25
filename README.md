@@ -1,6 +1,6 @@
 # 오름잇 · OREUM IT — Flutter
 
-[기존 서비스](https://jeju-tour-six.vercel.app)의 주요 화면을 Dart/Flutter로 다시 구현한 클라이언트입니다. 웹·Android·iOS 프로젝트를 포함합니다.
+[오름잇 웹](https://www.oreumit.com)의 주요 화면을 Dart/Flutter로 다시 구현한 클라이언트입니다. 웹·Android·iOS 프로젝트를 포함합니다.
 
 > 원본 `OREUM-IT/jeju-tour` 저장소에 접근할 수 없어 공개 화면, 배포된 클라이언트, 실제 API 응답을 기준으로 작성했습니다. **기존 서버 로직의 Dart 변환본은 아닙니다.** 일정 생성·경로 분석·기상·챌린지 판정은 기존 서비스 API에 연결합니다. 상세 범위는 [이전 내역](docs/MIGRATION.md)을 참고하세요.
 
@@ -16,7 +16,7 @@ flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
 python scripts/preview.py --port 8080
 ```
 
-브라우저에서 `http://127.0.0.1:8080`을 엽니다. 미리보기 서버는 `/api/*`를 기존 서비스로 프록시하므로 별도 CORS 설정이 필요 없습니다. Python 3.10 이상, 별도 Python 패키지 불필요.
+브라우저에서 `http://127.0.0.1:8080`을 엽니다. 미리보기 서버는 `/api/*`(모든 메서드·Authorization/Cookie/Set-Cookie·바이너리 본문 8 MB까지)와 빌드에 없는 `/assets/i18n/*`·`/assets/data/*`를 `https://www.oreumit.com`으로 프록시하고, 그 밖의 경로는 `index.html`로 돌려줍니다(go_router 주소). 별도 CORS 설정이 필요 없습니다. Python 3.10 이상, 별도 Python 패키지 불필요.
 
 Android·iOS:
 
@@ -24,7 +24,7 @@ Android·iOS:
 flutter run -d <device-id>
 ```
 
-기본 네이티브 API 주소는 `https://jeju-tour-six.vercel.app/api/`입니다. 다른 서버를 사용하려면:
+기본 네이티브 API 주소는 `https://www.oreumit.com/api/`입니다(apex `oreumit.com`은 308 리디렉션이라 쓰지 않습니다). 다른 서버를 사용하려면:
 
 ```sh
 flutter run -d <device-id> --dart-define=API_BASE_URL=https://your-backend.example/api/
@@ -40,13 +40,22 @@ flutter run -d <device-id> --dart-define=API_BASE_URL=https://your-backend.examp
 - 챌린지: 단계·코스 선택, 실제 GPS, 사진 촬영/선택, 원본 EXIF 추출 후 JPEG 축소, 출발/도착 인증, 기상 악화 하산, 서버 진행 현황·명예의 전당.
 - 코스 그리기: 지도 지점 입력, 실행 취소/다시 실행, 프리셋, 거리·고도·경사·예상 시간, 고도 차트·길 안내, 저장 및 GPX 내용 복사.
 - 실시간 기상: 지도 지점·현재 위치, 기상청 실황·초단기예보·관측소·특보, Open-Meteo 정상 예보.
-- 한국어, 화면 크기에 따른 메뉴, 라이트·다크·시스템 테마.
+- 한국어, 화면 크기에 따른 메뉴, 웹과 같은 화면 모드(화이트·블랙·한라봉, 기본 한라봉 — 저장 키 `oreum-theme`)와 Pretendard Variable 글꼴.
 
 코스 빌더의 이동 시간은 좌표 기반 추정치이며 실제 대중교통 시간표가 아닙니다. 지도에는 OpenStreetMap을 사용합니다.
 
+## 구조 (이식 기반)
+
+- `lib/core/api/` — `ApiClient`(봉투 파싱 `message|code|field`, 요청별 시간 제한·취소, 바이트 업·다운로드, 공개 경로는 Bearer 생략, 커뮤니티 손님 쿠키 보관), `ApiConfig`(API·Supabase 공개 설정).
+- `lib/core/kst.dart` — 제주(KST) 날짜·분·요일, UTC 날짜 계산, 30초 시계. `lib/core/cache/memo_store.dart` — TTL·중복 요청 합치기 캐시.
+- `lib/data/` — 장소·날씨·메타·기상청·혼잡·환율·설정·공공자료 허브·정적 JSON 저장소와 Riverpod 공급자(`providers.dart`), `lib/data/static/` 우도·부속섬 배편·출발지.
+- `lib/models/` — `src/shared/types.ts`에서 옮긴 모델(관대한 변환기 `json.dart`). `lib/stores/` — 담은 코스(`oreum-course-draft`)·관심 장소(`oreum-course-marks`)·공공자료 장소(`oreum-hub-places-v1`)·충전소 좌표 보정·검색 규칙.
+- `lib/theme/` — `index.html`과 같은 색 토큰(`OreumTokens`), 글자 크기, 기준 너비, 화면 모드 컨트롤러.
+- 글꼴: `assets/fonts/PretendardVariable.ttf`(Pretendard v1.3.9, SIL OFL 1.1 — `assets/fonts/Pretendard-LICENSE.txt`). 사진 출처는 `assets/images/CREDITS.md`.
+
 ## 웹 배포
 
-Vercel에서 이 저장소를 **새 프로젝트**로 연결하면 `vercel.json`이 Flutter 빌드와 API 프록시를 설정합니다. 기존 사이트 설정을 변경할 필요가 없습니다. `scripts/build_web.sh`는 Flutter가 없는 빌드 환경에서 지정 버전의 공식 SDK를 내려받습니다. `FLUTTER_VERSION`으로 버전을 명시할 수 있습니다.
+Vercel에서 이 저장소를 **새 프로젝트**로 연결하면 `vercel.json`이 Flutter 빌드, `https://www.oreumit.com`으로의 API·사전 프록시와 SPA 주소 되돌림을 설정합니다. 기존 사이트 설정을 변경할 필요가 없습니다. `scripts/build_web.sh`는 Flutter가 없는 빌드 환경에서 지정 버전의 공식 SDK를 내려받습니다. `FLUTTER_VERSION`으로 버전을 명시할 수 있습니다.
 
 GitHub Actions는 분석·테스트·웹 빌드를 수행하고 `oreum-it-flutter-web` 산출물을 보관합니다. 자동 배포나 기존 Vercel 프로젝트 변경은 포함하지 않습니다.
 

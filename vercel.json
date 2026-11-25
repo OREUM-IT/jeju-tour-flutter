@@ -4,6 +4,9 @@
   "installCommand": "echo Flutter dependencies are installed during the build",
   "outputDirectory": "build/web",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://jeju-tour-six.vercel.app/api/:path*" }
+    { "source": "/api/:path*", "destination": "https://www.oreumit.com/api/:path*" },
+    { "source": "/assets/i18n/:path*", "destination": "https://www.oreumit.com/assets/i18n/:path*" },
+    { "source": "/assets/data/:path*", "destination": "https://www.oreumit.com/assets/data/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

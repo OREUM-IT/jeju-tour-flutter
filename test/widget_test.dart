@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jeju_tour_flutter/app.dart';
 import 'package:jeju_tour_flutter/core/api.dart';
+import 'package:jeju_tour_flutter/core/prefs.dart';
 import 'package:jeju_tour_flutter/core/store.dart';
 
 void main() {
@@ -36,7 +38,12 @@ void main() {
         ),
       );
       addTearDown(api.close);
-      await tester.pumpWidget(OreumApp(api: api, store: TripStore(prefs)));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: OreumApp(api: api, store: TripStore(prefs)),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('오름잇'), findsOneWidget);
       expect(find.text('일정 조회'), findsOneWidget);

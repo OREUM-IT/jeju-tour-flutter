@@ -1,18 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'api/api_config.dart';
+import 'api/api_exception.dart';
 import 'models.dart';
 
-class ApiException implements Exception {
-  ApiException(this.message, {this.data});
-  final String message;
-  final Object? data;
-  @override
-  String toString() => message;
-}
+export 'api/api_exception.dart';
 
-/// The original service remains the backend. Web deployments proxy /api.
+/// Legacy client used by the pre-port screens (lib/features/*.dart). New code
+/// uses [ApiClient] (lib/core/api/api_client.dart). Both talk to
+/// https://www.oreumit.com/api/ (same-origin /api/ on web).
 class OreumApi {
   OreumApi({
     http.Client? client,
@@ -23,15 +20,7 @@ class OreumApi {
   final http.Client _client;
   final Uri baseUri;
   final Duration timeout;
-  static Uri defaultBaseUri() {
-    const configured = String.fromEnvironment('API_BASE_URL');
-    final base = configured.isNotEmpty
-        ? configured
-        : kIsWeb
-        ? '${Uri.base.origin}/api/'
-        : 'https://jeju-tour-six.vercel.app/api/';
-    return Uri.parse(base.endsWith('/') ? base : '$base/');
-  }
+  static Uri defaultBaseUri() => ApiConfig.baseUri();
 
   Future<dynamic> get(String path) => request('GET', path);
   Future<dynamic> post(String path, Json body) =>
@@ -57,6 +46,7 @@ class OreumApi {
           envelope['success'] != true) {
         throw ApiException(
           string(envelope['message'], '요청에 실패했습니다. (${response.statusCode})'),
+          status: response.statusCode,
           data: envelope['data'],
         );
       }

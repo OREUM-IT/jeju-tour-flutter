@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/api.dart';
 import 'core/models.dart';
 import 'core/store.dart';
@@ -10,123 +11,52 @@ import 'features/challenge.dart';
 import 'features/routes.dart';
 import 'features/weather.dart';
 import 'ui/common.dart';
+import 'theme/app_theme.dart';
+import 'theme/theme_controller.dart';
+import 'theme/tokens.dart';
 
-class OreumApp extends StatefulWidget {
+/// Pre-port app shell. F7 replaces it with the go_router shell
+/// (lib/app/app.dart); until then it hosts the existing screens with the new
+/// OREUM theme (화이트 · 블랙 · 한라봉, stored in 'oreum-theme').
+class OreumApp extends ConsumerWidget {
   const OreumApp({super.key, required this.api, required this.store});
   final OreumApi api;
   final TripStore store;
-  @override
-  State<OreumApp> createState() => _OreumAppState();
-}
 
-class _OreumAppState extends State<OreumApp> {
-  late ThemeMode themeMode = ThemeMode.values.firstWhere(
-    (m) => m.name == widget.store.preferences.getString('oreum.flutter.theme'),
-    orElse: () => ThemeMode.system,
-  );
-  ThemeData theme(Brightness brightness) {
-    final dark = brightness == Brightness.dark;
-    final colors = ColorScheme.fromSeed(
-      seedColor: moss,
-      brightness: brightness,
-      primary: dark ? const Color(0xFFDAB58F) : accent,
-      secondary: moss,
-    );
-    return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      colorScheme: colors,
-      scaffoldBackgroundColor: dark
-          ? const Color(0xFF171E1C)
-          : const Color(0xFFF6F6F1),
-      fontFamily: 'Pretendard',
-      fontFamilyFallback: const ['Noto Sans KR', 'Malgun Gothic', 'sans-serif'],
-      appBarTheme: AppBarTheme(
-        backgroundColor: dark
-            ? const Color(0xFF171E1C)
-            : const Color(0xFFF6F6F1),
-        surfaceTintColor: Colors.transparent,
-      ),
-      textTheme: TextTheme(
-        headlineMedium: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          color: dark ? Colors.white : ink,
-        ),
-        titleLarge: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
-        titleMedium: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        bodyMedium: const TextStyle(fontSize: 14, height: 1.6),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        color: dark ? const Color(0xFF232E2A) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: dark ? const Color(0xFF1C2622) : const Color(0xFFF8F8F4),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.outlineVariant),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 18,
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final choice = ref.watch(themeControllerProvider);
+    final theme = buildOreumTheme(choice);
+    return MaterialApp(
+      title: '오름잇 · OREUM IT',
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ko'),
+      supportedLocales: const [Locale('ko')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: theme,
+      darkTheme: theme,
+      themeMode: choice.isDark ? ThemeMode.dark : ThemeMode.light,
+      home: _Home(
+        api: api,
+        store: store,
+        themeChoice: choice,
+        onTheme: ref.read(themeControllerProvider.notifier).set,
       ),
     );
   }
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: '오름잇 · OREUM IT',
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('ko'),
-    supportedLocales: const [Locale('ko')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: theme(Brightness.light),
-    darkTheme: theme(Brightness.dark),
-    themeMode: themeMode,
-    home: _Home(
-      api: widget.api,
-      store: widget.store,
-      themeMode: themeMode,
-      onTheme: (value) {
-        setState(() => themeMode = value);
-        widget.store.preferences.setString('oreum.flutter.theme', value.name);
-      },
-    ),
-  );
 }
 
 class _Home extends StatefulWidget {
   const _Home({
     required this.api,
     required this.store,
-    required this.themeMode,
+    required this.themeChoice,
     required this.onTheme,
   });
   final OreumApi api;
   final TripStore store;
-  final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onTheme;
+  final ThemeChoice themeChoice;
+  final ValueChanged<ThemeChoice> onTheme;
   @override
   State<_Home> createState() => _HomeState();
 }
@@ -216,15 +146,14 @@ class _HomeState extends State<_Home> {
                 ),
               ),
             ),
-          PopupMenuButton<ThemeMode>(
+          PopupMenuButton<ThemeChoice>(
             tooltip: '화면 모드',
             icon: const Icon(Icons.brightness_6_outlined, size: 21),
-            initialValue: widget.themeMode,
+            initialValue: widget.themeChoice,
             onSelected: widget.onTheme,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: ThemeMode.system, child: Text('시스템 설정')),
-              PopupMenuItem(value: ThemeMode.light, child: Text('라이트')),
-              PopupMenuItem(value: ThemeMode.dark, child: Text('다크')),
+            itemBuilder: (_) => [
+              for (final c in ThemeChoice.values)
+                PopupMenuItem(value: c, child: Text(c.label)),
             ],
           ),
           IconButton(

@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/models.dart';
 
-const ink = Color(0xFF253A36),
-    accent = Color(0xFF8B5E3C),
-    moss = Color(0xFF367565);
+// The old moss palette is gone. These names remain only for the pre-port
+// screens and now point at the 한라봉 (default) tokens; new code uses
+// OreumTokens (lib/theme/tokens.dart) via `context.tokens`.
+const ink =
+        Color(0xFF191F28), // OreumTokens.ink
+    accent =
+        Color(0xFFE04C00), // orange primary
+    moss = Color(0xFFB03400); // orange primary-strong
 
 class PageBody extends StatelessWidget {
   const PageBody({super.key, required this.children});
