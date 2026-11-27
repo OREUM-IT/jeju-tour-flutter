@@ -1,0 +1,177 @@
+/// The app: MaterialApp.router with the OREUM theme (화이트 · 블랙 · 한라봉),
+/// the nine languages, the i18n scope and the start-up layer (intro splash,
+/// welcome modal, guide slides, universal links, password recovery).
+library;
+
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../auth/auth_providers.dart';
+import '../i18n/i18n.dart';
+import '../theme/app_theme.dart';
+import '../theme/theme_controller.dart';
+import 'guide_slides.dart';
+import 'intents.dart';
+import 'intro_splash.dart';
+import 'locations.dart';
+import 'menus.dart';
+import 'router.dart';
+import 'shell_state.dart';
+import 'welcome_modal.dart';
+
+class OreumApp extends ConsumerWidget {
+  const OreumApp({super.key, this.listenAppLinks = true});
+
+  /// Follow https://www.oreumit.com links delivered while running (native).
+  final bool listenAppLinks;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final choice = ref.watch(themeControllerProvider);
+    final i18n = ref.watch(i18nProvider);
+    final locale = ref.watch(localeProvider);
+    final router = ref.watch(routerProvider);
+    final theme = buildOreumTheme(choice, languageCode: locale.code);
+    return MaterialApp.router(
+      title: '오름잇 · OREUM IT',
+      debugShowCheckedModeBanner: false,
+      routerConfig: router,
+      locale: locale.flutterLocale,
+      supportedLocales: AppLocale.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: theme,
+      darkTheme: theme,
+      themeMode: choice.isDark ? ThemeMode.dark : ThemeMode.light,
+      builder: (context, child) => I18nScope(
+        i18n: i18n,
+        child: StartupLayer(
+          router: router,
+          listenAppLinks: listenAppLinks,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Intro over everything, then the daily welcome modal; the guide slides on
+/// request; universal links and the password-recovery jump.
+class StartupLayer extends ConsumerStatefulWidget {
+  const StartupLayer({
+    super.key,
+    required this.router,
+    required this.child,
+    this.listenAppLinks = true,
+  });
+  final GoRouter router;
+  final Widget child;
+  final bool listenAppLinks;
+
+  @override
+  ConsumerState<StartupLayer> createState() => _StartupLayerState();
+}
+
+class _StartupLayerState extends ConsumerState<StartupLayer> {
+  late final ShellState _shell = ref.read(shellStateProvider);
+  StreamSubscription<Uri>? _links;
+  bool _guideShowing = false;
+  bool _recovery = false;
+
+  BuildContext? get _navContext =>
+      widget.router.routerDelegate.navigatorKey.currentContext;
+
+  @override
+  void initState() {
+    super.initState();
+    _shell.addListener(_onShell);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onShell());
+    if (widget.listenAppLinks && !kIsWeb) {
+      try {
+        _links = AppLinks().uriLinkStream.listen(_onLink, onError: (_) {});
+      } catch (_) {
+        // No plugin (tests, desktop): links are not followed.
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _shell.removeListener(_onShell);
+    _links?.cancel();
+    super.dispose();
+  }
+
+  void _onLink(Uri uri) {
+    if (!isSiteLink(uri)) return;
+    final loc = webLocation(uri) ?? uri.toString();
+    widget.router.go(loc);
+  }
+
+  void _onShell() {
+    if (!mounted) return;
+    _maybeWelcome();
+    _maybeGuide();
+  }
+
+  void _maybeWelcome() {
+    if (ShellState.welcomeHandled || ShellState.deepStart) return;
+    if (_shell.introOpen) return;
+    final ctx = _navContext;
+    if (ctx == null) return;
+    ShellState.welcomeHandled = true;
+    if (_shell.welcomeHiddenToday()) return;
+    final intents = ref.read(appIntentsProvider);
+    showWelcomeModal(
+      ctx,
+      onGo: intents.goMenu,
+      onHideToday: _shell.hideWelcomeToday,
+    );
+  }
+
+  void _maybeGuide() {
+    if (!_shell.guideOpen || _guideShowing) return;
+    final ctx = _navContext;
+    if (ctx == null) return;
+    _guideShowing = true;
+    final intents = ref.read(appIntentsProvider);
+    showGuideSlides(ctx, onGo: intents.goMenu).whenComplete(() {
+      _guideShowing = false;
+      _shell.guideOpen = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final introOpen = ref.watch(shellStateProvider.select((s) => s.introOpen));
+    // A password-reset link opens 내 계정 (auth.recovery).
+    final recovery = ref.watch(
+      authControllerProvider.select((a) => a.state.recovery),
+    );
+    if (recovery && !_recovery) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => ref.read(appIntentsProvider).go(AppView.account),
+      );
+    }
+    _recovery = recovery;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ExcludeSemantics(excluding: introOpen, child: widget.child),
+        ),
+        if (introOpen)
+          Positioned.fill(child: IntroSplash(onDone: _shell.closeIntro)),
+      ],
+    );
+  }
+}
+
+/// https://www.oreumit.com/… (and the apex) — links the app opens itself.
+bool isSiteLink(Uri uri) =>
+    (uri.scheme == 'https' || uri.scheme == 'http') &&
+    (uri.host == 'www.oreumit.com' || uri.host == 'oreumit.com');

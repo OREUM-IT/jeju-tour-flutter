@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'app.dart';
+import 'package:app_links/app_links.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'app/app.dart';
+import 'app/locations.dart';
+import 'app/router.dart';
+import 'app/shell_state.dart';
 import 'auth/auth_providers.dart';
 import 'auth/supabase_bootstrap.dart';
-import 'core/api.dart';
 import 'core/prefs.dart';
-import 'core/store.dart';
 import 'i18n/i18n.dart';
 import 'stores/charging_corrections.dart';
 
@@ -18,6 +21,20 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Before the auth SDK strips the callback parameters from the web address.
   AuthRedirectStartup.capture();
+  // Web: path URLs (/theme, /course?tab=…) like the router paths; the web
+  // site's own query addresses (/?theme, /?rules=eco …) are mapped by the
+  // router. A start address that opens a screen skips the intro + welcome.
+  var initialLocation = AppPaths.home;
+  if (kIsWeb) {
+    usePathUrlStrategy();
+    ShellState.deepStart = isDeepStart(Uri.base);
+  } else {
+    final link = await _initialSiteLink();
+    if (link != null) {
+      ShellState.deepStart = isDeepStart(link);
+      initialLocation = webLocation(link) ?? link.toString();
+    }
+  }
   final preferences = await SharedPreferences.getInstance();
   // Reviewed charging coordinates for stored Hub places (lazy on the web).
   ChargingCorrections.instance.load().ignore();
@@ -35,7 +52,10 @@ Future<void> main() async {
     debugPrint('auth: Supabase 초기화 실패 $e');
   }
   final container = ProviderContainer(
-    overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(preferences),
+      initialLocationProvider.overrideWithValue(initialLocation),
+    ],
   );
   // Bearer hook + account-change bus.
   container.read(authControllerProvider);
@@ -44,9 +64,18 @@ Future<void> main() async {
   // Dictionaries for the saved language: wait at most 1.5 s, redraw later.
   await container.read(i18nProvider).boot();
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: OreumApp(api: OreumApi(), store: TripStore(preferences)),
-    ),
+    UncontrolledProviderScope(container: container, child: const OreumApp()),
   );
+}
+
+/// A universal link (https://www.oreumit.com/?…) that launched the app.
+Future<Uri?> _initialSiteLink() async {
+  try {
+    final uri = await AppLinks().getInitialLink().timeout(
+      const Duration(milliseconds: 400),
+    );
+    return uri != null && isSiteLink(uri) ? uri : null;
+  } catch (_) {
+    return null;
+  }
 }

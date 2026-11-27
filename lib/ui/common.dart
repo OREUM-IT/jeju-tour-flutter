@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/models.dart';
+import 'page_scroll.dart';
 
 // The old moss palette is gone. These names remain only for the pre-port
 // screens and now point at the 한라봉 (default) tokens; new code uses
@@ -15,18 +16,36 @@ class PageBody extends StatelessWidget {
   const PageBody({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1180),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+  Widget build(BuildContext context) {
+    // The shell footer (데이터 출처 · 규제 확인 · REPLAY) ends the scroll.
+    final footer = PageChrome.maybeOf(context)?.footer;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
+          sliver: SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+        if (footer != null)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Builder(builder: footer),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class PageHeading extends StatelessWidget {

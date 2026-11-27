@@ -1,0 +1,133 @@
+/// The page frame around every screen (App.tsx layout): header, the meta
+/// error banner, the screen (with the footer at the end of its scroll via
+/// PageChrome) and the bottom nav below 1280. Android back: a screen's own
+/// stack first, then 홈, then exit.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/api/api_exception.dart';
+import '../data/providers.dart';
+import '../i18n/i18n.dart';
+import '../models/meta.dart';
+import '../core/cache/memo_store.dart';
+import '../theme/breakpoints.dart';
+import '../theme/tokens.dart';
+import '../theme/typography.dart';
+import '../ui/page_scroll.dart';
+import 'bottom_nav.dart';
+import 'footer.dart';
+import 'header.dart';
+import 'intents.dart';
+import 'locations.dart';
+import 'menus.dart';
+import 'shell_state.dart';
+
+class AppShell extends ConsumerWidget {
+  const AppShell({super.key, required this.location, required this.child});
+
+  /// The current router location (menuOf highlighting).
+  final Uri location;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final k = context.tokens;
+    final view = viewOfLocation(location);
+    final desktop = Breakpoints.desktopMenu(MediaQuery.sizeOf(context).width);
+    final atHome = location.path == AppPaths.home;
+    return PopScope(
+      canPop: atHome,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(appIntentsProvider).goHome();
+      },
+      child: Scaffold(
+        backgroundColor: k.surface,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SafeArea(bottom: false, child: AppHeader(view: view)),
+            const _MetaErrorBanner(),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: PageChrome(footer: _footer, child: child),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: desktop ? null : AppBottomNav(view: view),
+      ),
+    );
+  }
+
+  static Widget _footer(BuildContext context) => const AppFooter();
+}
+
+/// 「서버 메타데이터를 불러오지 못했습니다: …」 once hike/data asked for /meta.
+class _MetaErrorBanner extends ConsumerWidget {
+  const _MetaErrorBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(shellStateProvider.select((s) => s.metaEnabled));
+    if (!enabled) return const SizedBox.shrink();
+    final store = ref.watch(metaRepositoryProvider).store;
+    return ValueListenableBuilder<MemoState<Meta>>(
+      valueListenable: store,
+      builder: (context, s, _) {
+        final e = s.error;
+        if (e == null) return const SizedBox.shrink();
+        final k = context.tokens;
+        final screen = context.screen;
+        final msg = e is ApiException ? e.message : '요청 실패';
+        return Semantics(
+          liveRegion: true,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: Breakpoints.contentMax),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  screen.gutter,
+                  16,
+                  screen.gutter,
+                  0,
+                ),
+                child: Text(
+                  '${context.t('서버 메타데이터를 불러오지 못했습니다')}: ${context.t(msg)}',
+                  style: OreumType.caption.copyWith(color: k.danger),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Wraps food/bike so the system back button returns to the side that
+/// opened them (foodBack / bikeBack).
+class BackToTarget extends ConsumerWidget {
+  const BackToTarget({super.key, required this.target, required this.child});
+  final BackTarget target;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) return;
+      final intents = ref.read(appIntentsProvider);
+      if (target == BackTarget.theme) {
+        intents.go(AppView.theme);
+      } else {
+        intents.goHome();
+      }
+    },
+    child: child,
+  );
+}
