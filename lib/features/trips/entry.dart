@@ -14,21 +14,30 @@
 ///     // 인증 = goCertify, 코스 = openCourse.
 /// ```
 ///
-/// STUB: hosts the pre-port 내 일정 (lib/features/saved.dart, device
-/// storage), signed in or not, so nothing saved before the port is lost.
+/// The pre-port device list (lib/features/saved.dart, TripStore
+/// 'oreum.flutter.saved.v1') is no longer shown: its 등반 일정 are offered
+/// for import into the member's account on the 코스 빌더 플랜 section.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/legacy.dart';
-import '../saved.dart';
+import '../../auth/account_return.dart';
+import '../../auth/auth_providers.dart';
+import '../account/entry.dart';
+import 'saved_page.dart';
 
 class TripsEntry extends ConsumerWidget {
   const TripsEntry({super.key, required this.reloadKey});
   final int reloadKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      SavedPage(key: ValueKey(reloadKey), store: ref.watch(tripStoreProvider));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authControllerProvider).state;
+    final user = auth.userId;
+    if (user == null) {
+      return const AccountEntry(returnTo: AccountReturn.saved);
+    }
+    return SavedPage(key: ValueKey('$user-$reloadKey'));
+  }
 }

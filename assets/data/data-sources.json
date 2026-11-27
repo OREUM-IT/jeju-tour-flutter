@@ -1,0 +1,953 @@
+{
+ "sourceGroups": [
+  {
+   "title": "장소·관광 정보",
+   "items": [
+    {
+     "name": "제주관광빅데이터플랫폼 인기 장소",
+     "use": "관광객 차량 도착 집계(2025년)로 인기 순위·분류",
+     "license": "이용 조건 미기록",
+     "how": "file"
+    },
+    {
+     "name": "맛집 취향 상담 자료",
+     "use": "「맛집 취향 상담」 챗봇의 근거 — 유튜버가 소개한 음식점 70곳의 소개 요약과 네이버 방문자 리뷰 키워드 집계(15곳)",
+     "license": "이용 조건 미기록",
+     "ref": "OREUM-IT/jeju-tour-chatbot · 리뷰 수집 2026-11-17",
+     "how": "file"
+    },
+    {
+     "name": "카페 취향 상담 자료",
+     "use": "「카페 취향 상담」 챗봇의 근거 — 유튜버가 소개한 카페 70곳의 소개 요약과 네이버 방문자 리뷰 키워드 집계(38곳)",
+     "license": "이용 조건 미기록",
+     "ref": "OREUM-IT/jeju-tour-chatbot · 리뷰 수집 2026-11-17",
+     "how": "file"
+    },
+    {
+     "name": "카카오맵 장소 정보",
+     "use": "식당·숙소·명소 영업시간·휴무·좌표·평점, 메뉴 가격·후기 수·시간대 방문자, 장소 페이지 링크",
+     "license": "공개 라이선스 아님 · 상용 전 제휴 필요",
+     "how": "file"
+    },
+    {
+     "name": "OpenStreetMap (Overpass · Nominatim · OSRM)",
+     "use": "장소 보완, 장소 검색, 카카오 길찾기를 못 쓸 때 대체 도로 경로, 코스 그리기 도로 따라가기",
+     "license": "ODbL · © OpenStreetMap contributors",
+     "how": "both"
+    },
+    {
+     "name": "한국관광공사 TourAPI · 오디",
+     "use": "장소 소개·사진·이용시간·주차·요금, 숙소 입실·퇴실·객실 수, 오디오 해설",
+     "license": "제한 없음 · 사진 공공누리 1·3유형",
+     "how": "live",
+     "key": "TOUR_API_KEY · DATA_GO_KR_KEY (앞 키 우선)",
+     "note": "선택"
+    },
+    {
+     "name": "한국관광 100선 · 유네스코 · 열린관광지",
+     "use": "장소 뱃지",
+     "license": "이용 조건 미기록",
+     "ref": "문체부 · 한국관광공사",
+     "how": "file"
+    },
+    {
+     "name": "제주특별자치도 무장애여행정보",
+     "use": "무장애 여행지 121곳의 지점·GPS 동선·추천 코스",
+     "license": "공공누리",
+     "ref": "제주데이터허브",
+     "how": "file"
+    },
+    {
+     "name": "제주데이터허브 여행 정보 CSV",
+     "use": "서귀포시 전통시장 8곳 장날(2021)·해수욕장 11곳 편의시설(2023)·관광안내소 14곳(2021)",
+     "license": "제주데이터허브 약관 · 출처 표시",
+     "ref": "985·784·1022",
+     "how": "file"
+    },
+    {
+     "name": "제주데이터허브 · 공공데이터포털 공공자료 CSV",
+     "use": "「제주 공공데이터로 장소 찾기」 — VISIT JEJU 여행장소(원본 5,669행 중 기존 장소와 맞는 곳)·숙박 등록 749건·서귀포 위생등급 159곳·지난 축제 522건(2025-04-13까지)",
+     "license": "제주데이터허브 약관 · 공공데이터포털 제한 없음",
+     "ref": "1349·761 · 15056148·15056279·15055970",
+     "how": "file"
+    },
+    {
+     "name": "공공데이터포털 파일 데이터 34종",
+     "use": "장소 상세(영업시간·편의시설)·주변 시설·날짜별 행사 검색, 한라산 예약·항공편·여객선 과거 통계 (실시간 아님)",
+     "license": "공공데이터포털 · 이용허락범위 제한 없음",
+     "how": "file"
+    },
+    {
+     "name": "제주데이터허브 프로젝트 API",
+     "use": "코스 빌더 지도·여행 정보의 「오름·캠핑·숙박·충전소」 전체 검색과 코스 담기 — 오름 372·캠핑 85·숙박 497·충전소 3,446행(2026-11-17 전체 수집), 실시간 빈 객실·충전기 아님",
+     "license": "제주데이터허브 약관 · 출처 표시",
+     "ref": "811·810·837·862 · 2025-09 자료",
+     "how": "live",
+     "key": "JEJU_DATAHUB_PROJECT_KEY",
+     "note": "일 1,000회 · 1시간 캐시 · 서울 리전 배포"
+    },
+    {
+     "name": "한국전력 KEPCO PLUG",
+     "use": "충전소 주소 1,010곳 보완, 잘못된 충전소 좌표 58곳 바로잡기 (2026-11-17 확인)",
+     "license": "이용 조건 미기록",
+     "how": "file"
+    },
+    {
+     "name": "네이버 지역 검색 (NAVER API HUB)",
+     "use": "장소 시트 「네이버에서 업체 찾기」 — 누를 때만 업체 5건까지 검색, 저장 안 함",
+     "license": "상용 전 허용 범위 확인 필요",
+     "how": "live",
+     "key": "NAVER_API_HUB_CLIENT_ID · NAVER_API_HUB_CLIENT_SECRET",
+     "note": "선택"
+    },
+    {
+     "name": "VISIT JEJU 누리집",
+     "use": "레저·스포츠 장소 9곳(7곳 추가 · 2곳 설명 보강)의 위치·안내 문구·원본 링크 (2026-11-17 확인)",
+     "license": "이용 조건 미기록",
+     "how": "file"
+    },
+    {
+     "name": "제주데이터허브 항공 통계 (KOSIS)",
+     "use": "항공사별 노선 운항·이용자·화물 2011~2019",
+     "license": "CC0",
+     "how": "file"
+    },
+    {
+     "name": "전국시티투어정보표준데이터",
+     "use": "제주 시티투어 노선",
+     "license": "이용 조건 미기록",
+     "ref": "공공데이터포털 · 2026-07-31 기준",
+     "how": "file"
+    }
+   ]
+  },
+  {
+   "title": "한라산·올레·둘레길",
+   "items": [
+    {
+     "name": "제주올레 누리집",
+     "use": "올레 코스 구간·길이·난이도, 29코스 시작점·종점 좌표(인증 지점·출발점), 코스 공지",
+     "license": "상업 이용은 (사)제주올레 사전 승낙",
+     "how": "both",
+     "note": "공지 60분 캐시"
+    },
+    {
+     "name": "두루누비 (한국관광공사)",
+     "use": "제주올레 23코스 GPX 선형",
+     "license": "라이선스 표시 없음 · 상업 이용 확인 필요",
+     "how": "file"
+    },
+    {
+     "name": "서귀포시청 하영올레 SHP",
+     "use": "하영올레 1·2·3코스 선형·길이",
+     "license": "CC0",
+     "ref": "제주데이터허브 1289",
+     "how": "file"
+    },
+    {
+     "name": "한라산국립공원",
+     "use": "탐방로 거리·시간, 영실 갓길 주차 금지·국립공원 주차료 공지",
+     "how": "file"
+    },
+    {
+     "name": "한라산 입산·하산 통제시각 공식 표",
+     "use": "탐방로별 입산 마감·대피소 통과·하산 제한 (2026-09-30 공지·공고 제2024-2290호와 같은 값)",
+     "license": "이용 조건 미기록",
+     "ref": "공공데이터포털 15056441 · 2025-11-10 기준",
+     "how": "file"
+    },
+    {
+     "name": "한라산국립공원 누리집 · 탐방예약시스템",
+     "use": "탐방로 실시간 통제, 성판악·관음사 날짜별 예약 잔여, 성판악 주차 공지",
+     "license": "이용 조건 미기록",
+     "ref": "공개 화면 조회",
+     "how": "both",
+     "note": "10~15분 캐시"
+    },
+    {
+     "name": "한라산둘레길 구성 · OSM 지점",
+     "use": "둘레길 9구간 구성, 정상석·대피소·탐방로 입구·석굴암 인증 지점",
+     "how": "file"
+    },
+    {
+     "name": "산림청 국가숲길 노선도",
+     "use": "한라산둘레길 9구간 공식 선형·인증 시점·종점 (SHP)",
+     "license": "공공데이터포털 · 제한 없음",
+     "how": "file"
+    },
+    {
+     "name": "Copernicus DEM GLO-30",
+     "use": "고도 격자(약 60 m로 줄여 씀), 탐방로·올레 경사·고도 그래프, 공식 표고가 없는 인증 지점 표고",
+     "license": "Copernicus 무료 라이선스 · 출처 표기 필수",
+     "how": "file"
+    }
+   ]
+  },
+  {
+   "title": "자전거길",
+   "items": [
+    {
+     "name": "행정안전부 국토종주 자전거길 DB",
+     "use": "제주환상자전거길 234km 노선 좌표(코드 13)·연계 자전거길 4개(23·44·45·46)·인증센터 10곳·화장실·급수대·공기주입기",
+     "license": "이용 조건 미기록",
+     "ref": "2024-02-29 기준",
+     "how": "file"
+    },
+    {
+     "name": "국토종주 자전거길 누리집 (bike.go.kr)",
+     "use": "공식 거리 234km·구간 거리·인증센터 위치, 제주환상종주 인증수첩·무인 인증부스·완주 스티커·사이버인증 안내",
+     "license": "이용 조건 미기록",
+     "ref": "공개 화면 조회",
+     "how": "file"
+    },
+    {
+     "name": "전국자전거대여소표준데이터",
+     "use": "제주시 무료 공공자전거 무인대여소 11곳 (운영 여부는 제주시청 확인 필요)",
+     "license": "이용 조건 미기록",
+     "ref": "공공데이터포털 15017319 · 2023-11-29 기준",
+     "how": "file"
+    },
+    {
+     "name": "전국자전거보관소표준데이터",
+     "use": "서귀포시 자전거 보관소 8곳 (5곳은 인증센터 거치대·공기주입기)",
+     "license": "이용 조건 미기록",
+     "ref": "공공데이터포털 15017318 · 2020-06-30 기준",
+     "how": "file"
+    }
+   ]
+  },
+  {
+   "title": "날씨",
+   "items": [
+    {
+     "name": "Open-Meteo",
+     "use": "권역·정상부 날씨 예보, 인증 지점 현재 기상, 코스 그리기 고도(앱 고도 격자 밖 지점)",
+     "license": "CC BY 4.0 · 무료 API는 비상업",
+     "how": "live"
+    },
+    {
+     "name": "기상청 API허브",
+     "use": "실황·초단기·단기·중기·산악예보, 한라산 AWS, 기상특보",
+     "license": "공공누리 · 출처 표시 의무",
+     "how": "live",
+     "key": "KMA_API_KEY",
+     "note": "선택"
+    },
+    {
+     "name": "OpenWeather",
+     "use": "예보 보강, 인증 지점 현재 기상",
+     "how": "live",
+     "key": "OPENWEATHER_API_KEY",
+     "note": "선택",
+     "live": "openWeather"
+    }
+   ]
+  },
+  {
+   "title": "이동·혼잡·영업",
+   "items": [
+    {
+     "name": "카카오모빌리티 길찾기",
+     "use": "자동차 구간 소요시간·도로선 — 오늘은 현재 교통, 이후 여행일은 출발 시각 교통 예측",
+     "how": "live",
+     "key": "KAKAO_MOBILITY_REST_API_KEY",
+     "note": "선택 · 없으면 OSRM"
+    },
+    {
+     "name": "제주 버스정보시스템",
+     "use": "급행·일반간선 노선별 시간표 — 첫차·막차·배차·정류장별 시각 (181·182·240·281번 한라산 입구 차편 포함)",
+     "license": "이용 조건 미기록",
+     "ref": "공개 시간표 엑셀",
+     "how": "file"
+    },
+    {
+     "name": "제주 버스정보시스템 오픈 API",
+     "use": "장소 시트·버스 안내의 정류장 실시간 도착(남은 시간·정류장 수·버스 위치·저상버스)과 지나는 노선",
+     "license": "공공데이터포털 · 제한 없음",
+     "ref": "15058442",
+     "how": "live",
+     "note": "도착 15초 캐시"
+    },
+    {
+     "name": "제주특별자치도 버스노선현황 · 국토교통부 버스정류장 위치정보",
+     "use": "가까운 정류장 찾기(정류장 4,352곳 좌표), 시내·읍면지선 119개 노선의 평일 배차간격·하루 운행 횟수, 심야버스 14개 노선의 운행 시각",
+     "license": "공공데이터포털 · 이용허락범위 제한 없음",
+     "ref": "2025-12-31 · 2026-11-09 기준",
+     "how": "file"
+    },
+    {
+     "name": "제주ITS 교통정보센터",
+     "use": "도로 링크 1시간 통계 → 카카오 대체 계산의 시간대별 지연 계수",
+     "license": "이용 조건 미기록",
+     "how": "file",
+     "key": "JEJU_ITS_CODE (빌드 때만)"
+    },
+    {
+     "name": "제주데이터허브 렌터카 체류 거점",
+     "use": "시간대별 관광지 혼잡도 (2020~2021 토요일)",
+     "license": "출처 표시 · 상업 이용 가능",
+     "ref": "1205~1208",
+     "how": "file"
+    },
+    {
+     "name": "제주데이터허브 버스 승차·외식업 이용 통계",
+     "use": "버스 일정에 시간대별 승차 혼잡 참고(2023-12~2025-10), 식당 시간대 혼잡 보완(2019~2021)",
+     "license": "출처 표시 · 상업 이용 가능",
+     "ref": "512·490",
+     "how": "file"
+    },
+    {
+     "name": "한국관광공사 관광지 집중률 예측",
+     "use": "명소 방문일·한라산 일정에 날짜별 집중률 예측 반영",
+     "license": "공공데이터포털 · 제한 없음",
+     "ref": "15128555",
+     "how": "live",
+     "key": "TOUR_API_KEY · DATA_GO_KR_KEY (앞 키 우선)",
+     "note": "선택 · 하루 100회 · 운영은 Supabase DB 필요"
+    },
+    {
+     "name": "행정안전부 지방행정 인허가 · 렌터카업체정보",
+     "use": "목욕장·숙박 영업/폐업 교차 검증, 렌터카 등록 업체·차량 대수",
+     "license": "공공데이터 · 출처 표시",
+     "ref": "15025689",
+     "how": "file"
+    },
+    {
+     "name": "제주도 월간 개인서비스요금",
+     "use": "사우나 평균 목욕료 참고 (2026-10-30 조사)",
+     "how": "file"
+    }
+   ]
+  },
+  {
+   "title": "지도·사진·영상·AI",
+   "items": [
+    {
+     "name": "Google Maps",
+     "use": "지도(일반·위성·지형) 표시, 데이터허브 숙박 주소 위치 확인",
+     "how": "live",
+     "key": "GOOGLE_MAPS_API_KEY",
+     "note": "필수"
+    },
+    {
+     "name": "카카오 로컬 주소 검색",
+     "use": "좌표 없는 데이터허브 숙소의 주소 → 좌표 (Google보다 먼저)",
+     "how": "live",
+     "key": "KAKAO_LOCAL_REST_API_KEY",
+     "note": "선택"
+    },
+    {
+     "name": "Google Cloud Translation",
+     "use": "사전에 없는 문구 자동 번역(기본 엔진)",
+     "license": "Google 약관 · 번역 표기 필수",
+     "how": "live",
+     "key": "GOOGLE_TRANSLATE_API_KEY · GOOGLE_MAPS_API_KEY · 서비스 계정 (하나 이상)",
+     "note": "선택"
+    },
+    {
+     "name": "Google Vertex AI",
+     "use": "문장으로 코스 빌더 장소 찾기 · 여행 비서 · 자동 번역(선택)",
+     "how": "live",
+     "key": "GOOGLE_SERVICE_ACCOUNT_JSON · GOOGLE_CLOUD_PROJECT",
+     "note": "선택"
+    },
+    {
+     "name": "OpenAI",
+     "use": "설계 근거 설명, 날짜별 권역 배치, 「버스 언제 와요?」·장소 웹 검색 (키가 있을 때) · 자동 번역(선택)",
+     "how": "live",
+     "key": "OPENAI_API_KEY",
+     "note": "선택"
+    },
+    {
+     "name": "OpenAI (취향 상담)",
+     "use": "「취향 상담」(맛집 · 카페)의 답변과 임베딩 검색 — 못 쓰면 Vertex AI Gemini, 그것도 못 쓰면 자료에서 찾은 곳만 보여 줌",
+     "how": "live",
+     "key": "OPENAI_API_KEY",
+     "note": "선택"
+    },
+    {
+     "name": "YouTube Data API",
+     "use": "드라마 촬영지 장면 클립 검색, 카드 안에서 재생",
+     "license": "YouTube 약관 · 약관 링크 필수",
+     "how": "both",
+     "key": "YOUTUBE_API_KEY",
+     "note": "선택"
+    },
+    {
+     "name": "Tour Navigator 「Jeju K-Drama Route」",
+     "use": "드라마 촬영지 85곳·장면 11곳 구성",
+     "license": "이용 조건 미기록",
+     "how": "file"
+    },
+    {
+     "name": "Wikimedia Commons",
+     "use": "홈·테마·플래너 사진 14장(앱 저장 9장 · Commons 링크 5장), 드라마 촬영지 사진 46장(Commons 링크 · 6장 말고는 사진별 작성자 미기록)",
+     "license": "사진별 라이선스 · CC BY-SA 등",
+     "how": "both"
+    }
+   ]
+  },
+  {
+   "title": "규제",
+   "items": [
+    {
+     "name": "제주 규제 카드",
+     "use": "「규제 확인」 화면의 판정 근거 — 우도 차량 운행제한 공고, 절대·상대보전지역 등 규제 카드와 우도 수집 대상 목록(원문 인용·위치 포함, 모두 모델 추출·미검수)",
+     "license": "카드는 OREUM-IT 작성 · 원문 사본은 재배포 조건 확인 전이라 싣지 않음",
+     "ref": "OREUM-IT/jeju-overtoutism",
+     "how": "file"
+    }
+   ]
+  },
+  {
+   "title": "회원·저장",
+   "items": [
+    {
+     "name": "Supabase",
+     "use": "회원 로그인, 계정별 여행 코스·일정 저장, 경로·인증·챌린지 기록과 커뮤니티 글·댓글 보관",
+     "how": "live",
+     "key": "SUPABASE_DB_URL (DB 저장만 · 로그인은 키 없이 동작)",
+     "live": "storage"
+    },
+    {
+     "name": "네이버 로그인",
+     "use": "네이버 계정으로 로그인 — 서버는 회원 정보 형식만 바꿔 넘기고, 이름·이메일은 Supabase 회원 정보에 저장",
+     "how": "live",
+     "key": "NAVER_LOGIN_ENABLED (선택)",
+     "note": "Supabase에 네이버를 켰을 때만"
+    }
+   ]
+  }
+ ],
+ "files": [
+  {
+   "file": "data/jeju_tour_data.json",
+   "what": "장소 7,561곳 · 올레 29코스 · 한라산 탐방로 6개 · 영업시간",
+   "source": "인기 장소 · 카카오맵 · OSM · 제주올레 · Halla-GeoData",
+   "update": "build_data.py"
+  },
+  {
+   "file": "data/challenge_points.json",
+   "what": "챌린지 코스 구성 · 인증 지점 기본값 (둘레길 시점·종점, 석굴암·탐방로 입구는 아래 공식 파일 값으로 덮어씀)",
+   "source": "OSM · 한라산둘레길 공식",
+   "update": "수작업"
+  },
+  {
+   "file": "data/hayoung_olle.json",
+   "what": "하영올레 1·2·3코스 선형",
+   "source": "서귀포시청 SHP",
+   "update": "build_hayoung.py"
+  },
+  {
+   "file": "data/jeju_bike.json",
+   "what": "제주환상자전거길 10구간 선형·인증센터 10곳·화장실·급수대·공기주입기 81곳·연계 자전거길 4개·공공 대여소 11곳·보관소 8곳 (오르막은 고도 격자로 어림)",
+   "source": "행정안전부 국토종주 자전거길 DB · 공공데이터포털 · Copernicus GLO-30",
+   "update": "build_bike.py"
+  },
+  {
+   "file": "data/barrier_free.json",
+   "what": "무장애 여행지 121곳",
+   "source": "제주특별자치도",
+   "update": "build_barrier_free.py"
+  },
+  {
+   "file": "data/jeju_dem.bin · jeju_dem.json",
+   "what": "고도 격자 900×1620 (약 60m)",
+   "source": "Copernicus DEM GLO-30",
+   "update": "build_dem.py"
+  },
+  {
+   "file": "data/bus_halla.json",
+   "what": "탐방로 입구 버스 4개 노선 시간표 (양방향)",
+   "source": "제주 버스정보시스템",
+   "update": "build_bus.py"
+  },
+  {
+   "file": "data/bus_timetables.json",
+   "what": "급행·일반간선 31개 묶음 시간표 (57개 방향 · 1,333차편 · 주요 정류장별 시각)",
+   "source": "제주 버스정보시스템",
+   "update": "scripts/build-bus-timetables.py"
+  },
+  {
+   "file": "data/bus_stops.json · bus_routes.json",
+   "what": "버스정류장 4,352곳 좌표, 노선현황 133행(시내·읍면지선 평일 배차간격·하루 운행 횟수, 심야버스 운행 시각)",
+   "source": "국토교통부 · 제주특별자치도 (공공데이터포털)",
+   "update": "scripts/build-bus-stops.py · build-bus-routes.py"
+  },
+  {
+   "file": "data/licenses.json",
+   "what": "목욕장·숙박 인허가(영업·폐업), 렌터카 등록 업체, 공항 렌트카하우스",
+   "source": "지방행정 인허가 · 공공데이터포털 · OSM",
+   "update": "build_licenses.py"
+  },
+  {
+   "file": "data/olle_official.json · dulle_official.json · halla_points.json",
+   "what": "올레 23코스 선형·29코스 공식 시작점·종점, 둘레길 9구간 선형·시점·종점, 정상석·대피소·탐방로 입구·석굴암 등 15개 지점",
+   "source": "두루누비 · 제주올레 누리집 · 산림청 · OSM",
+   "update": "build_geo_official.py · scripts/fetch-olle-points.py"
+  },
+  {
+   "file": "data/crowd.json · road_hourly.json",
+   "what": "시간대별 혼잡도(장소·버스 승차·식당) · 도로 지연 계수",
+   "source": "카카오맵 · 제주데이터허브 · 제주ITS",
+   "update": "build_demand.py · build_temporal_demand.py"
+  },
+  {
+   "file": "data/food_extra.json",
+   "what": "맛집 메뉴 가격·후기 수·블로그 리뷰 수",
+   "source": "카카오맵",
+   "update": "scripts/fetch_kakao_food.py"
+  },
+  {
+   "file": "data/jeju_drama.json",
+   "what": "드라마 촬영지 85곳 (장면 11곳 · 클립 9곳)",
+   "source": "Tour Navigator 「Jeju K-Drama Route」",
+   "update": "scripts/find_drama_scenes.mts · scripts/fill_drama_clips.mts"
+  },
+  {
+   "file": "data/ai_places_cache.json · mt_cache.json",
+   "what": "AI 장소 웹 검색 결과(30일) · 자동 번역 캐시 — mt_cache.json 은 로컬 실행 때만 생김",
+   "source": "서버 생성물",
+   "update": "자동"
+  },
+  {
+   "file": "client/features/course/hub-travel-data.json",
+   "what": "서귀포 전통시장 8곳 장날 · 해수욕장 11곳 · 관광안내소 14곳",
+   "source": "제주데이터허브",
+   "update": "scripts/build-hub-travel.py"
+  },
+  {
+   "file": "src/hub-extra-data.json",
+   "what": "VISIT JEJU 여행장소 5,669행 · 숙박 등록 749건 · 서귀포 위생등급 159곳 · 축제 522건(2025-04-13까지)",
+   "source": "제주데이터허브 · 공공데이터포털",
+   "update": "scripts/build-hub-extra.py"
+  },
+  {
+   "file": "src/public-service-data.json.gz",
+   "what": "공공 CSV 34종에서 고른 74,887건 (장소 상세·주변 시설·행사·과거 통계)",
+   "source": "공공데이터포털",
+   "update": "scripts/build-public-service.py"
+  },
+  {
+   "file": "src/data/charging-address-evidence.json · src/shared/charging-location-repairs.json",
+   "what": "충전소 주소 보완 1,010곳 · 좌표 바로잡기 58곳 (2026-11-17 확인)",
+   "source": "한국전력 KEPCO PLUG",
+   "update": "scripts/export-charging-audit.py · 수작업 검토"
+  },
+  {
+   "file": "src/data/taste-chat/restaurant.json",
+   "what": "맛집 취향 상담 자료 70곳 (소개 요약 · 네이버 리뷰 키워드 집계 · 소개 영상 주소)",
+   "source": "OREUM-IT/jeju-tour-chatbot",
+   "update": "scripts/build-taste-chat.py"
+  },
+  {
+   "file": "src/data/taste-chat/cafe.json",
+   "what": "카페 취향 상담 자료 70곳 (소개 요약 · 네이버 리뷰 키워드 집계 · 소개 영상 주소)",
+   "source": "OREUM-IT/jeju-tour-chatbot",
+   "update": "scripts/build-taste-chat.py"
+  },
+  {
+   "file": "client/features/course/airline-data.json",
+   "what": "항공 노선 통계 2011~2019 (필요할 때만 내려받음)",
+   "source": "제주데이터허브",
+   "update": "scripts/build-airlines.py"
+  },
+  {
+   "file": "client/features/rules/regulation-data.json",
+   "what": "규제 카드 · 우도 수집 대상 목록 · 에코투어리즘 테마와 뱃지 정의 (「규제 확인」 화면에서만 읽음)",
+   "source": "OREUM-IT/jeju-overtoutism",
+   "update": "scripts/sync-regulation-data.ts"
+  }
+ ],
+ "rawFiles": [
+  {
+   "file": "data/hub-source/*.csv",
+   "what": "→ hub-travel-data.json (시장·해수욕장·안내소 원본)"
+  },
+  {
+   "file": "data/hub-extra/*.csv",
+   "what": "→ hub-extra-data.json (VISIT JEJU·숙박·위생등급·축제 원본)"
+  },
+  {
+   "file": "data/public-csv/*.csv",
+   "what": "→ public-service-data.json.gz · bus_stops.json · bus_routes.json (공공데이터포털 원본 34개)"
+  },
+  {
+   "file": "data/airlines/raw/*.csv",
+   "what": "→ airline-data.json (항공사별 노선 통계 원본)"
+  },
+  {
+   "file": "data/restaurant/jeju_restaurant_rag.pdf",
+   "what": "→ src/data/taste-chat/restaurant.json (맛집 취향 상담 원본 PDF — 저장소에는 넣지 않고 내려받아 변환)"
+  },
+  {
+   "file": "data/cafe/jeju_cafe_rag.pdf",
+   "what": "→ src/data/taste-chat/cafe.json (카페 취향 상담 원본 PDF — 저장소에는 넣지 않고 내려받아 변환)"
+  },
+  {
+   "file": "data/pois_raw.json · olle_extra.json",
+   "what": "→ jeju_tour_data.json (OSM 장소 원자료 · 올레 보조 선형)"
+  },
+  {
+   "file": "data/bike/*.csv",
+   "what": "→ jeju_bike.json (국토종주 자전거길 DB 제주 노선·주변시설·코드북 사본 2024-02-29, 대여소 2023-11-29·보관소 2020-06-30 표준데이터 제주 행)"
+  }
+ ],
+ "envGroups": [
+  {
+   "title": "운영에 필요",
+   "items": [
+    {
+     "key": "SUPABASE_DB_URL",
+     "use": "서버 DB — 없으면 메모리에 저장(재시작 때 사라짐), 회원 프로필·코스·일정 저장·커뮤니티는 안 됨"
+    },
+    {
+     "key": "GOOGLE_MAPS_API_KEY",
+     "use": "지도 표시, 숙소 주소 좌표 확인, 번역 v2 대체 키"
+    }
+   ]
+  },
+  {
+   "title": "선택 — 기능을 켜는 키",
+   "items": [
+    {
+     "key": "KMA_API_KEY",
+     "use": "기상청 예보·산악예보·AWS·특보"
+    },
+    {
+     "key": "OPENWEATHER_API_KEY",
+     "use": "예보 보강·인증 지점 현재 기상"
+    },
+    {
+     "key": "KAKAO_MOBILITY_REST_API_KEY",
+     "use": "자동차 길찾기(현재·예측 교통), 주소 검색 대체 키"
+    },
+    {
+     "key": "KAKAO_LOCAL_REST_API_KEY",
+     "use": "데이터허브 숙소 주소 → 좌표"
+    },
+    {
+     "key": "TOUR_API_KEY",
+     "use": "관광공사 TourAPI·오디·집중률 예측"
+    },
+    {
+     "key": "DATA_GO_KR_KEY",
+     "use": "TOUR_API_KEY 가 없을 때 대신 쓰는 키"
+    },
+    {
+     "key": "JEJU_DATAHUB_PROJECT_KEY",
+     "use": "제주데이터허브 오름·캠핑·숙박·충전소 API"
+    },
+    {
+     "key": "OPENAI_API_KEY",
+     "use": "설계 근거·권역 배치·버스 안내·장소 웹 검색·번역(선택)·취향 상담"
+    },
+    {
+     "key": "GOOGLE_SERVICE_ACCOUNT_JSON",
+     "use": "Google 서비스 계정(번역 v3·Vertex AI·YouTube 대체)"
+    },
+    {
+     "key": "GOOGLE_APPLICATION_CREDENTIALS",
+     "use": "서비스 계정 JSON 파일 경로"
+    },
+    {
+     "key": "GOOGLE_CLOUD_PROJECT",
+     "use": "Vertex AI·번역 v3 프로젝트 ID"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_API_KEY",
+     "use": "Cloud Translation v2 키"
+    },
+    {
+     "key": "YOUTUBE_API_KEY",
+     "use": "드라마 장면 클립 검색"
+    },
+    {
+     "key": "NAVER_API_HUB_CLIENT_ID",
+     "use": "네이버 업체 찾기(NAVER API HUB) 키 ID"
+    },
+    {
+     "key": "NAVER_API_HUB_CLIENT_SECRET",
+     "use": "네이버 업체 찾기(NAVER API HUB) 비밀 키"
+    },
+    {
+     "key": "NAVER_LOGIN_ENABLED",
+     "use": "네이버 로그인 버튼 강제로 켜기·끄기"
+    }
+   ]
+  },
+  {
+   "title": "선택 — 다른 이름·한도·모델",
+   "items": [
+    {
+     "key": "DATABASE_URL",
+     "use": "SUPABASE_DB_URL 대신 쓰는 이름"
+    },
+    {
+     "key": "GOOGLE_MAPS_MAP_ID",
+     "use": "지도 Map ID (없으면 DEMO_MAP_ID)"
+    },
+    {
+     "key": "KAKAO_REST_API_KEY",
+     "use": "카카오모빌리티 키의 다른 이름"
+    },
+    {
+     "key": "TOURAPI_DAILY_LIMIT",
+     "use": "TourAPI 서비스별 하루 호출 한도(기본 900)"
+    },
+    {
+     "key": "OPENAI_MODEL",
+     "use": "OpenAI 모델(기본 gpt-5.4-mini)"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_MODEL",
+     "use": "번역 모델(nmt·llm)"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_API",
+     "use": "번역 API 판 고정(v2·v3)"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_LOCATION",
+     "use": "번역 v3 리전"
+    },
+    {
+     "key": "TRANSLATE_DAILY_CHARS",
+     "use": "하루 번역 글자 수 한도(기본 200,000자, 모든 엔진 합)"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_DAILY_CHARS",
+     "use": "TRANSLATE_DAILY_CHARS 가 비었을 때 쓰는 이름"
+    },
+    {
+     "key": "TRANSLATE_ENGINE",
+     "use": "번역 엔진 순서(google·gemini·openai)"
+    },
+    {
+     "key": "TRANSLATE_GEMINI_MODEL",
+     "use": "Gemini 번역 모델"
+    },
+    {
+     "key": "TRANSLATE_OPENAI_MODEL",
+     "use": "OpenAI 번역 모델"
+    },
+    {
+     "key": "GEMINI_MODEL",
+     "use": "AI 장소 검색·번역 Gemini 모델"
+    },
+    {
+     "key": "GEMINI_ASSISTANT_MODEL",
+     "use": "여행 비서 모델"
+    },
+    {
+     "key": "GEMINI_ASSISTANT_THINKING",
+     "use": "여행 비서 생각 수준 상한"
+    },
+    {
+     "key": "GEMINI_ASSISTANT_PARSE_THINKING",
+     "use": "여행 비서 요청 이해 단계 생각 수준"
+    },
+    {
+     "key": "VERTEX_LOCATION",
+     "use": "Vertex AI 리전(기본 global)"
+    },
+    {
+     "key": "PLACE_SEARCH_DAILY_LIMIT",
+     "use": "하루 AI 장소 검색 한도(기본 300)"
+    },
+    {
+     "key": "ASSISTANT_DAILY_LIMIT",
+     "use": "하루 여행 비서 대화 한도(기본 200)"
+    },
+    {
+     "key": "TASTE_CHAT_MODEL",
+     "use": "취향 상담 모델(기본 gpt-4o)"
+    },
+    {
+     "key": "TASTE_CHAT_EMBEDDING_MODEL",
+     "use": "취향 상담 임베딩 모델"
+    },
+    {
+     "key": "TASTE_CHAT_GEMINI_MODEL",
+     "use": "취향 상담 Gemini 대체 모델"
+    },
+    {
+     "key": "TASTE_CHAT_DAILY_LIMIT",
+     "use": "하루 취향 상담 대화 한도(기본 300)"
+    },
+    {
+     "key": "YOUTUBE_DAILY_LIMIT",
+     "use": "하루 YouTube 검색 한도(기본 60)"
+    },
+    {
+     "key": "COURSE_OSRM_URL",
+     "use": "OSRM 도로 경로 서버 주소"
+    },
+    {
+     "key": "PORT",
+     "use": "서버 포트(기본 3000)"
+    },
+    {
+     "key": "VERCEL",
+     "use": "Vercel 배포 표시(ODsay 끔·혼잡 예측에 DB 요구)"
+    }
+   ]
+  },
+  {
+   "title": "시험용 주소 · 꺼짐 · 빌드 때만",
+   "items": [
+    {
+     "key": "KAKAO_NAVI_BASE",
+     "use": "길찾기 호출 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "TOURAPI_BASE",
+     "use": "TourAPI 호출 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "CROWD_API_BASE",
+     "use": "집중률 예측 호출 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "JEJU_BIS_BASE",
+     "use": "버스정보시스템 JSON API 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "JEJU_BIS_OPEN_BASE",
+     "use": "버스정보시스템 옛 XML API 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_ENDPOINT",
+     "use": "번역 v2 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "GOOGLE_TRANSLATE_V3_ENDPOINT",
+     "use": "번역 v3 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "TRANSLATE_GEMINI_ENDPOINT",
+     "use": "Gemini 번역 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "TRANSLATE_OPENAI_ENDPOINT",
+     "use": "OpenAI 번역 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "YOUTUBE_API_BASE",
+     "use": "YouTube API 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "NAVER_USERINFO_URL",
+     "use": "네이버 회원 정보 주소 바꾸기(시험용)"
+    },
+    {
+     "key": "ODSAY_API_KEY",
+     "use": "ODsay 버스 길찾기 — 연결 도구(tools/odsay-mcp)가 저장소에 없어 동작 안 함",
+     "state": "off"
+    },
+    {
+     "key": "ODSAY_DAILY_LIMIT",
+     "use": "ODsay 하루 한도 — 서버 코드에서 읽지 않음",
+     "state": "off"
+    },
+    {
+     "key": "JEJU_ITS_CODE",
+     "use": "제주ITS 도로 통계 받기",
+     "state": "build"
+    }
+   ]
+  }
+ ],
+ "cc": {
+  "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "CC BY 2.0 kr": "https://creativecommons.org/licenses/by/2.0/kr/",
+  "CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "photos": [
+  {
+   "file": "Jeju Hallasan.jpg",
+   "author": "Olga Lipunova",
+   "license": "CC BY-SA 3.0",
+   "stored": true
+  },
+  {
+   "file": "Wonmul Oreum 01.jpg",
+   "author": "Grapesurgeon",
+   "license": "CC BY-SA 4.0",
+   "stored": true,
+   "cropped": true
+  },
+  {
+   "file": "한라산 백록담.JPG",
+   "author": "WooSeong Jeong",
+   "license": "CC BY 2.0 kr",
+   "stored": true
+  },
+  {
+   "file": "Jeju Olle Route 16.jpg",
+   "author": "Jeju Olle Foundation",
+   "license": "CC BY-SA 4.0",
+   "stored": true
+  },
+  {
+   "file": "Jejuolle Route 14-1.jpg",
+   "author": "Jeju Olle Foundation",
+   "license": "CC BY-SA 4.0",
+   "stored": true
+  },
+  {
+   "file": "Jejuolle Route 20.jpg",
+   "author": "Jeju Olle Foundation",
+   "license": "CC BY-SA 4.0",
+   "stored": true
+  },
+  {
+   "file": "Sunrise with Seongsan Ilchulbong.jpg",
+   "author": "Sukkim1996",
+   "license": "CC BY-SA 4.0",
+   "stored": true
+  },
+  {
+   "file": "Gogi-guksu 2024.jpg",
+   "author": "Seefooddiet",
+   "license": "CC BY-SA 4.0",
+   "stored": true
+  },
+  {
+   "file": "Seogwipo Maeil Olle Market 03.jpg",
+   "author": "Seefooddiet",
+   "license": "CC BY-SA 4.0",
+   "stored": true
+  },
+  {
+   "file": "Seongeup Historic Village.jpg",
+   "author": "Trainholic",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "Gwandeokjeong Pavilion 2.JPG",
+   "author": "Thddbwnd",
+   "license": "CC BY-SA 3.0"
+  },
+  {
+   "file": "Seongsan Ilchulbong 01.jpg",
+   "author": "Bernard Gagnon",
+   "license": "CC0 1.0"
+  },
+  {
+   "file": "김녕성세기해변.JPG",
+   "author": "Bohyunlee",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "Hyeopjae.jpg",
+   "author": "Lcarrion88",
+   "license": "CC BY-SA 4.0"
+  }
+ ],
+ "cop30": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+ "cop30Liability": "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30",
+ "cop90": "produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+ "googleMt": "THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT."
+}
