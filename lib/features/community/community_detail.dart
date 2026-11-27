@@ -59,7 +59,12 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
     super.dispose();
   }
 
+  /// onChanged(): the board under this page refetches.
+  void _changed() => ref.read(communityChangesProvider.notifier).bump();
+
   void _back() {
+    // The web list refetches whenever the viewer returns from a post.
+    _changed();
     if (widget.onBack != null) {
       widget.onBack!();
     } else {
@@ -113,6 +118,7 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
       _comment.clear();
       _attempt.reset();
       _notice = '댓글을 등록했어요.';
+      _changed();
       await _load();
     });
   }
@@ -171,27 +177,45 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
           const <String, Object?>{},
           'DELETE',
         );
+        _changed();
         await _load();
       }
     });
   }
 
+  /// The report modal sends the request itself and closes only once it
+  /// succeeds; a failure stays inside the modal with the typed reason.
   Future<void> _report() async {
-    final reason = await showOreumModal<String>(
+    if (_busy) return;
+    setState(() {
+      _error = '';
+      _notice = '';
+    });
+    final sent = await showOreumModal<bool>(
       context,
       title: context.t('게시글 신고'),
-      builder: (_) => const _ReportForm(),
+      builder: (_) => _ReportForm(
+        submit: (reason) async {
+          if (mounted) setState(() => _busy = true);
+          try {
+            await _api.write('/posts/${widget.id}/report', {'reason': reason});
+          } finally {
+            if (mounted) setState(() => _busy = false);
+          }
+        },
+      ),
     );
-    if (reason == null || !mounted) return;
-    await _perform(() async {
-      await _api.write('/posts/${widget.id}/report', {'reason': reason});
-      _notice = '신고가 접수되었습니다.';
-    });
+    if (sent == true && mounted) {
+      setState(() => _notice = '신고가 접수되었습니다.');
+    }
   }
 
   Future<void> _edit(CommunityPost p) async {
     final id = await showCommunityComposer(context, post: p);
-    if (id != null && mounted) await _load();
+    if (id != null && mounted) {
+      _changed();
+      await _load();
+    }
   }
 
   @override
@@ -460,6 +484,7 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
                               await _api.write('/posts/${widget.id}/like', {
                                 'liked': !d.liked,
                               }, 'PUT');
+                              _changed();
                               await _load();
                             }),
                       child: Text('${t('공감')} ${p.likeCount}'),
@@ -667,13 +692,34 @@ class _CommentRow extends StatelessWidget {
 }
 
 class _ReportForm extends StatefulWidget {
-  const _ReportForm();
+  const _ReportForm({required this.submit});
+
+  /// POST /community/posts/:id/report; throws on failure.
+  final Future<void> Function(String reason) submit;
   @override
   State<_ReportForm> createState() => _ReportFormState();
 }
 
 class _ReportFormState extends State<_ReportForm> {
   final _reason = TextEditingController();
+  bool _busy = false;
+  String _error = '';
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      await widget.submit(_reason.text.trim());
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = boardError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -700,18 +746,29 @@ class _ReportFormState extends State<_ReportForm> {
             minLines: 5,
             maxLines: 8,
             hint: t('광고, 욕설, 개인정보 노출 등 사유를 알려 주세요.'),
+            enabled: !_busy,
             onChanged: (_) => setState(() {}),
           ),
         ),
+        if (_error.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                t(_error),
+                key: const ValueKey('report-error'),
+                style: OreumType.label.copyWith(color: context.tokens.danger),
+              ),
+            ),
+          ),
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerRight,
           child: OreumButton(
             key: const ValueKey('report-submit'),
-            onPressed: ok
-                ? () => Navigator.of(context).pop(_reason.text.trim())
-                : null,
-            child: Text(t('신고 접수')),
+            onPressed: ok && !_busy ? _submit : null,
+            child: Text(t(_busy ? '접수 중…' : '신고 접수')),
           ),
         ),
       ],

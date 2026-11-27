@@ -36,7 +36,15 @@ class TripsEntry extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider).state;
     final user = auth.userId;
     if (user == null) {
-      return const AccountEntry(returnTo: AccountReturn.saved);
+      // App.tsx: the signed-out 'saved' view shows the course-save banner
+      // when the pending return is course-save (savingCourse), never the
+      // theme one.
+      final stored = ref.read(accountReturnProvider).read();
+      return AccountEntry(
+        returnTo: stored == AccountReturn.courseSave
+            ? AccountReturn.courseSave
+            : AccountReturn.saved,
+      );
     }
     return SavedPage(key: ValueKey('$user-$reloadKey'));
   }

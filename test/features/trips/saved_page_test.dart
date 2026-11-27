@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/features/trips/entry.dart';
 import 'package:jeju_tour_flutter/features/trips/saved_page.dart';
@@ -87,6 +89,25 @@ MockBackend tripsBackend() => MockBackend([
 ]);
 
 void main() {
+  testWidgets('signed out 내 여행 keeps a pending course-save banner', (
+    tester,
+  ) async {
+    await pumpWp9(
+      tester,
+      const TripsEntry(reloadKey: 0),
+      prefs: {
+        'oreum-account-return': jsonEncode({
+          'target': 'course-save',
+          'at': DateTime.now().millisecondsSinceEpoch,
+        }),
+      },
+    );
+    await settle(tester);
+    expect(find.text('로그인하면 만들던 일정으로 돌아갑니다.'), findsOneWidget);
+    expect(find.text('일정으로 돌아가기'), findsOneWidget);
+    expectClean(tester);
+  });
+
   testWidgets('signed out 내 여행 shows the account screen', (tester) async {
     await pumpWp9(tester, const TripsEntry(reloadKey: 0));
     await settle(tester);

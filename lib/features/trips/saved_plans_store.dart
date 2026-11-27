@@ -252,6 +252,29 @@ class SavedPlansStore extends ChangeNotifier {
     return plan;
   });
 
+  /// overwrite — 덮어쓰기 (store.ts useSavedPlans().overwrite): keeps the old
+  /// id and name, replaces the draft and places.
+  Future<void> overwrite(String id, CourseDraft d) => _memberSerial(() async {
+    SavedPlan? old;
+    for (final p in _plans) {
+      if (p.id == id) old = p;
+    }
+    if (old == null) throw StateError('저장된 코스를 찾을 수 없습니다.');
+    final plan = SavedPlan(
+      id: old.id,
+      name: old.name,
+      savedAt: DateTime.now().millisecondsSinceEpoch,
+      draft: d.copyWith(name: old.name, planId: null),
+      places: hubPlaces?.placesFor(d.placeIds) ?? const [],
+      cloud: true,
+    );
+    final owner = _auth.userId;
+    await _putPlan(plan);
+    if (_auth.userId != owner) throw StateError('계정이 변경되었습니다.');
+    _plans = [for (final p in _plans) p.id == id ? plan : p];
+    _notify();
+  });
+
   /// remove — DELETE (idempotent); clears draft.planId when it pointed here.
   Future<void> remove(String id) => _memberSerial(() async {
     final owner = _auth.userId;

@@ -157,6 +157,21 @@ final communityApiProvider = Provider<CommunityApi>(
   ),
 );
 
+/// A counter the post page bumps after a like, comment, edit or delete and
+/// when the viewer goes back (CommunityDetail onChanged / the web list effect
+/// that re-runs when `selected` clears). The board stays mounted under the
+/// nested /community/:postId route, so it listens to this and refetches.
+class CommunityChanges extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final communityChangesProvider = NotifierProvider<CommunityChanges, int>(
+  CommunityChanges.new,
+);
+
 /// requestId idempotency: one UUID per content; a retry of the same content
 /// reuses it so the server returns the first result instead of a duplicate.
 class RequestAttempt {

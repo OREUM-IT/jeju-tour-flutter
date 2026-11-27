@@ -40,6 +40,11 @@ class _CommunityBoardState extends ConsumerState<CommunityBoard> {
   @override
   void initState() {
     super.initState();
+    // The post page sits on top of this board (nested route): refetch after
+    // its changes and on the way back, like the web list effect.
+    ref.listenManual(communityChangesProvider, (_, _) {
+      if (mounted) _load();
+    });
     _load();
   }
 

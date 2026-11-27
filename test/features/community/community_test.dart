@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/features/community/community_api.dart';
 import 'package:jeju_tour_flutter/features/community/community_composer.dart';
+import 'package:jeju_tour_flutter/features/community/community_detail.dart';
 import 'package:jeju_tour_flutter/features/community/community_model.dart';
+import 'package:jeju_tour_flutter/features/community/community_page.dart';
 import 'package:jeju_tour_flutter/features/community/entry.dart';
 import 'package:jeju_tour_flutter/features/community/itinerary.dart';
 import 'package:jeju_tour_flutter/i18n/i18n.dart';
@@ -402,5 +405,96 @@ void main() {
     await tapIn(tester, find.text('내 계정'));
     await settle(tester);
     expect(h.intents.calls, contains('openAccount'));
+  });
+
+  testWidgets('the board refetches after a change on the post page', (
+    tester,
+  ) async {
+    final b = MockBackend([
+      (r) => r.method == 'GET' && r.path == '/community/posts'
+          ? ok({
+              'posts': [post()],
+              'total': 1,
+              'page': 1,
+              'hasMore': false,
+            })
+          : null,
+    ]);
+    await pumpWp9(tester, const CommunityEntry(), backend: b);
+    await settle(tester);
+    expect(b.where('GET', '/community/posts'), hasLength(1));
+    ProviderScope.containerOf(
+      tester.element(find.byType(CommunityBoard)),
+    ).read(communityChangesProvider.notifier).bump();
+    await settle(tester);
+    expect(b.where('GET', '/community/posts'), hasLength(2));
+  });
+
+  testWidgets('a like on the post page tells the board', (tester) async {
+    final b = MockBackend([
+      (r) => r.method == 'GET' && r.path == '/community/posts/$postId'
+          ? ok(detail())
+          : null,
+      (r) => r.method == 'PUT' && r.path == '/community/posts/$postId/like'
+          ? ok({'liked': true})
+          : null,
+    ]);
+    await pumpWp9(
+      tester,
+      const CommunityEntry(postId: postId),
+      backend: b,
+      width: 1280,
+    );
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CommunityDetailPage)),
+    );
+    expect(container.read(communityChangesProvider), 0);
+    await tapIn(tester, find.byKey(const ValueKey('post-like')));
+    await settle(tester);
+    expect(b.where('PUT', '/community/posts/$postId/like'), hasLength(1));
+    expect(container.read(communityChangesProvider), 1);
+  });
+
+  testWidgets('a failed report keeps the modal and the reason', (tester) async {
+    var fail = true;
+    final b = MockBackend([
+      (r) => r.method == 'GET' && r.path == '/community/posts/$postId'
+          ? ok(detail())
+          : null,
+      (r) => r.path == '/community/posts/$postId/report' && fail
+          ? jsonResponse({
+              'success': false,
+              'message': '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+            }, 429)
+          : null,
+      (r) => r.path == '/community/posts/$postId/report'
+          ? ok({'reported': true})
+          : null,
+    ]);
+    await pumpWp9(
+      tester,
+      const CommunityEntry(postId: postId),
+      backend: b,
+      width: 1280,
+    );
+    await settle(tester);
+    await tapIn(tester, find.byKey(const ValueKey('post-report')));
+    await settle(tester);
+    await tester.enterText(field('report-reason'), '광고 글입니다');
+    await tester.pump();
+    await tapIn(tester, find.byKey(const ValueKey('report-submit')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('report-error')), findsOneWidget);
+    expect(find.text('요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.text('광고 글입니다'), findsOneWidget);
+    fail = false;
+    await tapIn(tester, find.byKey(const ValueKey('report-submit')));
+    await settle(tester, 20);
+    expect(find.byKey(const ValueKey('report-submit')), findsNothing);
+    expect(find.text('신고가 접수되었습니다.'), findsOneWidget);
+    final sent = b.where('POST', '/community/posts/$postId/report');
+    expect(sent, hasLength(2));
+    expect((sent.last.body as Map)['reason'], '광고 글입니다');
   });
 }

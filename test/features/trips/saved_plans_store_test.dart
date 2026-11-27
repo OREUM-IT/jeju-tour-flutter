@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/features/trips/saved_plans_store.dart';
+import 'package:jeju_tour_flutter/models/course_draft.dart';
 import 'package:jeju_tour_flutter/models/json.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -158,5 +159,48 @@ void main() {
     auth.signOutNow();
     expect(s.plans, isEmpty);
     expect(s.signedIn, isFalse);
+  });
+
+  test('overwrite keeps the id and name and PUTs the new draft', () async {
+    final (s, b, _, _, _) = await make(
+      routes: [
+        (r) => r.method == 'GET' && r.path == '/course/plans'
+            ? ok([
+                {
+                  'id': 'z',
+                  'name': '서귀포 2박',
+                  'savedAt': 1,
+                  'draft': {
+                    'placeIds': ['a'],
+                  },
+                },
+              ])
+            : null,
+        (r) => r.method == 'PUT' ? ok(null) : null,
+      ],
+    );
+    await s.overwrite(
+      'z',
+      const CourseDraft(placeIds: ['b', 'c'], name: '새 이름', planId: 'z'),
+    );
+    final put = b.where('PUT', '/course/plans/z').single.body as Map;
+    expect(put['name'], '서귀포 2박');
+    expect(put['cloud'], isTrue);
+    expect(asMap(put['draft'])['placeIds'], ['b', 'c']);
+    expect(asMap(put['draft'])['name'], '서귀포 2박');
+    expect(asMap(put['draft'])['planId'], isNull);
+    expect(s.plans.single.id, 'z');
+    expect(s.plans.single.draft.placeIds, ['b', 'c']);
+    expect(s.plans.single.savedAt, greaterThan(1));
+    await expectLater(
+      s.overwrite('missing', const CourseDraft(placeIds: [])),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          '저장된 코스를 찾을 수 없습니다.',
+        ),
+      ),
+    );
   });
 }
