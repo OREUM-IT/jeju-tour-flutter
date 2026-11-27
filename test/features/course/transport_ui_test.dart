@@ -1,15 +1,23 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:jeju_tour_flutter/app/menus.dart';
 import 'package:jeju_tour_flutter/core/kst.dart';
+import 'package:jeju_tour_flutter/data/providers.dart';
 import 'package:jeju_tour_flutter/features/course/assistant_view.dart';
 import 'package:jeju_tour_flutter/features/course/course_page.dart';
 import 'package:jeju_tour_flutter/features/course/engine/road_queue.dart';
+import 'package:jeju_tour_flutter/features/course/transport_view.dart';
 import 'package:jeju_tour_flutter/features/course/trip_calendar.dart';
+import 'package:jeju_tour_flutter/theme/app_theme.dart';
+import 'package:jeju_tour_flutter/theme/tokens.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'harness.dart';
 
 void main() {
+  airlineTableTests();
   setUp(() {
     resetCourseLastTab();
     resetAssistantHistory();
@@ -72,4 +80,51 @@ void main() {
       await unpump(tester);
     },
   );
+}
+
+void airlineTableTests() {
+  testWidgets('제주 항공 노선 통계: 방향별 노선 table and 연도별 header', (tester) async {
+    tester.view.physicalSize = const Size(1280, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: MaterialApp(
+          theme: buildOreumTheme(ThemeChoice.light),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AirlineStatisticsView()),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 10 && find.byType(StatsTable).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+    }
+    expect(find.textContaining('방향별 노선'), findsOneWidget);
+    expect(find.text('노선'), findsOneWidget);
+    final tables = tester.widgetList<StatsTable>(find.byType(StatsTable));
+    final routes = tables.first;
+    expect(routes.head, ['노선', '운항 횟수 (편)', '이용자 수 (명)', '화물량 (톤)']);
+    expect(routes.rows, isNotEmpty);
+    expect(routes.rows.every((r) => r.first.endsWith('→ 제주')), isTrue);
+    // Most flights first.
+    int flights(List<String> r) =>
+        int.tryParse(r[1].replaceAll(RegExp(r'[^0-9]'), '')) ?? -1;
+    for (var i = 1; i < routes.rows.length; i++) {
+      expect(flights(routes.rows[i - 1]) >= flights(routes.rows[i]), isTrue);
+    }
+    await tester.tap(find.text('연도별 추이 및 원본 출처'));
+    await tester.pump(const Duration(milliseconds: 400));
+    final years = tester.widgetList<StatsTable>(find.byType(StatsTable)).last;
+    expect(years.head.first, '통계 연도');
+    expect(years.head.length, 4);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:jeju_tour_flutter/app/menus.dart';
@@ -63,4 +64,52 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'the open panel reads the live draft across two requests and applies',
+    (tester) async {
+      final log = <http.Request>[];
+      await pumpCourse(
+        tester,
+        width: 360,
+        tab: CourseTab.course,
+        prefs: draftPrefs(ids: []),
+        log: log,
+      );
+      await tester.tap(find.text('✨ 여행 비서'));
+      await settle(tester);
+
+      Future<Map> ask(String q) async {
+        await tester.enterText(find.byType(TextField).last, q);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+        final post = log.lastWhere((r) => r.url.path.endsWith('/assistant'));
+        return jsonDecode(post.body) as Map;
+      }
+
+      // 1) Empty course: replace applies without a confirm.
+      var body = await ask('동쪽 바다 코스 짜 줘');
+      expect((body['course'] as Map)['placeIds'], isEmpty);
+      await tester.tap(find.textContaining('이 코스로 바꾸기 (2곳)').last);
+      await settle(tester);
+      expect(find.textContaining('비서가 짠 코스'), findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      Map draft() => jsonDecode(prefs.getString('oreum-course-draft')!) as Map;
+      expect(draft()['placeIds'], ['p4', 'p10']);
+
+      // 2) Same panel: the request carries the applied course, and the
+      //    second replace asks first.
+      body = await ask('이동이 긴 곳은 빼고 다시 짜 줘');
+      expect((body['course'] as Map)['placeIds'], ['p4', 'p10']);
+      expect((body['course'] as Map)['startDate'], Kst.addDays(Kst.today(), 3));
+      await tester.tap(find.textContaining('이 코스로 바꾸기 (2곳)').last);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('지금 코스 2곳을 비서가 짠 코스 2곳으로 바꿀까요?'), findsOneWidget);
+      await tester.tap(find.text('취소'));
+      await settle(tester);
+      expect(draft()['placeIds'], ['p4', 'p10']);
+      expect(tester.takeException(), isNull);
+      await unpump(tester);
+    },
+  );
 }

@@ -24,6 +24,7 @@ import '../place/entry.dart' show UdoFerryCardEntry;
 import 'engine/airline_statistics.dart';
 import 'engine/jeju.dart';
 import 'engine/live_transport.dart';
+import 'engine/stable_sort.dart';
 import 'engine/transport_selection.dart';
 import 'widgets.dart';
 
@@ -247,19 +248,23 @@ class CourseTransport extends ConsumerWidget {
                     style: label(context, w: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
-                  _grid([
-                    OptionButton(
-                      on: d.resident == true,
-                      label: t('예, 제주도민 — 섬 안 이동만'),
-                      onPressed: () => patch((x) => x.copyWith(resident: true)),
-                    ),
-                    OptionButton(
-                      on: d.resident == false,
-                      label: t('아니요 — 카페리로 차를 싣고'),
-                      onPressed: () =>
-                          patch((x) => x.copyWith(resident: false)),
-                    ),
-                  ]),
+                  Semantics(
+                    label: t('제주도민 여부'),
+                    child: _grid([
+                      OptionButton(
+                        on: d.resident == true,
+                        label: t('예, 제주도민 — 섬 안 이동만'),
+                        onPressed: () =>
+                            patch((x) => x.copyWith(resident: true)),
+                      ),
+                      OptionButton(
+                        on: d.resident == false,
+                        label: t('아니요 — 카페리로 차를 싣고'),
+                        onPressed: () =>
+                            patch((x) => x.copyWith(resident: false)),
+                      ),
+                    ]),
+                  ),
                   if (d.resident == null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -946,6 +951,21 @@ class _AirlineStatsState extends ConsumerState<AirlineStatisticsView> {
           return '${fmt(s.value)}${s.value != null && s.missing > 0 ? '*' : ''}';
         }
 
+        // 방향별 노선 — origin → destination groups, most flights first.
+        final grouped = <String, List<FlightRow>>{};
+        for (final r in selected) {
+          (grouped['${r.origin} → ${r.destination}'] ??= []).add(r);
+        }
+        final routes = grouped.values.toList()
+          ..sortStable(
+            (a, b) => (totalMetric(b, Metric.flights).value ?? -1).compareTo(
+              totalMetric(a, Metric.flights).value ?? -1,
+            ),
+          );
+        final metricHeads = [
+          for (final m in Metric.values) t(metricLabels[m]!),
+        ];
+
         final selects = <Widget>[
           OreumSelect<int>(
             label: t('통계 연도'),
@@ -1084,6 +1104,22 @@ class _AirlineStatsState extends ConsumerState<AirlineStatisticsView> {
                   decoration: panelBox(context),
                   child: inner,
                 ),
+          if (!embedded && selected.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            StatsTable(
+              title:
+                  '$year · ${t(_carrier.isEmpty ? '6개 항공사 합계' : _carrier)} · ${t('방향별 노선')}',
+              head: [t('노선'), ...metricHeads],
+              maxHeight: 320,
+              rows: [
+                for (final g in routes)
+                  [
+                    '${t(g.first.origin)} → ${t(g.first.destination)}',
+                    for (final m in Metric.values) value(g, m),
+                  ],
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           Disclosure(
             boxed: false,
@@ -1091,33 +1127,22 @@ class _AirlineStatsState extends ConsumerState<AirlineStatisticsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(t('현재 필터 기준 · 연간 합계'), style: micro(context)),
-                for (final y in data.years)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 48,
-                          child: Text(
-                            '$y',
-                            style: caption(context, color: k.fg),
-                          ),
-                        ),
+                StatsTable(
+                  title: t('현재 필터 기준 · 연간 합계'),
+                  smallCaption: true,
+                  head: [t('통계 연도'), ...metricHeads],
+                  rows: [
+                    for (final y in data.years)
+                      [
+                        '$y',
                         for (final m in Metric.values)
-                          Expanded(
-                            child: Text(
-                              value(
-                                filterFlights(data.rows, filter.withYear(y)),
-                                m,
-                              ),
-                              textAlign: TextAlign.right,
-                              style: caption(context),
-                            ),
+                          value(
+                            filterFlights(data.rows, filter.withYear(y)),
+                            m,
                           ),
                       ],
-                    ),
-                  ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   '${t('통합 자료와 항공사별 자료를 대조했으며, 통합 자료를 한 번만 집계합니다.')} · ${t('원본 수집일')} ${data.retrievedAt.length >= 10 ? data.retrievedAt.substring(0, 10) : data.retrievedAt}',
@@ -1150,3 +1175,89 @@ class _AirlineStatsState extends ConsumerState<AirlineStatisticsView> {
 /// Helper used by OreumIcon-less callers.
 Widget newTabIcon(BuildContext context) =>
     OreumIcon('external-link', size: 14, color: context.tokens.fgSubtle);
+
+/// A boxed statistics table (AirlineStatistics `<table>`): caption, a
+/// header row, row headers in the first column; scrolls sideways (and
+/// down past [maxHeight]).
+class StatsTable extends StatelessWidget {
+  const StatsTable({
+    super.key,
+    required this.title,
+    required this.head,
+    required this.rows,
+    this.maxHeight,
+    this.smallCaption = false,
+  });
+  final String title;
+  final List<String> head;
+  final List<List<String>> rows;
+  final double? maxHeight;
+  final bool smallCaption;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.tokens;
+    Widget cell(String s, {bool th = false, bool row = false}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Text(
+        s,
+        softWrap: false,
+        style: th
+            ? caption(context, color: k.fgSubtle, w: FontWeight.w600)
+            : row
+            ? caption(context, color: k.fg, w: FontWeight.w500)
+            : caption(context, color: k.fgMuted),
+      ),
+    );
+    Widget table = Table(
+      defaultColumnWidth: const IntrinsicColumnWidth(),
+      children: [
+        TableRow(
+          decoration: BoxDecoration(color: k.fillWeak),
+          children: [for (final h in head) cell(h, th: true)],
+        ),
+        for (final r in rows)
+          TableRow(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: k.line)),
+            ),
+            children: [for (final (i, c) in r.indexed) cell(c, row: i == 0)],
+          ),
+      ],
+    );
+    table = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: table,
+    );
+    if (maxHeight != null) {
+      table = ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight!),
+        child: SingleChildScrollView(child: table),
+      );
+    }
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: k.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: k.line),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: Text(
+              title,
+              style: smallCaption
+                  ? micro(context)
+                  : caption(context, color: k.fgMuted, w: FontWeight.w600),
+            ),
+          ),
+          table,
+        ],
+      ),
+    );
+  }
+}

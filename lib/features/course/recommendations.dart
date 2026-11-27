@@ -23,6 +23,7 @@ import 'engine/crowd_order.dart';
 import 'engine/hub_travel.dart';
 import 'engine/jeju.dart';
 import 'engine/schedule.dart';
+import 'engine/stable_sort.dart';
 import 'hub_directory.dart';
 import 'transport_view.dart' show AirlineStatisticsView;
 import 'widgets.dart';
@@ -49,8 +50,8 @@ class CourseRecommendations extends StatelessWidget {
     ];
     final picks =
         (ctx.places.where((p) => p.cat != CourseCat.stay && p.auto).toList()
-              ..sort(
-                (a, b) => (a.popRank ?? 99999).compareTo(b.popRank ?? 99999),
+              ..sortStable(
+                (a, b) => _rank(a, 99999).compareTo(_rank(b, 99999)),
               ))
             .take(12)
             .toList();
@@ -232,7 +233,7 @@ class _CourseInfoTabState extends State<CourseInfoTab> {
         (x: x, matched: matchStops(x.stops, ctx.places)),
     ];
     final stays = ctx.places.where((p) => p.cat == CourseCat.stay).toList()
-      ..sort((a, b) => (b.pop ?? 0).compareTo(a.pop ?? 0));
+      ..sortStable((a, b) => (b.pop ?? 0).compareTo(a.pop ?? 0));
     final ti = _tourAt.clamp(0, tours.length - 1);
     final si = stays.isEmpty ? 0 : _stayAt.clamp(0, stays.length - 1);
     final tour = tours[ti];
@@ -393,7 +394,7 @@ class _CourseInfoTabState extends State<CourseInfoTab> {
                       ).copyWith(fontSize: 17),
                     ),
                     Text(
-                      '${ctx.zoneName(stay.zone)} · ${stay.kind ?? t('숙박')}',
+                      '${ctx.zoneName(stay.zone)} · ${(stay.kind ?? '').isNotEmpty ? t(stay.kind!) : t('숙박')}',
                       style: label(context, color: k.fgMuted),
                     ),
                     Text(
@@ -874,4 +875,10 @@ class _HubTravelInfoState extends State<HubTravelInfo> {
       ],
     );
   }
+}
+
+/// `p.popRank || fallback` — a popRank of 0 counts as unranked.
+int _rank(CoursePlace p, int fallback) {
+  final r = p.popRank;
+  return r == null || r == 0 ? fallback : r;
 }

@@ -19,6 +19,7 @@ import 'course_ctx.dart';
 import 'course_tab.dart' show roadRetry;
 import 'engine/road_display.dart';
 import 'engine/schedule.dart';
+import 'engine/stable_sort.dart';
 import 'fab_avoid.dart';
 import 'widgets.dart';
 
@@ -57,8 +58,8 @@ class _CourseBuilderMapState extends State<CourseBuilderMap> {
         ? (ctx.places
                   .where((p) => !inCourse.contains(p.id) && p.located)
                   .toList()
-                ..sort(
-                  (a, b) => (a.popRank ?? 9999).compareTo(b.popRank ?? 9999),
+                ..sortStable(
+                  (a, b) => _rank(a, 9999).compareTo(_rank(b, 9999)),
                 ))
               .take(300)
               .toList()
@@ -499,4 +500,10 @@ class _TrafficStatusState extends State<TrafficStatus> {
       ),
     );
   }
+}
+
+/// `p.popRank || fallback` — a popRank of 0 counts as unranked.
+int _rank(CoursePlace p, int fallback) {
+  final r = p.popRank;
+  return r == null || r == 0 ? fallback : r;
 }

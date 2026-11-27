@@ -19,6 +19,10 @@ class FakeIntents implements AppIntents {
   AccountReturn? opened;
   bool accountOpened = false;
   final sheets = <String>[];
+  int homes = 0;
+  @override
+  void goHome() => homes++;
+
   @override
   void openAccount([AccountReturn? target]) {
     accountOpened = true;
@@ -135,4 +139,19 @@ void main() {
       await unpump(tester);
     },
   );
+
+  testWidgets('코스 만들기 back button goes home (App.tsx onBack=goHome)', (
+    tester,
+  ) async {
+    final intents = FakeIntents();
+    await pumpCourse(
+      tester,
+      width: 360,
+      overrides: [appIntentsProvider.overrideWithValue(intents)],
+    );
+    await tester.tap(find.byTooltip('뒤로'));
+    await tester.pump();
+    expect(intents.homes, 1);
+    await unpump(tester);
+  });
 }

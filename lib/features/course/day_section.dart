@@ -929,7 +929,7 @@ class DaySection extends StatelessWidget {
                     ),
                     Text(
                       lodging != null
-                          ? '${lodging.name} · ${t(catOf[CourseCat.stay]!.label)}${lodging.kind != null ? ' · ${lodging.kind}' : ''}'
+                          ? '${lodging.name} · ${t(catOf[CourseCat.stay]!.label)}${(lodging.kind ?? '').isNotEmpty ? ' · ${t(lodging.kind!)}' : ''}'
                           : t(
                               '아직 정하지 않았어요 — 지도 탭의 숙박 장소에서 「코스 숙소로 지정」을 누르거나 아래 후보를 지정하세요',
                             ),

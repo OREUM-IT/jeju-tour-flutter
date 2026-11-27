@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +12,7 @@ import '../../app/menus.dart';
 import '../../core/api/api_client.dart';
 import '../../data/providers.dart';
 import '../../i18n/i18n.dart';
+import '../../stores/course_draft_store.dart' show CourseDraft;
 import '../../theme/breakpoints.dart';
 import '../../theme/tokens.dart';
 import '../../ui/modal.dart' show modalScrim;
@@ -42,6 +44,18 @@ class AssistantFabState extends State<AssistantFab> {
   Timer? _timer;
   bool covered = false;
 
+  /// The latest CourseCtx, so an open panel (its own route) stays current.
+  late final ValueNotifier<CourseCtx> _live = ValueNotifier(widget.ctx);
+
+  @override
+  void didUpdateWidget(covariant AssistantFab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Listeners live in another route: notify after this frame's build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _live.value = widget.ctx;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +76,7 @@ class AssistantFabState extends State<AssistantFab> {
   @override
   void dispose() {
     _timer?.cancel();
+    _live.dispose();
     super.dispose();
   }
 
@@ -78,7 +93,7 @@ class AssistantFabState extends State<AssistantFab> {
         child: ExcludeSemantics(
           excluding: covered,
           child: Pressable(
-            onTap: () => openAssistant(context, widget.ctx),
+            onTap: () => openAssistant(context, widget.ctx, live: _live),
             semanticLabel: context.t('여행 비서 열기'),
             borderRadius: BorderRadius.circular(999),
             builder: (_, s) => Container(
@@ -100,13 +115,17 @@ class AssistantFabState extends State<AssistantFab> {
 }
 
 /// Opens the panel (sheet below 640, dialog from 640).
-Future<void> openAssistant(BuildContext context, CourseCtx ctx) {
+Future<void> openAssistant(
+  BuildContext context,
+  CourseCtx ctx, {
+  ValueListenable<CourseCtx>? live,
+}) {
   final wide = MediaQuery.sizeOf(context).width >= Breakpoints.sm;
   final h = MediaQuery.sizeOf(context).height;
   Widget panel(BuildContext c) => SizedBox(
     height: h * (wide ? .8 : .88),
     width: 560,
-    child: AssistantPanel(ctx: ctx),
+    child: AssistantPanel(ctx: ctx, live: live),
   );
   if (!wide) {
     return showModalBottomSheet<void>(
@@ -140,8 +159,11 @@ Future<void> openAssistant(BuildContext context, CourseCtx ctx) {
 }
 
 class AssistantPanel extends ConsumerStatefulWidget {
-  const AssistantPanel({super.key, required this.ctx});
+  const AssistantPanel({super.key, required this.ctx, this.live});
   final CourseCtx ctx;
+
+  /// The page's current CourseCtx (the panel is its own route).
+  final ValueListenable<CourseCtx>? live;
   @override
   ConsumerState<AssistantPanel> createState() => _AssistantPanelState();
 }
@@ -153,10 +175,34 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
   bool _busy = false, _slow = false;
   Timer? _slowTimer;
 
-  CourseCtx get ctx => widget.ctx;
+  /// byId / weather / callbacks as the page has them now.
+  CourseCtx get ctx => widget.live?.value ?? widget.ctx;
+
+  /// The live draft — never the snapshot the panel was opened with.
+  CourseDraft get _draft => ref.read(courseDraftProvider).draft;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.live?.addListener(_onLive);
+  }
+
+  @override
+  void didUpdateWidget(covariant AssistantPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.live != widget.live) {
+      oldWidget.live?.removeListener(_onLive);
+      widget.live?.addListener(_onLive);
+    }
+  }
+
+  void _onLive() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    widget.live?.removeListener(_onLive);
     _slowTimer?.cancel();
     _text.dispose();
     _scroll.dispose();
@@ -183,7 +229,7 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
     _slowTimer = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() => _slow = true);
     });
-    final d = ctx.draft;
+    final d = _draft;
     final dates = d.startDate != null
         ? tripDates(d, ctx.today)
         : const <String>[];
@@ -247,7 +293,7 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
     final a = turn.reply?.action;
     if (a == null || a.type == AssistantActionType.none) return;
     String t(String key, [Map<String, Object?>? v]) => context.t(key, v);
-    final d = ctx.draft;
+    final d = _draft;
     if (assistantNeedsConfirm(d, a) &&
         !await confirmDialog(
           context,
@@ -291,7 +337,7 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
     final k = context.tokens;
     String t(String key, [Map<String, Object?>? v]) => context.t(key, v);
     final krw = context.translator.krw;
-    final d = ctx.draft;
+    final d = ref.watch(courseDraftProvider).draft;
     final groups = d.placeIds.isNotEmpty
         ? [assistantExamples[2], assistantExamples[0], assistantExamples[1]]
         : assistantExamples;

@@ -333,15 +333,15 @@ class CoursePageState extends ConsumerState<CoursePage> {
       );
     } else {
       content = switch (_tab) {
-        CourseTab.map => FabAvoid(
-          child: SizedBox(
-            height: (h - 160).clamp(420.0, 1200.0),
-            child: buildExploreMapTab(
-              cat: _mapPreset?.cat,
-              allCats: _mapPreset?.allCats ?? true,
-              badge: _mapPreset?.badge,
-              nonce: _mapPreset?.nonce ?? 0,
-            ),
+        // Only WP4's own map box is a FabAvoid area (CourseMapTab.tsx:165),
+        // registered under the FabAvoidScope below — not the whole tab.
+        CourseTab.map => SizedBox(
+          height: (h - 160).clamp(420.0, 1200.0),
+          child: buildExploreMapTab(
+            cat: _mapPreset?.cat,
+            allCats: _mapPreset?.allCats ?? true,
+            badge: _mapPreset?.badge,
+            nonce: _mapPreset?.nonce ?? 0,
           ),
         ),
         CourseTab.course => CourseTabView(
@@ -370,7 +370,11 @@ class CoursePageState extends ConsumerState<CoursePage> {
     final page = AppScreen(
       controller: _scroll,
       children: [
-        AppTopBar(title: t('코스 만들기'), backLabel: t('뒤로')),
+        AppTopBar(
+          title: t('코스 만들기'),
+          backLabel: t('뒤로'),
+          onBack: () => ref.read(appIntentsProvider).goHome(),
+        ),
         AppSummary(
           '${t('제주')} · ${t('지도 장소 {n}곳', {'n': places.isEmpty ? '…' : places.length})}'
           '${count > 0 ? ' · ${t('담은 장소 {n}곳', {'n': count})}' : ''}',

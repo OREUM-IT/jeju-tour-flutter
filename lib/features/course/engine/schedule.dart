@@ -15,6 +15,7 @@ import '../../../models/course_place.dart';
 import '../../../models/transport.dart';
 import '../../../models/weather.dart';
 import 'course_leg.dart';
+import 'stable_sort.dart';
 import 'transport_selection.dart';
 
 const dayStart = 9 * 60;
@@ -732,7 +733,7 @@ List<String> recommend(CourseDraft d, List<CoursePlace> all, String today) {
                   p.badges.isNotEmpty,
             )
             .toList()
-          ..sort((a, b) => _popScore(a).compareTo(_popScore(b)));
+          ..sortStable((a, b) => _popScore(a).compareTo(_popScore(b)));
     var cur = start;
     while (picked.length < 4 && near.isNotEmpty) {
       CoursePlace? best;
@@ -759,7 +760,7 @@ List<String> recommend(CourseDraft d, List<CoursePlace> all, String today) {
         ? 4
         : 3;
     final sorted = [...pool]
-      ..sort(
+      ..sortStable(
         (a, b) => _turn(a.position, start).compareTo(_turn(b.position, start)),
       );
     final chunk = (sorted.length / days).ceil();
@@ -767,10 +768,10 @@ List<String> recommend(CourseDraft d, List<CoursePlace> all, String today) {
       final from = math.min(i * chunk, sorted.length);
       final to = math.min((i + 1) * chunk, sorted.length);
       final part = sorted.sublist(from, to)
-        ..sort((a, b) => _popScore(a).compareTo(_popScore(b)));
+        ..sortStable((a, b) => _popScore(a).compareTo(_popScore(b)));
       final n = i == days - 1 ? math.max(2, perDay - 1) : perDay;
       final top = part.take(n).toList()
-        ..sort(
+        ..sortStable(
           (a, b) =>
               _turn(a.position, start).compareTo(_turn(b.position, start)),
         );
@@ -867,7 +868,7 @@ List<CoursePlace> nearbyStays(LatLon from, List<CoursePlace> all, [int n = 3]) {
                 straightKm(from, p.position) <= 25,
           )
           .toList()
-        ..sort((a, b) {
+        ..sortStable((a, b) {
           final c = straightKm(
             from,
             a.position,
@@ -895,7 +896,7 @@ List<CoursePlace> indoorAlternatives(
                 p.id != from.id,
           )
           .toList()
-        ..sort(
+        ..sortStable(
           (a, b) => straightKm(
             from.position,
             a.position,

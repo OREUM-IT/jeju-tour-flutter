@@ -175,14 +175,21 @@ Object? fixtureFor(http.Request r) {
   return {};
 }
 
-MockClient courseHttp({List<http.Request>? log}) => MockClient((r) async {
-  log?.add(r);
-  return http.Response(
-    jsonEncode({'success': true, 'data': fixtureFor(r)}),
-    200,
-    headers: {'content-type': 'application/json; charset=utf-8'},
-  );
-});
+/// A per-test answer; null falls back to [fixtureFor].
+typedef CourseRespond = Object? Function(http.Request r);
+
+MockClient courseHttp({List<http.Request>? log, CourseRespond? respond}) =>
+    MockClient((r) async {
+      log?.add(r);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': respond?.call(r) ?? fixtureFor(r),
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
 
 /// Pumps the course builder at [width] on [tab].
 Future<void> pumpCourse(
