@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' show FlutterMap;
+import 'package:flutter_map/flutter_map.dart' show FlutterMap, TileLayer;
+import 'package:jeju_tour_flutter/ui/map/oreum_map.dart' show MapTiles;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/features/weather/weather_live_map.dart';
 import 'package:jeju_tour_flutter/features/weather/weather_live_page.dart';
@@ -18,11 +19,11 @@ class FakeLocator implements WeatherLocator {
   Stream<PickPos> watch() => stream.stream;
 }
 
-Map<String, Object?> warnings(String status) => {
+Map<String, Object?> warnings(String status, [String message = '']) => {
   'success': true,
   'data': {
     'status': status,
-    'message': '특보 조회 실패',
+    'message': message,
     'jeju': [],
     'checkedAt': '2026-11-24T13:10:00.000Z',
   },
@@ -119,6 +120,26 @@ void main() {
     await unpump(tester);
   });
 
+  testWidgets('without MAP_SATELLITE_URL the map draws the road tiles', (
+    tester,
+  ) async {
+    await pumpWeather(tester, const WeatherLivePage(), width: 1280);
+    await settle(tester);
+    expect(MapTiles.satelliteUrl, isEmpty);
+    final layer = tester.widget<TileLayer>(find.byType(TileLayer));
+    expect(layer.urlTemplate, MapTiles.url);
+    // {s} must resolve to a real subdomain, never 'https://.basemaps…'.
+    if (layer.urlTemplate!.contains('{s}')) {
+      expect(layer.subdomains, isNotEmpty);
+      expect(layer.subdomains.every((d) => d.isNotEmpty), isTrue);
+      final host = Uri.parse(
+        layer.urlTemplate!.replaceAll('{s}', layer.subdomains.first),
+      ).host;
+      expect(host.startsWith('.'), isFalse);
+    }
+    await unpump(tester);
+  });
+
   testWidgets('GPS button queries the device position', (tester) async {
     final api = await pumpWeather(
       tester,
@@ -137,23 +158,31 @@ void main() {
     await unpump(tester);
   });
 
-  final cases = {
-    'error': '특보 조회 불가 — 특보 없음과 다릅니다.',
-    'not_authorized': '특보 API 활용신청 필요',
-    'no_key': '키 없음',
-  };
-  for (final e in cases.entries) {
-    testWidgets("warnings '${e.key}' is not shown as no warnings", (
+  const stale =
+      '기상청 특보 목록을 새로 받지 못해 쓰지 않음 — 마지막 목록 22:00 KST(10분 전) · 그때 특보: 없음';
+  final cases = [
+    // error keeps the fixed note and adds the server's stale-list detail.
+    ('error', stale, '특보 조회 불가 — 특보 없음과 다릅니다. $stale'),
+    ('error', '', '특보 조회 불가 — 특보 없음과 다릅니다.'),
+    ('not_authorized', '활용신청 필요', '특보 API 활용신청 필요'),
+    // no_key shows the server's message, as WeatherLivePage.tsx.
+    ('no_key', 'KMA_API_KEY 없음', 'KMA_API_KEY 없음'),
+  ];
+  for (final e in cases) {
+    final (status, message, shown) = e;
+    testWidgets("warnings '$status' ('$message') is not shown as no warnings", (
       tester,
     ) async {
       await pumpWeather(
         tester,
         const WeatherLivePage(),
         width: 360,
-        api: WeatherApi(overrides: {'/kma/warnings': warnings(e.key)}),
+        api: WeatherApi(
+          overrides: {'/kma/warnings': warnings(status, message)},
+        ),
       );
       await settle(tester);
-      expect(find.text(e.value), findsOneWidget);
+      expect(find.text(shown), findsOneWidget);
       expect(find.text('제주 특보 없음'), findsNothing);
       expect(textContaining('기상특보 —'), findsNothing);
       expect(textContaining('출처: 기상청 기상특보'), findsNothing);

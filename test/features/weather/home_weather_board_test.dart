@@ -90,6 +90,31 @@ void main() {
     }
   });
 
+  testWidgets('an open popover moves into the sheet when the window narrows', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpWeather(tester, board(), width: 1280, scroll: true);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('pin-871')));
+      await settle(tester, 3);
+      expect(find.byKey(const ValueKey('wx-popover')), findsOneWidget);
+      tester.view.physicalSize = const Size(360, 900);
+      await settle(tester, 4);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('wx-popover')), findsNothing);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(textContaining('한라산은 윗세오름 관측값입니다.'), findsOneWidget);
+      await tester.tap(find.byTooltip('닫기'));
+      await settle(tester, 3);
+      expect(find.byType(BottomSheet), findsNothing);
+      await unpump(tester);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets("warnings 'error' never reads as no warnings", (tester) async {
     final api = WeatherApi(
       overrides: {

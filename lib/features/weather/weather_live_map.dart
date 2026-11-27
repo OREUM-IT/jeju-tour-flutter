@@ -66,8 +66,10 @@ class _WeatherLiveMapState extends State<WeatherLiveMap> {
   @override
   void didUpdateWidget(WeatherLiveMap old) {
     super.didUpdateWidget(old);
+    // WeatherMap.tsx re-runs the rule on [pos, point]: the grid point that
+    // arrives with /kma/now checks bounds and zoom again.
     final p = widget.pos;
-    if (p != null && p != old.pos) _follow(p);
+    if (p != null && (p != old.pos || widget.point != old.point)) _follow(p);
   }
 
   @override
@@ -81,6 +83,8 @@ class _WeatherLiveMapState extends State<WeatherLiveMap> {
   void _follow(PickPos p) {
     final cam = _c.camera;
     if (cam == null) {
+      // Before the map is ready the move is queued. The ready camera is the
+      // initial view (zoom 10 < 11), so the rule there is always this move.
       _c.move(p.latLng, 12);
       return;
     }
@@ -222,7 +226,9 @@ class _WeatherLiveMapState extends State<WeatherLiveMap> {
     return OreumMap(
       controller: _c,
       radius: 16,
-      satellite: true,
+      // Satellite only when MAP_SATELLITE_URL is set; otherwise the road map
+      // with its subdomains (MapTiles.layer drops them for satellite).
+      satellite: MapTiles.satelliteUrl.isNotEmpty,
       semanticLabel: context.t('실시간 기상 위성 지도'),
       onTap: (p) => widget.onPick(p.latitude, p.longitude),
       layers: [

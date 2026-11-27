@@ -107,6 +107,7 @@ class _HomeWeatherBoardState extends ConsumerState<HomeWeatherBoard> {
   int? _selected;
   bool _pinned = false;
   bool _sheetOpen = false;
+  bool _sheetQueued = false;
   BuildContext? _sheetContext;
   Timer? _closeTimer;
   bool _moreOpen = false;
@@ -349,10 +350,27 @@ class _HomeWeatherBoardState extends ConsumerState<HomeWeatherBoard> {
 
   // ── build ────────────────────────────────────────────────────────────────
 
+  /// WeatherPopup.tsx re-renders an open selection as the modal sheet when
+  /// the window crosses WEATHER_SHEET_MEDIA: an open popover whose layout
+  /// turns into the sheet layout moves into the sheet (never left hidden).
+  void _syncSheet(BuildContext context) {
+    if (_selected == null || _sheetOpen || _sheetQueued) return;
+    if (!_isSheet(context)) return;
+    _sheetQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sheetQueued = false;
+      if (!mounted || _selected == null || _sheetOpen) return;
+      if (!_isSheet(context)) return;
+      _closeTimer?.cancel();
+      _openSheet();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final today = ref.watch(kstClockProvider).today;
+    _syncSheet(context);
     return Section(
       title: t('오늘 제주 날씨'),
       meta: dateLabel(today, context.appLocale),

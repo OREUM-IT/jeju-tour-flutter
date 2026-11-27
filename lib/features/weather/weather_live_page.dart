@@ -943,9 +943,15 @@ class _WeatherLivePageState extends ConsumerState<WeatherLivePage> {
         Text(
           status == 'not_authorized'
               ? t('특보 API 활용신청 필요')
-              : status == 'no_key'
-              ? t('키 없음')
-              : t('특보 조회 불가 — 특보 없음과 다릅니다.'),
+              // no_key etc.: the server's message ('KMA_API_KEY 없음'), as the
+              // web. error / failed fetch: the fixed note, then the server's
+              // message with the last list time and the warnings then in force.
+              : w != null && status != 'error' && w.message.isNotEmpty
+              ? t(w.message)
+              : [
+                  t('특보 조회 불가 — 특보 없음과 다릅니다.'),
+                  if (w != null && w.message.isNotEmpty) t(w.message),
+                ].join(' '),
           style: subtle,
         ),
       ];
