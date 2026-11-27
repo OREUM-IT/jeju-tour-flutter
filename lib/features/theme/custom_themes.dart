@@ -183,8 +183,7 @@ const _keep = Object();
 
 /// One login lifetime's queue (useCustomThemes.ts AccountThemes).
 class _Account {
-  _Account(this.owner)
-    : state = CustomThemesState(loading: owner != null);
+  _Account(this.owner) : state = CustomThemesState(loading: owner != null);
   final String? owner;
   CustomThemesState state;
   Future<void> pending = Future.value();
@@ -208,8 +207,11 @@ typedef HeadersFor = Future<Map<String, String>> Function(String owner);
 /// Serialized member store: reads and writes run one after another; an
 /// account change aborts in-flight requests and discards their results.
 class CustomThemesStore extends ChangeNotifier {
-  CustomThemesStore(this._api, {required this.ownerOf, required this.headersFor})
-    : _account = _Account(ownerOf());
+  CustomThemesStore(
+    this._api, {
+    required this.ownerOf,
+    required this.headersFor,
+  }) : _account = _Account(ownerOf());
 
   final ApiClient _api;
   final OwnerOf ownerOf;
@@ -306,11 +308,14 @@ class CustomThemesStore extends ChangeNotifier {
       } on ApiException catch (e) {
         _requireCurrent(a);
         // A server answer (e.g. 409 '다른 곳에서 먼저 바뀌었어요…') keeps its
-        // message; transport failures get the generic one.
+        // message; transport failures and envelopes with only a `code`
+        // (ApiClient falls back to the code) get the generic one
+        // (useCustomThemes.ts:80).
         final server =
             e.status != null &&
             e.failure == ApiFailure.server &&
-            e.message.isNotEmpty &&
+            e.message.trim().isNotEmpty &&
+            e.message != e.code &&
             e.message != ApiClient.fallbackMessage;
         throw CustomThemeError(server ? e.message : themeRequestError);
       } catch (e) {
@@ -376,9 +381,7 @@ class CustomThemesStore extends ChangeNotifier {
       if (data is! List) {
         throw const CustomThemeError('테마 목록을 확인하지 못했습니다. 다시 시도해 주세요.');
       }
-      final themes = [
-        for (final t in data) ?CustomTheme.tryParse(t),
-      ];
+      final themes = [for (final t in data) ?CustomTheme.tryParse(t)];
       _publish(a, (s) => s.copyWith(themes: themes));
     });
     a.refresh = op;

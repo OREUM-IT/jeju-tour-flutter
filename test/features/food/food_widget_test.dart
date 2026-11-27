@@ -4,16 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:jeju_tour_flutter/features/food/entry.dart';
+import 'package:jeju_tour_flutter/features/food/taste/taste_chat.dart';
 import 'package:jeju_tour_flutter/features/food/taste/taste_logic.dart';
 
 import '../home/harness.dart';
 
 void main() {
-  setUp(tasteHistories.clear);
+  setUp(() {
+    tasteHistories.clear();
+    tastePending.clear();
+  });
 
   for (final width in [360.0, 1280.0]) {
     testWidgets('food tour tabs render at $width px', (tester) async {
-      await pumpWp1(tester, width: width, height: 1400, location: '/theme/food?from=theme');
+      await pumpWp1(
+        tester,
+        width: width,
+        height: 1400,
+        location: '/theme/food?from=theme',
+      );
       expect(find.byType(FoodEntry), findsOneWidget);
       expectClean(tester);
       expect(find.text('제주 맛집 기행'), findsOneWidget);
@@ -46,7 +55,9 @@ void main() {
     });
   }
 
-  testWidgets('taste chat sends the conversation and links only card URLs', (tester) async {
+  testWidgets('taste chat sends the conversation and links only card URLs', (
+    tester,
+  ) async {
     await pumpWp1(
       tester,
       width: 1280,
@@ -57,7 +68,8 @@ void main() {
               jsonEncode({
                 'success': true,
                 'data': {
-                  'reply': '**자매국수**를 추천해요. https://youtu.be/v1 https://fake.example/x\n| 이름 | 메뉴 |\n|---|---|\n| 자매국수 | 고기국수 12,000원 |',
+                  'reply':
+                      '**자매국수**를 추천해요. https://youtu.be/v1 https://fake.example/x\n| 이름 | 메뉴 |\n|---|---|\n| 자매국수 | 고기국수 12,000원 |',
                   'engine': 'openai',
                   'cards': [
                     {
@@ -81,12 +93,20 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('taste-open-restaurant')));
     await tester.pumpAndSettle();
-    expect(find.text('어떤 맛집을 찾으세요? 함께 가는 사람 · 여행 지역 · 먹고 싶은 음식을 편하게 말해 주세요.'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('taste-input')), '  국수집 추천  ');
+    expect(
+      find.text('어떤 맛집을 찾으세요? 함께 가는 사람 · 여행 지역 · 먹고 싶은 음식을 편하게 말해 주세요.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('taste-input')),
+      '  국수집 추천  ',
+    );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('taste-send')));
     await settle(tester);
-    final req = requests.lastWhere((r) => r.path == '/api/taste-chat/restaurant');
+    final req = requests.lastWhere(
+      (r) => r.path == '/api/taste-chat/restaurant',
+    );
     expect(req.method, 'POST');
     expect(req.body, {
       'messages': [
@@ -95,12 +115,49 @@ void main() {
       'locale': 'ko',
     });
     expect(find.text('고기국수 12,000원'), findsOneWidget);
-    expect(find.text('https://youtu.be/v1'), findsOneWidget, reason: 'card URL → link');
+    expect(
+      find.text('https://youtu.be/v1'),
+      findsOneWidget,
+      reason: 'card URL → link',
+    );
     expect(find.text('소개 영상'), findsOneWidget);
     expect(find.textContaining('네이버 리뷰 12건'), findsOneWidget);
     expectClean(tester);
     // The turn is kept for this run.
     expect(tasteHistories[TasteTheme.restaurant], hasLength(2));
+    await tester.tap(find.bySemanticsLabel('닫기').last);
+    await tester.pumpAndSettle();
+    await unpumpWp1(tester);
+  });
+
+  testWidgets('a reopened taste panel keeps the pending request busy', (
+    tester,
+  ) async {
+    await pumpWp1(
+      tester,
+      width: 1280,
+      height: 1400,
+      location: '/theme/food?from=home',
+    );
+    tasteHistories[TasteTheme.restaurant] = const [TasteTurn.user('국수집')];
+    tastePending[TasteTheme.restaurant] = DateTime.now().subtract(
+      const Duration(seconds: 10),
+    );
+    await tester.tap(find.byKey(const ValueKey('taste-open-restaurant')));
+    await tester.pumpAndSettle();
+    expect(find.text('자료를 꼼꼼히 읽고 있어요 — 30초쯤 걸릴 수 있어요'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('taste-input')), '또');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('taste-send')));
+    await tester.pump();
+    expect(
+      requests.where((r) => r.path.startsWith('/api/taste-chat')),
+      isEmpty,
+    );
+    tastePending.remove(TasteTheme.restaurant);
+    tasteSessions.changed();
+    await tester.pumpAndSettle();
+    expect(find.text('자료를 꼼꼼히 읽고 있어요 — 30초쯤 걸릴 수 있어요'), findsNothing);
     await tester.tap(find.bySemanticsLabel('닫기').last);
     await tester.pumpAndSettle();
     await unpumpWp1(tester);

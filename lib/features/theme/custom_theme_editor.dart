@@ -28,34 +28,17 @@ import 'custom_themes_section.dart' show themeIconLabel;
 Future<bool?> showCustomThemeEditor(
   BuildContext context, {
   CustomTheme? theme,
-  required List<CoursePlace> places,
-  required bool placesLoading,
-  required String? placesError,
 }) => showDialog<bool>(
   context: context,
   useRootNavigator: true,
   barrierColor: const Color(0x80191F28),
   barrierLabel: context.t('닫기'),
-  builder: (_) => CustomThemeEditor(
-    theme: theme,
-    places: places,
-    placesLoading: placesLoading,
-    placesError: placesError,
-  ),
+  builder: (_) => CustomThemeEditor(theme: theme),
 );
 
 class CustomThemeEditor extends ConsumerStatefulWidget {
-  const CustomThemeEditor({
-    super.key,
-    this.theme,
-    required this.places,
-    required this.placesLoading,
-    required this.placesError,
-  });
+  const CustomThemeEditor({super.key, this.theme});
   final CustomTheme? theme;
-  final List<CoursePlace> places;
-  final bool placesLoading;
-  final String? placesError;
 
   @override
   ConsumerState<CustomThemeEditor> createState() => _CustomThemeEditorState();
@@ -102,9 +85,11 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
         _placeIds.join('\u0000') != (th?.placeIds ?? const []).join('\u0000');
   }
 
-  List<CoursePlace> get _available {
+  /// The live catalogue (usePlaces) merged with the theme's own portable
+  /// places, read on every build like CustomThemeEditor.tsx:48.
+  List<CoursePlace> _available(List<CoursePlace> places) {
     final m = <String, CoursePlace>{};
-    for (final p in [...?widget.theme?.places, ...widget.places]) {
+    for (final p in [...?widget.theme?.places, ...places]) {
       m[p.id] = p;
     }
     return m.values.toList();
@@ -176,12 +161,26 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PlacesBuilder(
+    builder: (context, v) => _build(
+      context,
+      places: v.places,
+      placesLoading: v.loading && v.data == null,
+      placesError: v.error,
+    ),
+  );
+
+  Widget _build(
+    BuildContext context, {
+    required List<CoursePlace> places,
+    required bool placesLoading,
+    required String? placesError,
+  }) {
     final k = context.tokens;
     final t = context.t;
     final store = ref.watch(customThemesProvider);
     final locked = store.state.busy || _saving;
-    final available = _available;
+    final available = _available(places);
     final byId = {for (final p in available) p.id: p};
     final selected = _placeIds.toSet();
     final q = _query.text;
@@ -205,32 +204,37 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
     final label = OreumType.label.weight(FontWeight.w600).copyWith(color: k.fg);
     final caption = OreumType.caption;
 
-    Widget field(TextEditingController c, {int lines = 1, int? max, String? hint, FocusNode? focus}) =>
-        Container(
-          decoration: BoxDecoration(
-            color: k.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: k.line),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: TextField(
-            controller: c,
-            focusNode: focus,
-            enabled: !locked,
-            minLines: lines,
-            maxLines: lines == 1 ? 1 : null,
-            maxLength: max,
-            onChanged: (_) => setState(() {}),
-            style: OreumType.label.copyWith(color: k.fg),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              counterText: '',
-              hintText: hint,
-              hintStyle: OreumType.label.copyWith(color: k.fgDisabled),
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-            ),
-          ),
-        );
+    Widget field(
+      TextEditingController c, {
+      int lines = 1,
+      int? max,
+      String? hint,
+      FocusNode? focus,
+    }) => Container(
+      decoration: BoxDecoration(
+        color: k.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: k.line),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: TextField(
+        controller: c,
+        focusNode: focus,
+        enabled: !locked,
+        minLines: lines,
+        maxLines: lines == 1 ? 1 : null,
+        maxLength: max,
+        onChanged: (_) => setState(() {}),
+        style: OreumType.label.copyWith(color: k.fg),
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          counterText: '',
+          hintText: hint,
+          hintStyle: OreumType.label.copyWith(color: k.fgDisabled),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        ),
+      ),
+    );
 
     Widget counterLabel(String text, int n, int max) => Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -246,7 +250,10 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
     final search = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(t('장소 선택'), style: OreumType.label.weight(FontWeight.w700).copyWith(color: k.fg)),
+        Text(
+          t('장소 선택'),
+          style: OreumType.label.weight(FontWeight.w700).copyWith(color: k.fg),
+        ),
         const SizedBox(height: 8),
         SearchField(
           controller: _query,
@@ -268,19 +275,25 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
           }),
         ),
         const SizedBox(height: 8),
-        if (widget.placesLoading)
+        if (placesLoading)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(t('장소를 불러오는 중…'), style: caption.copyWith(color: k.fgMuted)),
+            child: Text(
+              t('장소를 불러오는 중…'),
+              style: caption.copyWith(color: k.fgMuted),
+            ),
           ),
-        if (widget.placesError != null)
+        if (placesError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(t('장소 목록을 불러오지 못했습니다'), style: caption.copyWith(color: k.danger)),
+                Text(
+                  t('장소 목록을 불러오지 못했습니다'),
+                  style: caption.copyWith(color: k.danger),
+                ),
                 OreumButton(
                   size: ButtonSize.sm,
                   variant: ButtonVariant.secondary,
@@ -290,10 +303,13 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
               ],
             ),
           ),
-        if (!widget.placesLoading && filtered.isEmpty)
+        if (!placesLoading && filtered.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(t('검색 결과가 없습니다.'), style: caption.copyWith(color: k.fgMuted)),
+            child: Text(
+              t('검색 결과가 없습니다.'),
+              style: caption.copyWith(color: k.fgMuted),
+            ),
           ),
         if (filtered.isNotEmpty)
           Container(
@@ -312,8 +328,10 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                     place: p,
                     label: p.id.startsWith('hub-') ? p.name : t(p.name),
                     on: selected.contains(p.id),
-                    enabled: !locked &&
-                        (selected.contains(p.id) || _placeIds.length < maxThemePlaces),
+                    enabled:
+                        !locked &&
+                        (selected.contains(p.id) ||
+                            _placeIds.length < maxThemePlaces),
                     onPressed: () => _toggle(p.id),
                   ),
               ],
@@ -338,21 +356,38 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
           crossAxisAlignment: WrapCrossAlignment.end,
           spacing: 8,
           children: [
-            Text(t('선택한 장소'), style: OreumType.label.weight(FontWeight.w700).copyWith(color: k.fg)),
             Text(
-              t('{n}/{max}곳 선택', {'n': _placeIds.length, 'max': maxThemePlaces}),
+              t('선택한 장소'),
+              style: OreumType.label
+                  .weight(FontWeight.w700)
+                  .copyWith(color: k.fg),
+            ),
+            Text(
+              t('{n}/{max}곳 선택', {
+                'n': _placeIds.length,
+                'max': maxThemePlaces,
+              }),
               style: caption.copyWith(color: k.fgMuted),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        Text(t('선택한 순서대로 코스에 담습니다.'), style: caption.copyWith(color: k.fgMuted)),
+        Text(
+          t('선택한 순서대로 코스에 담습니다.'),
+          style: caption.copyWith(color: k.fgMuted),
+        ),
         const SizedBox(height: 12),
         if (_placeIds.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-            decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
-            child: Text(t('테마에 담을 장소를 선택해 주세요.'), style: caption.copyWith(color: k.fgMuted)),
+            decoration: BoxDecoration(
+              color: k.fill,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              t('테마에 담을 장소를 선택해 주세요.'),
+              style: caption.copyWith(color: k.fgMuted),
+            ),
           ),
         for (var i = 0; i < _placeIds.length; i++)
           Builder(
@@ -380,14 +415,24 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                       children: [
                         Text(
                           '${i + 1}',
-                          style: OreumType.label.weight(FontWeight.w700).copyWith(color: k.primary),
+                          style: OreumType.label
+                              .weight(FontWeight.w700)
+                              .copyWith(color: k.primary),
                         ),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(name, style: OreumType.label.copyWith(color: k.fg))),
+                        Expanded(
+                          child: Text(
+                            name,
+                            style: OreumType.label.copyWith(color: k.fg),
+                          ),
+                        ),
                       ],
                     ),
                     if (p == null)
-                      Text(key, style: OreumType.micro.copyWith(color: k.fgSubtle)),
+                      Text(
+                        key,
+                        style: OreumType.micro.copyWith(color: k.fgSubtle),
+                      ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -395,7 +440,9 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                           icon: 'chevron-up',
                           small: true,
                           label: t('{name} 위로 이동', {'name': name}),
-                          onPressed: i == 0 || locked ? null : () => _move(i, -1),
+                          onPressed: i == 0 || locked
+                              ? null
+                              : () => _move(i, -1),
                         ),
                         OreumIconButton(
                           icon: 'chevron-down',
@@ -419,7 +466,10 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
             },
           ),
         if (missingHub)
-          Text(t('정보가 없는 장소를 제거한 뒤 저장해 주세요.'), style: caption.copyWith(color: k.danger)),
+          Text(
+            t('정보가 없는 장소를 제거한 뒤 저장해 주세요.'),
+            style: caption.copyWith(color: k.danger),
+          ),
       ],
     );
 
@@ -437,14 +487,22 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 768, maxHeight: size.height * .92),
+          constraints: BoxConstraints(
+            maxWidth: 768,
+            maxHeight: size.height * .92,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: EdgeInsets.symmetric(horizontal: md ? 24 : 16, vertical: 16),
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.line))),
+                padding: EdgeInsets.symmetric(
+                  horizontal: md ? 24 : 16,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: k.line)),
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -453,8 +511,12 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            t(widget.theme != null ? '나만의 테마 편집' : '나만의 테마 만들기'),
-                            style: OreumType.bodyLg.weight(FontWeight.w700).copyWith(color: k.fg),
+                            t(
+                              widget.theme != null ? '나만의 테마 편집' : '나만의 테마 만들기',
+                            ),
+                            style: OreumType.bodyLg
+                                .weight(FontWeight.w700)
+                                .copyWith(color: k.fg),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -474,7 +536,10 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(horizontal: md ? 24 : 16, vertical: 20),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: md ? 24 : 16,
+                    vertical: 20,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -482,7 +547,10 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                         Container(
                           margin: const EdgeInsets.only(bottom: 20),
                           padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(
+                            color: k.fill,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -498,22 +566,33 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                                     onPressed: locked
                                         ? null
                                         : () {
-                                            setState(() => _confirmClose = false);
+                                            setState(
+                                              () => _confirmClose = false,
+                                            );
                                             _nameFocus.requestFocus();
                                           },
                                     child: Text(t('계속 편집')),
                                   ),
                                   Pressable(
-                                    onTap: locked ? null : () => Navigator.of(context).pop(false),
+                                    onTap: locked
+                                        ? null
+                                        : () =>
+                                              Navigator.of(context).pop(false),
                                     autofocus: true,
                                     borderRadius: BorderRadius.circular(12),
                                     builder: (_, _) => Container(
-                                      constraints: const BoxConstraints(minHeight: 40),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                      constraints: const BoxConstraints(
+                                        minHeight: 40,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
                                       alignment: Alignment.center,
                                       child: Text(
                                         t('변경사항 버리기'),
-                                        style: OreumType.label.weight(FontWeight.w600).copyWith(color: k.danger),
+                                        style: OreumType.label
+                                            .weight(FontWeight.w600)
+                                            .copyWith(color: k.danger),
                                       ),
                                     ),
                                   ),
@@ -527,7 +606,11 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            counterLabel(t('테마 이름'), _name.text.length, maxThemeName),
+                            counterLabel(
+                              t('테마 이름'),
+                              _name.text.length,
+                              maxThemeName,
+                            ),
                             field(
                               _name,
                               max: maxThemeName,
@@ -535,7 +618,11 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                               focus: _nameFocus,
                             ),
                             const SizedBox(height: 12),
-                            counterLabel(t('테마 설명 (선택)'), _desc.text.length, maxThemeDescription),
+                            counterLabel(
+                              t('테마 설명 (선택)'),
+                              _desc.text.length,
+                              maxThemeDescription,
+                            ),
                             field(_desc, lines: 2, max: maxThemeDescription),
                             const SizedBox(height: 12),
                             Padding(
@@ -544,7 +631,9 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                             ),
                             LayoutBuilder(
                               builder: (context, c) {
-                                final w = (c.maxWidth - 6 * (iconCols - 1)) / iconCols;
+                                final w =
+                                    (c.maxWidth - 6 * (iconCols - 1)) /
+                                    iconCols;
                                 return Wrap(
                                   spacing: 6,
                                   runSpacing: 6,
@@ -556,7 +645,10 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                                           cat: key,
                                           label: t(themeIconLabel(key)),
                                           on: _icon == key,
-                                          onPressed: locked ? null : () => setState(() => _icon = key),
+                                          onPressed: locked
+                                              ? null
+                                              : () =>
+                                                    setState(() => _icon = key),
                                         ),
                                       ),
                                   ],
@@ -586,28 +678,40 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                 ),
               ),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: md ? 24 : 16, vertical: 12),
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: k.line))),
+                padding: EdgeInsets.symmetric(
+                  horizontal: md ? 24 : 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: k.line)),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(t(_error!), style: caption.copyWith(color: k.danger)),
+                        child: Text(
+                          t(_error!),
+                          style: caption.copyWith(color: k.danger),
+                        ),
                       ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         OreumButton(
                           variant: ButtonVariant.secondary,
-                          onPressed: locked ? null : () => _requestClose(locked),
+                          onPressed: locked
+                              ? null
+                              : () => _requestClose(locked),
                           child: Text(t('취소')),
                         ),
                         const SizedBox(width: 8),
                         OreumButton(
                           key: const ValueKey('custom-theme-save'),
-                          onPressed: locked || missingHub ? null : () => _save(locked, byId),
+                          onPressed: locked || missingHub
+                              ? null
+                              : () => _save(locked, byId),
                           child: Text(t(locked ? '저장 중…' : '테마 저장')),
                         ),
                       ],
@@ -624,7 +728,12 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
 }
 
 class _IconChoice extends StatelessWidget {
-  const _IconChoice({required this.cat, required this.label, required this.on, required this.onPressed});
+  const _IconChoice({
+    required this.cat,
+    required this.label,
+    required this.on,
+    required this.onPressed,
+  });
   final CourseCat cat;
   final String label;
   final bool on;

@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/intents.dart';
@@ -79,8 +80,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       children: [
         PlacesBuilder(
           builder: (context, res) {
-            Widget pad(Widget w) =>
-                Padding(padding: EdgeInsets.symmetric(horizontal: g), child: w);
+            Widget pad(Widget w) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: g),
+              child: w,
+            );
             final gap = SizedBox(height: screen.lg ? 56 : 40);
             return PageScroll(
               gutters: false,
@@ -128,7 +131,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// The hero is full-bleed below 768 and inside the gutters from 768.
   static Widget pad0(bool md, double g, Widget w) => md
-      ? Padding(padding: EdgeInsets.symmetric(horizontal: g), child: w)
+      ? Padding(
+          padding: EdgeInsets.symmetric(horizontal: g),
+          child: w,
+        )
       : w;
 
   Widget _courseCta(BuildContext context) {
@@ -209,7 +215,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: SimpleGrid(
         columns: md ? 4 : 2,
         gap: md ? 12 : 10,
-        spans: [for (var i = 0; i < tiles.length; i++) i >= tiles.length - 2 ? 2 : 1],
+        spans: [
+          for (var i = 0; i < tiles.length; i++) i >= tiles.length - 2 ? 2 : 1,
+        ],
         children: tiles,
       ),
     );
@@ -274,7 +282,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         onOpen: () => intents.openPlaceSheet(
           context,
           p.id,
-          const PlaceSheetContext(source: 'home'),
+          PlaceSheetContext(
+            source: 'home',
+            date: ref.read(kstClockProvider).today,
+          ),
         ),
         onToggle: () => _toggle(p),
       );
@@ -423,9 +434,10 @@ class _HomePageState extends ConsumerState<HomePage> {
               style: OreumType.label.copyWith(color: k.fgMuted, height: 1.625),
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            // flex flex-wrap gap-2 with two `grow` buttons: side by side
+            // filling the line, stacked full width when they do not fit.
+            GrowWrap(
+              gap: 8,
               children: [
                 OreumButton(
                   size: ButtonSize.lg,
@@ -564,8 +576,7 @@ class _PopularRow extends StatelessWidget {
         ),
         AddSquare(
           on: on,
-          label:
-              '$name ${on ? context.t('코스에서 빼기') : context.t('코스에 담기')}',
+          label: '$name ${on ? context.t('코스에서 빼기') : context.t('코스에 담기')}',
           onPressed: onToggle,
         ),
       ],
@@ -609,7 +620,9 @@ class _CourseCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             title,
-            style: OreumType.bodyLg.weight(FontWeight.w700).copyWith(color: k.fg),
+            style: OreumType.bodyLg
+                .weight(FontWeight.w700)
+                .copyWith(color: k.fg),
           ),
           const SizedBox(height: 8),
           Expanded(
@@ -638,4 +651,156 @@ class _CourseCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// `flex flex-wrap gap-2` with `grow` children: on one line when their
+/// natural widths fit, the spare width shared equally; otherwise each child
+/// on its own full-width line. Supports intrinsic sizing (it sits inside the
+/// course grid's IntrinsicHeight rows), which LayoutBuilder cannot.
+class GrowWrap extends MultiChildRenderObjectWidget {
+  const GrowWrap({super.key, this.gap = 8, required super.children});
+  final double gap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGrowWrap(gap);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderGrowWrap).gap = gap;
+}
+
+class _GrowWrapData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderGrowWrap extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _GrowWrapData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _GrowWrapData> {
+  _RenderGrowWrap(this._gap);
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _GrowWrapData) child.parentData = _GrowWrapData();
+  }
+
+  List<RenderBox> get _kids {
+    final out = <RenderBox>[];
+    var c = firstChild;
+    while (c != null) {
+      out.add(c);
+      c = childAfter(c);
+    }
+    return out;
+  }
+
+  double _natural(RenderBox c) => c.getMaxIntrinsicWidth(double.infinity);
+
+  /// Child widths when they share one line, or null when they wrap.
+  List<double>? _oneLine(double maxWidth) {
+    final kids = _kids;
+    if (kids.isEmpty) return const [];
+    final widths = [for (final c in kids) _natural(c)];
+    final used =
+        widths.fold<double>(0, (a, b) => a + b) + _gap * (kids.length - 1);
+    if (used > maxWidth) return null;
+    final extra = maxWidth.isFinite ? (maxWidth - used) / kids.length : 0.0;
+    return [for (final w in widths) w + extra];
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _kids.fold<double>(
+    0,
+    (a, c) =>
+        a > c.getMinIntrinsicWidth(height) ? a : c.getMinIntrinsicWidth(height),
+  );
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final kids = _kids;
+    return kids.fold<double>(0, (a, c) => a + _natural(c)) +
+        _gap * (kids.isEmpty ? 0 : kids.length - 1);
+  }
+
+  double _height(double width) {
+    final kids = _kids;
+    final line = _oneLine(width);
+    if (line != null) {
+      var h = 0.0;
+      for (var i = 0; i < kids.length; i++) {
+        final ch = kids[i].getMaxIntrinsicHeight(line[i]);
+        if (ch > h) h = ch;
+      }
+      return h;
+    }
+    var h = 0.0;
+    for (final c in kids) {
+      h += c.getMaxIntrinsicHeight(width);
+    }
+    return h + _gap * (kids.length - 1);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _height(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height(width);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final w = constraints.maxWidth.isFinite
+        ? constraints.maxWidth
+        : computeMaxIntrinsicWidth(double.infinity);
+    return constraints.constrain(Size(w, _height(w)));
+  }
+
+  @override
+  void performLayout() {
+    final kids = _kids;
+    final width = constraints.maxWidth.isFinite
+        ? constraints.maxWidth
+        : computeMaxIntrinsicWidth(double.infinity);
+    final line = _oneLine(width);
+    var h = 0.0;
+    if (line != null) {
+      var x = 0.0;
+      for (var i = 0; i < kids.length; i++) {
+        kids[i].layout(
+          BoxConstraints.tightFor(width: line[i]),
+          parentUsesSize: true,
+        );
+        if (kids[i].size.height > h) h = kids[i].size.height;
+      }
+      for (var i = 0; i < kids.length; i++) {
+        final c = kids[i];
+        (c.parentData! as _GrowWrapData).offset = Offset(
+          x,
+          (h - c.size.height) / 2,
+        );
+        x += line[i] + _gap;
+      }
+    } else {
+      for (var i = 0; i < kids.length; i++) {
+        final c = kids[i];
+        if (i > 0) h += _gap;
+        c.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+        (c.parentData! as _GrowWrapData).offset = Offset(0, h);
+        h += c.size.height;
+      }
+    }
+    size = constraints.constrain(Size(width, h));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }

@@ -10,7 +10,9 @@ import '../home/harness.dart';
 
 void main() {
   for (final width in [360.0, 1280.0]) {
-    testWidgets('theme page renders posters and categories at $width px', (tester) async {
+    testWidgets('theme page renders posters and categories at $width px', (
+      tester,
+    ) async {
       await pumpWp1(tester, width: width, height: 1600, location: '/theme');
       expect(find.byType(ThemeEntry), findsOneWidget);
       expectClean(tester);
@@ -18,13 +20,30 @@ void main() {
       expect(find.text('테마 고르기'), findsOneWidget);
       expect(find.text('8개'), findsOneWidget);
       expect(jejuThemes, hasLength(8));
-      for (final tab in ['해양', '힐링', '맛집 기행', '레저', '문화', '드라마 배경', '한라산', '자전거']) {
+      for (final tab in [
+        '해양',
+        '힐링',
+        '맛집 기행',
+        '레저',
+        '문화',
+        '드라마 배경',
+        '한라산',
+        '자전거',
+      ]) {
         expect(find.text(tab), findsWidgets, reason: tab);
       }
       expect(find.text('나만의 테마'), findsOneWidget);
       expect(find.text('분류로 찾기'), findsOneWidget);
       // Categories not covered by a poster, plus 전체 장소.
-      for (final c in ['예술·전시', '테마파크·체험', '맛집·시장', '카페·베이커리', '숙박', '올레·한라산', '전체 장소']) {
+      for (final c in [
+        '예술·전시',
+        '테마파크·체험',
+        '맛집·시장',
+        '카페·베이커리',
+        '숙박',
+        '올레·한라산',
+        '전체 장소',
+      ]) {
         expect(find.text(softBreak(c)), findsWidgets, reason: c);
       }
       expect(find.text(softBreak('해양·자연경관')), findsNothing);
@@ -34,8 +53,15 @@ void main() {
     });
   }
 
-  testWidgets('signed out 만들기 opens the account screen with theme-create', (tester) async {
-    final prefs = await pumpWp1(tester, width: 1280, height: 2400, location: '/theme');
+  testWidgets('signed out 만들기 opens the account screen with theme-create', (
+    tester,
+  ) async {
+    final prefs = await pumpWp1(
+      tester,
+      width: 1280,
+      height: 2400,
+      location: '/theme',
+    );
     await tester.tap(find.text('나만의 테마 만들기'));
     await settle(tester);
     expect(find.byType(ThemeEntry), findsNothing);
@@ -45,7 +71,9 @@ void main() {
   });
 
   for (final width in [360.0, 1280.0]) {
-    testWidgets('editor asks before discarding changes at $width px', (tester) async {
+    testWidgets('editor asks before discarding changes at $width px', (
+      tester,
+    ) async {
       tester.view.physicalSize = Size(width, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -58,12 +86,8 @@ void main() {
           prefs: prefs,
           Builder(
             builder: (context) => TextButton(
-              onPressed: () async => result = await showCustomThemeEditor(
-                context,
-                places: const [],
-                placesLoading: false,
-                placesError: null,
-              ),
+              onPressed: () async =>
+                  result = await showCustomThemeEditor(context),
               child: const Text('open'),
             ),
           ),
@@ -72,6 +96,17 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text('나만의 테마 만들기'), findsOneWidget);
+      // The editor reads the catalogue live (loaded after it opened).
+      await settle(tester);
+      expect(find.text('장소를 불러오는 중…'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('pick-'),
+        ),
+        findsWidgets,
+      );
       expectClean(tester);
       // Clean: 취소 closes at once.
       await tester.tap(find.text('취소'));

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jeju_tour_flutter/features/home/exchange/bank_exchange_panel.dart';
 import 'package:jeju_tour_flutter/features/home/exchange/exchange_logic.dart';
 import 'package:jeju_tour_flutter/features/home/home_logic.dart';
 import 'package:jeju_tour_flutter/i18n/i18n.dart';
@@ -53,7 +54,13 @@ void main() {
   group('zone courses (ZONE_COURSES + nearestOrder)', () {
     test('east picks equal the web before nearestOrder', () {
       final picks = zoneCoursePicks(places, zoneCourses.first);
-      expect(picks.map((p) => p.name), ['성산일출봉', '함덕해수욕장', '비자림', '섭지코지', '김녕해수욕장']);
+      expect(picks.map((p) => p.name), [
+        '성산일출봉',
+        '함덕해수욕장',
+        '비자림',
+        '섭지코지',
+        '김녕해수욕장',
+      ]);
       final built = buildZoneCourses(places);
       expect(built.map((c) => c.def.key), ['east', 'south', 'west', 'city']);
       final east = built.first.stops;
@@ -81,7 +88,12 @@ void main() {
       final far = _p('far', lon: 126.9);
       final near = _p('near', lon: 126.1);
       final mid = _p('mid', lon: 126.5);
-      expect(nearestOrder([a, far, near, mid]).map((p) => p.id), ['a', 'near', 'mid', 'far']);
+      expect(nearestOrder([a, far, near, mid]).map((p) => p.id), [
+        'a',
+        'near',
+        'mid',
+        'far',
+      ]);
       expect(nearestOrder([far, a]).map((p) => p.id), ['far', 'a']);
     });
   });
@@ -132,7 +144,10 @@ void main() {
     });
 
     test('rate pick falls back to USD, then the first', () {
-      final r = [const ExchangeRate('EUR', 1, 1400), const ExchangeRate('USD', 1, 1300)];
+      final r = [
+        const ExchangeRate('EUR', 1, 1400),
+        const ExchangeRate('USD', 1, 1300),
+      ];
       expect(pickRate(r, 'JPY', (x) => x.currency)!.currency, 'USD');
       expect(pickRate(r, 'EUR', (x) => x.currency)!.currency, 'EUR');
     });
@@ -144,7 +159,10 @@ void main() {
       final week = trendPoints(s, 'USD', 7);
       expect(month.length, greaterThan(week.length));
       expect(month.last.date, s.basisDate);
-      expect(week.every((p) => dateMs(p.date) >= dateMs(s.basisDate) - 6 * dayMs), isTrue);
+      expect(
+        week.every((p) => dateMs(p.date) >= dateMs(s.basisDate) - 6 * dayMs),
+        isTrue,
+      );
     });
 
     test('KRW money formatting', () {
@@ -154,5 +172,16 @@ void main() {
       expect(krwMoney(-1.5, AppLocale.ko, signed: true), '-₩1.5');
       expect(krwMoney(134660, AppLocale.id, decimals: 0), '₩134.660');
     });
+  });
+
+  test('고시 time follows the screen language like Intl (KST)', () {
+    const iso = '2026-11-24T00:06:00Z';
+    expect(postedKst(iso), '2026. 11. 24. 09:06');
+    expect(postedKst(iso, AppLocale.en), '11/24/2026, 09:06');
+    expect(postedKst(iso, AppLocale.ja), '2026/11/24 09:06');
+    expect(postedKst(iso, AppLocale.yue), '24/11/2026 09:06');
+    expect(postedKst(iso, AppLocale.th), '24/11/2569 09:06');
+    expect(postedKst(iso, AppLocale.id), '24/11/2026, 09.06');
+    expect(postedKst(iso, AppLocale.ms), '24/11/2026, 09:06');
   });
 }

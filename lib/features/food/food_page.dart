@@ -44,9 +44,15 @@ const chatThemes = [TasteTheme.restaurant, TasteTheme.cafe];
 
 const _info = [
   ('제주 대표 메뉴', '흑돼지 근고기·돔베고기, 고기국수, 몸국·고사리육개장, 갈치조림·고등어쌈밥, 성게·보말 요리, 오메기떡.'),
-  ('줄 서는 집 팁', '인기 식당은 원격 줄서기를 받거나 일찍 마감하는 곳이 많아요. 브레이크 타임과 라스트오더는 장소 정보에서 확인하세요.'),
+  (
+    '줄 서는 집 팁',
+    '인기 식당은 원격 줄서기를 받거나 일찍 마감하는 곳이 많아요. 브레이크 타임과 라스트오더는 장소 정보에서 확인하세요.',
+  ),
   ('오일장 이용', '오일장은 대개 아침 일찍 열어 오후에 파해요. 장날 아침엔 주차가 어려우니 대중교통이나 이른 시간을 권해요.'),
-  ('데이터 출처', '맛집 목록은 제주관광빅데이터플랫폼 인기 장소(차량 도착 집계)와 카카오맵 영업시간을 바탕으로 해요. 메뉴 분류는 가게 이름으로 나눈 참고값이에요.'),
+  (
+    '데이터 출처',
+    '맛집 목록은 제주관광빅데이터플랫폼 인기 장소(차량 도착 집계)와 카카오맵 영업시간을 바탕으로 해요. 메뉴 분류는 가게 이름으로 나눈 참고값이에요.',
+  ),
 ];
 
 class FoodTourPage extends ConsumerStatefulWidget {
@@ -113,7 +119,14 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
 
   void _openSheet(String id) => ref
       .read(appIntentsProvider)
-      .openPlaceSheet(context, id, PlaceSheetContext(source: 'food', date: ref.read(kstClockProvider).today));
+      .openPlaceSheet(
+        context,
+        id,
+        PlaceSheetContext(
+          source: 'food',
+          date: ref.read(kstClockProvider).today,
+        ),
+      );
 
   void _openChat(Map<String, CoursePlace> byId, [TasteTheme? theme]) {
     if (theme != null) setState(() => _chatTheme = theme);
@@ -180,7 +193,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                     value: _tab,
                     onChanged: (v) {
                       setState(() => _tab = v);
-                      WidgetsBinding.instance.addPostFrameCallback((_) => _checkBanner());
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        (_) => _checkBanner(),
+                      );
                     },
                     tabs: [
                       for (final (key, label, icon) in _tabs)
@@ -195,9 +210,29 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                       0,
                     ),
                     child: switch (_tab) {
-                      FoodTab.places => _places(context, res, foods, openMap, now, draft.placeIds, byId),
-                      FoodTab.course => _course(context, res, courses, openMap, draft.placeIds),
-                      FoodTab.market => _market(context, byName, openMap, now, draft.placeIds),
+                      FoodTab.places => _places(
+                        context,
+                        res,
+                        foods,
+                        openMap,
+                        now,
+                        draft.placeIds,
+                        byId,
+                      ),
+                      FoodTab.course => _course(
+                        context,
+                        res,
+                        courses,
+                        openMap,
+                        draft.placeIds,
+                      ),
+                      FoodTab.market => _market(
+                        context,
+                        byName,
+                        openMap,
+                        now,
+                        draft.placeIds,
+                      ),
                       FoodTab.info => _infoTab(context),
                     },
                   ),
@@ -234,10 +269,13 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
       ...extra,
       if (open == true) OreumBadge(t('영업 중'), tone: BadgeTone.green),
       for (final b in firstBadge) OreumTag(t(badgeLabel[b]!)),
-      if (p.cat == CourseCat.food && menuOfPlace(p) != FoodMenu.market && (p.pop ?? 0) > 8000)
+      if (p.cat == CourseCat.food &&
+          menuOfPlace(p) != FoodMenu.market &&
+          (p.pop ?? 0) > 8000)
         OreumTag(t('줄 서는 집')),
     ];
-    final sub = '${menuIcon(p)} ${t(kindLabel(p))}'
+    final sub =
+        '${menuIcon(p)} ${t(kindLabel(p))}'
         '${p.stay > 0 ? ' · ${t('체류')} ${durLabel(p.stay, context.appLocale)}' : ''}'
         ' · ${t(zoneNames[p.zone] ?? p.zone)}';
     return Row(
@@ -250,7 +288,12 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
             semanticLabel: name,
             builder: (_, s) => Container(
               color: s.pressed ? k.fill : (s.hovered ? k.fillWeak : null),
-              padding: EdgeInsets.fromLTRB(context.screen.sm ? 16 : 12, 12, 8, 12),
+              padding: EdgeInsets.fromLTRB(
+                context.screen.sm ? 16 : 12,
+                12,
+                8,
+                12,
+              ),
               child: Row(
                 children: [
                   Rank(n),
@@ -264,7 +307,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                           name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: OreumType.body.weight(FontWeight.w600).copyWith(color: k.fg),
+                          style: OreumType.body
+                              .weight(FontWeight.w600)
+                              .copyWith(color: k.fg),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -276,7 +321,11 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                         if (pills.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
-                            child: Wrap(spacing: 4, runSpacing: 4, children: pills),
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: pills,
+                            ),
                           ),
                       ],
                     ),
@@ -297,7 +346,11 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
 
   Widget _status(String text, Color color) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 32),
-    child: Text(text, textAlign: TextAlign.center, style: OreumType.label.copyWith(color: color)),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: OreumType.label.copyWith(color: color),
+    ),
   );
 
   Widget _places(
@@ -337,7 +390,7 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
               final c = (b.pop ?? 0).compareTo(a.pop ?? 0);
               return c != 0 ? c : indexed[a.id]!.compareTo(indexed[b.id]!);
             }
-          : (a, b) => t(a.name).compareTo(t(b.name)),
+          : (a, b) => nameCompare(t(a.name), t(b.name)),
     );
     final zoneKeys = zoneNames.keys.toList();
     final shownZones = _moreZones
@@ -351,7 +404,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
           label: t(m.label),
           leading: m.icon.isEmpty ? null : Text(m.icon),
           active: _menu == m.key,
-          count: res.data != null && m.key != FoodMenu.all ? '${counts[m.key] ?? 0}' : null,
+          count: res.data != null && m.key != FoodMenu.all
+              ? '${counts[m.key] ?? 0}'
+              : null,
           onPressed: () => setState(() {
             _menu = m.key;
             _more = 20;
@@ -424,7 +479,11 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                     const SizedBox(width: 4),
                     Transform.rotate(
                       angle: _moreZones ? 3.14159 : 0,
-                      child: OreumIcon('chevron-down', size: 16, color: k.fgMuted),
+                      child: OreumIcon(
+                        'chevron-down',
+                        size: 16,
+                        color: k.fgMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -438,7 +497,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
           action: OreumTextButton(
             onPressed: () => ref
                 .read(appIntentsProvider)
-                .openPlaces(cat: _menu == FoodMenu.cafe ? CourseCat.cafe : CourseCat.food),
+                .openPlaces(
+                  cat: _menu == FoodMenu.cafe ? CourseCat.cafe : CourseCat.food,
+                ),
             label: t('지도로 보기'),
           ),
           child: Column(
@@ -454,7 +515,10 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
               Segmented<String>(
                 label: null,
                 value: _sort,
-                options: [SelectOption('pop', t('인기순')), SelectOption('name', t('이름순'))],
+                options: [
+                  SelectOption('pop', t('인기순')),
+                  SelectOption('name', t('이름순')),
+                ],
                 onChanged: (v) => setState(() => _sort = v),
               ),
               const SizedBox(height: 12),
@@ -471,9 +535,11 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                         height: 20,
                         child: Checkbox(
                           value: _onlyOpen,
-                          onChanged: (v) => setState(() => _onlyOpen = v ?? false),
+                          onChanged: (v) =>
+                              setState(() => _onlyOpen = v ?? false),
                           activeColor: k.primary,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -495,9 +561,13 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                   ),
                 ),
               ),
-              if (res.loading && res.data == null) _status(t('장소를 불러오는 중…'), k.fgSubtle),
+              if (res.loading && res.data == null)
+                _status(t('장소를 불러오는 중…'), k.fgSubtle),
               if (res.error != null)
-                _status('${t('장소 목록을 불러오지 못했습니다')}: ${t(res.error!)}', k.danger),
+                _status(
+                  '${t('장소 목록을 불러오지 못했습니다')}: ${t(res.error!)}',
+                  k.danger,
+                ),
               if (res.data != null && res.error == null && list.isEmpty)
                 _status(t('조건에 맞는 곳이 없어요. 권역이나 메뉴를 바꿔 보세요.'), k.fgSubtle),
               if (list.isNotEmpty) ...[
@@ -544,9 +614,19 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t(label), style: OreumType.caption.weight(FontWeight.w600).copyWith(color: k.fg)),
+          Text(
+            t(label),
+            style: OreumType.caption
+                .weight(FontWeight.w600)
+                .copyWith(color: k.fg),
+          ),
           const SizedBox(width: 8),
-          Expanded(child: Text(value, style: OreumType.caption.copyWith(color: k.fgMuted))),
+          Expanded(
+            child: Text(
+              value,
+              style: OreumType.caption.copyWith(color: k.fgMuted),
+            ),
+          ),
         ],
       ),
     );
@@ -571,7 +651,8 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
               ],
             ),
           ),
-          if (res.loading && res.data == null) _status(t('장소를 불러오는 중…'), k.fgSubtle),
+          if (res.loading && res.data == null)
+            _status(t('장소를 불러오는 중…'), k.fgSubtle),
           if (course != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -580,7 +661,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                 OreumIconButton(
                   icon: 'chevron-left',
                   label: t('이전'),
-                  onPressed: ci == 0 ? null : () => setState(() => _ci = ci - 1),
+                  onPressed: ci == 0
+                      ? null
+                      : () => setState(() => _ci = ci - 1),
                 ),
                 Text(
                   '${ci + 1} / ${courses.length}',
@@ -589,7 +672,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                 OreumIconButton(
                   icon: 'chevron-right',
                   label: t('다음'),
-                  onPressed: ci >= courses.length - 1 ? null : () => setState(() => _ci = ci + 1),
+                  onPressed: ci >= courses.length - 1
+                      ? null
+                      : () => setState(() => _ci = ci + 1),
                 ),
               ],
             ),
@@ -607,12 +692,17 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                   const SizedBox(height: 4),
                   Text(
                     t(course.def.title),
-                    style: OreumType.bodyLg.weight(FontWeight.w700).copyWith(color: k.fg),
+                    style: OreumType.bodyLg
+                        .weight(FontWeight.w700)
+                        .copyWith(color: k.fg),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     course.stops.map((p) => t(p.name)).join(' → '),
-                    style: OreumType.label.copyWith(color: k.fgMuted, height: 1.625),
+                    style: OreumType.label.copyWith(
+                      color: k.fgMuted,
+                      height: 1.625,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Wrap(
@@ -621,7 +711,13 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                     children: [for (final g in course.def.tags) OreumTag(t(g))],
                   ),
                   const SizedBox(height: 8),
-                  dl('권역', {for (final p in course.stops) t(zoneNames[p.zone] ?? p.zone)}.join(' · ')),
+                  dl(
+                    '권역',
+                    {
+                      for (final p in course.stops)
+                        t(zoneNames[p.zone] ?? p.zone),
+                    }.join(' · '),
+                  ),
                   dl('추천 시간', course.def.when),
                   dl('소개', t(course.def.desc)),
                   const SizedBox(height: 16),
@@ -630,7 +726,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                     size: ButtonSize.lg,
                     block: true,
                     icon: 'plus',
-                    onPressed: () => intents.loadCourse([for (final p in course.stops) p.id]),
+                    onPressed: () => intents.loadCourse([
+                      for (final p in course.stops) p.id,
+                    ]),
                     child: Text(t('코스빌더에 넣기')),
                   ),
                   const SizedBox(height: 8),
@@ -644,7 +742,9 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
             const SizedBox(height: 32),
             Text(
               '${t('코스 속 장소')} · ${course.stops.length}',
-              style: OreumType.body.weight(FontWeight.w700).copyWith(color: k.fg),
+              style: OreumType.body
+                  .weight(FontWeight.w700)
+                  .copyWith(color: k.fg),
             ),
             const SizedBox(height: 12),
             ListCard(
@@ -669,21 +769,24 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
     final k = context.tokens;
     final t = context.t;
     final today = now.date;
-    final markets = [
-      for (var i = 0; i < fiveDay.length; i++)
-        (
-          i: i,
-          name: fiveDay[i].name,
-          days: fiveDay[i].days,
-          place: byName[fiveDay[i].name],
-          inDays: nextMarketDay(fiveDay[i].days, today, fiveDay[i].name),
-        ),
-    ]..sort((a, b) {
-        final c = a.inDays.compareTo(b.inDays);
-        return c != 0 ? c : a.i.compareTo(b.i);
-      });
+    final markets =
+        [
+          for (var i = 0; i < fiveDay.length; i++)
+            (
+              i: i,
+              name: fiveDay[i].name,
+              days: fiveDay[i].days,
+              place: byName[fiveDay[i].name],
+              inDays: nextMarketDay(fiveDay[i].days, today, fiveDay[i].name),
+            ),
+        ]..sort((a, b) {
+          final c = a.inDays.compareTo(b.inDays);
+          return c != 0 ? c : a.i.compareTo(b.i);
+        });
     final todayCount = markets.where((m) => m.inDays == 0).length;
-    List<Widget> pills(({int i, String name, List<int> days, CoursePlace? place, int inDays}) m) {
+    List<Widget> pills(
+      ({int i, String name, List<int> days, CoursePlace? place, int inDays}) m,
+    ) {
       final notice = marketNotice(m.name);
       return [
         if (m.inDays == 0)
@@ -696,7 +799,10 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 4,
             children: [
-              Text(t(notice.text), style: OreumType.micro.copyWith(color: k.fgSubtle)),
+              Text(
+                t(notice.text),
+                style: OreumType.micro.copyWith(color: k.fgSubtle),
+              ),
               ExternalLink(url: notice.url, label: t('운영 안내')),
             ],
           ),
@@ -705,17 +811,30 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
 
     return Section(
       title: '${t('제주 오일장')} · ${markets.length}',
-      desc: '${todayCount > 0 ? t('오늘 {n}곳에 장이 서요.', {'n': todayCount}) : t('오늘 서는 장은 없어요.')} '
+      desc:
+          '${todayCount > 0 ? t('오늘 {n}곳에 장이 서요.', {'n': todayCount}) : t('오늘 서는 장은 없어요.')} '
           '${t('날짜 끝자리로 열리며 시장 사정·명절에 따라 바뀔 수 있어요.')}',
       child: ListCard(
         children: [
           for (var i = 0; i < markets.length; i++)
             if (markets[i].place case final p?)
-              _row(context, p, i + 1, openMap, inCourse, extra: pills(markets[i]))
+              _row(
+                context,
+                p,
+                i + 1,
+                openMap,
+                inCourse,
+                extra: pills(markets[i]),
+              )
             else
               Padding(
                 key: ValueKey('market-${markets[i].name}'),
-                padding: EdgeInsets.fromLTRB(context.screen.sm ? 16 : 12, 12, 8, 12),
+                padding: EdgeInsets.fromLTRB(
+                  context.screen.sm ? 16 : 12,
+                  12,
+                  8,
+                  12,
+                ),
                 child: Row(
                   children: [
                     Rank(i + 1),
@@ -728,10 +847,16 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
                             t(markets[i].name),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: OreumType.body.weight(FontWeight.w600).copyWith(color: k.fg),
+                            style: OreumType.body
+                                .weight(FontWeight.w600)
+                                .copyWith(color: k.fg),
                           ),
                           const SizedBox(height: 6),
-                          Wrap(spacing: 4, runSpacing: 4, children: pills(markets[i])),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: pills(markets[i]),
+                          ),
                         ],
                       ),
                     ),
@@ -756,9 +881,17 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t(title), style: OreumType.body.weight(FontWeight.w700).copyWith(color: k.fg)),
+                  Text(
+                    t(title),
+                    style: OreumType.body
+                        .weight(FontWeight.w700)
+                        .copyWith(color: k.fg),
+                  ),
                   const SizedBox(height: 4),
-                  Text(t(body), style: OreumType.label.copyWith(color: k.fgMuted)),
+                  Text(
+                    t(body),
+                    style: OreumType.label.copyWith(color: k.fgMuted),
+                  ),
                 ],
               ),
             ),

@@ -69,11 +69,19 @@ void main() {
 
     test('대정 opens on the 31st and is closed on the following 1st', () {
       expect(marketDay(daejeong, '2026-12-31'), isTrue);
-      expect(marketDay(daejeong, '2027-01-01'), isFalse, reason: 'after Dec 31');
+      expect(
+        marketDay(daejeong, '2027-01-01'),
+        isFalse,
+        reason: 'after Dec 31',
+      );
       expect(marketDay(daejeong, '2026-10-31'), isTrue);
       expect(marketDay(daejeong, '2026-11-01'), isFalse);
       // A 1st after a 30-day month is an ordinary market day.
-      expect(marketDay(daejeong, '2026-12-01'), isTrue, reason: 'Nov has 30 days');
+      expect(
+        marketDay(daejeong, '2026-12-01'),
+        isTrue,
+        reason: 'Nov has 30 days',
+      );
       expect(marketDay(daejeong, '2026-12-06'), isTrue);
       expect(marketDay(daejeong, '2026-12-07'), isFalse);
       expect(isMarketDate('2027-01-01', const [1, 6], '대정오일시장'), isFalse);
@@ -97,14 +105,25 @@ void main() {
     test('next market day and the month list', () {
       expect(nextMarketDay(const [2, 7], '2026-12-02', '제주시 민속오일시장'), 0);
       expect(nextMarketDay(const [2, 7], '2026-12-03', '제주시 민속오일시장'), 4);
-      expect(marketDates(const [2, 7], '2026-12-15', '제주시 민속오일시장'), '2·7·12·17·22·27');
-      expect(marketDates(const [1, 6], '2027-01-15', '대정오일시장'), '6·11·16·21·26·31');
+      expect(
+        marketDates(const [2, 7], '2026-12-15', '제주시 민속오일시장'),
+        '2·7·12·17·22·27',
+      );
+      expect(
+        marketDates(const [1, 6], '2027-01-15', '대정오일시장'),
+        '6·11·16·21·26·31',
+      );
     });
   });
 
   group('openNow', () {
     test('overnight close > 1440 counts as the previous day', () {
-      final p = _food('김녕오라이', open: 1020, close: 1500, hours: '매일 17:00~01:00');
+      final p = _food(
+        '김녕오라이',
+        open: 1020,
+        close: 1500,
+        hours: '매일 17:00~01:00',
+      );
       expect(openNow(p, _at('2026-12-02', '18:00')), isTrue);
       expect(openNow(p, _at('2026-12-02', '00:30')), isTrue);
       expect(openNow(p, _at('2026-12-02', '01:00')), isFalse);
@@ -113,14 +132,24 @@ void main() {
 
     test('closed weekdays use the opening day, also after midnight', () {
       // 2026-12-02 is a Wednesday; 00:30 on Thursday belongs to Wednesday.
-      final p = _food('a', open: 1020, close: 1500, hours: '매일 17:00~01:00 | 휴무 수요일');
+      final p = _food(
+        'a',
+        open: 1020,
+        close: 1500,
+        hours: '매일 17:00~01:00 | 휴무 수요일',
+      );
       expect(openNow(p, _at('2026-12-02', '18:00')), isFalse);
       expect(openNow(p, _at('2026-12-03', '00:30')), isFalse);
       expect(openNow(p, _at('2026-12-03', '18:00')), isTrue);
     });
 
     test('break spans, unknown hours and monthly closures', () {
-      final p = _food('b', open: 600, close: 1260, hours: '매일 10:00~21:00 | 휴게 15:00~17:00');
+      final p = _food(
+        'b',
+        open: 600,
+        close: 1260,
+        hours: '매일 10:00~21:00 | 휴게 15:00~17:00',
+      );
       expect(openNow(p, _at('2026-12-02', '15:30')), isFalse);
       expect(openNow(p, _at('2026-12-02', '17:00')), isTrue);
       expect(openNow(_food('c'), _at('2026-12-02', '12:00')), isNull);
@@ -139,12 +168,21 @@ void main() {
   test('food courses against the fixture (≥ 3 stops each)', () {
     final byName = <String, CoursePlace>{};
     for (final p in fixturePlaces().places) {
-      if (p.cat == CourseCat.food || p.cat == CourseCat.cafe) byName[p.name] = p;
+      if (p.cat == CourseCat.food || p.cat == CourseCat.cafe) {
+        byName[p.name] = p;
+      }
     }
     final built = buildFoodCourses(byName);
     expect(built, isNotEmpty);
     expect(built.every((c) => c.stops.length >= 3), isTrue);
     expect(built.first.def.key, 'old');
     expect(built.first.stops.first.name, '우진해장국');
+  });
+
+  test('이름순 ignores case and Latin accents, then code units', () {
+    final names = ['banana', 'Éclair', 'apple', 'Cherry'];
+    names.sort(nameCompare);
+    expect(names, ['apple', 'banana', 'Cherry', 'Éclair']);
+    expect(nameCompare('가', '나'), lessThan(0));
   });
 }

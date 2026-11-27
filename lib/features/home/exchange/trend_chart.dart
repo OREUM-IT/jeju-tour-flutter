@@ -96,7 +96,9 @@ class _ExchangeTrendChartState extends State<ExchangeTrendChart> {
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.only(top: 12),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: k.line))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: k.line)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -193,12 +195,8 @@ class _ExchangeTrendChartState extends State<ExchangeTrendChart> {
               slider: true,
               label: heading,
               value: '${points[index].date} · ${money(points[index].krw)}',
-              hint: context.t('{start}부터 {end}까지 {count}개 관측값, 최근 환율 {value}', {
-                'start': points.first.date,
-                'end': latest!.date,
-                'count': points.length,
-                'value': money(latest.krw),
-              }),
+              hint:
+                  '${context.t('{start}부터 {end}까지 {count}개 관측값, 최근 환율 {value}', {'start': points.first.date, 'end': latest!.date, 'count': points.length, 'value': money(latest.krw)})}\n${context.t('좌우 화살표로 날짜를 이동하고, Home·End로 처음·마지막 값을 확인하세요.')}',
               increasedValue: _valueAt(points, index + 1, money),
               decreasedValue: _valueAt(points, index - 1, money),
               onIncrease: () => choose(index + 1),
@@ -234,7 +232,10 @@ class _ExchangeTrendChartState extends State<ExchangeTrendChart> {
                   builder: (context, c) {
                     final width = c.maxWidth;
                     double xOf(String date) =>
-                        _left + (dateMs(date) - start) / (end - start) * (_right - _left);
+                        _left +
+                        (dateMs(date) - start) /
+                            (end - start) *
+                            (_right - _left);
                     void pointer(Offset local) {
                       final pos = local.dx / width * _w;
                       var nearest = 0;
@@ -297,7 +298,9 @@ class _ExchangeTrendChartState extends State<ExchangeTrendChart> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: k.surface,
-                                          borderRadius: BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                           border: Border.all(color: k.line),
                                         ),
                                         child: Column(
@@ -341,6 +344,16 @@ class _ExchangeTrendChartState extends State<ExchangeTrendChart> {
               }),
               style: OreumType.micro.copyWith(color: k.fgSubtle, height: 1.625),
             ),
+            // The web's sr-only table (ExchangeTrendChart.tsx:130-133).
+            Semantics(
+              container: true,
+              label: [
+                '${context.t('일별 참고환율')} · $heading',
+                '${context.t('날짜')} · ${context.t('원화 (KRW)')}',
+                for (final p in points) '${p.date} · ${money(p.krw)}',
+              ].join('\n'),
+              child: const SizedBox(width: 1, height: 1),
+            ),
           ],
         ],
       ),
@@ -381,11 +394,14 @@ class _TrendPainter extends CustomPainter {
     final sx = size.width / _w, sy = size.height / _h;
     final domain = niceScale([for (final p in points) p.krw]);
     double x(String date) =>
-        (_left + (dateMs(date) - start) / (end - start) * (_right - _left)) * sx;
+        (_left + (dateMs(date) - start) / (end - start) * (_right - _left)) *
+        sx;
     double xt(double t) =>
         (_left + (t - start) / (end - start) * (_right - _left)) * sx;
     double y(double v) =>
-        (_bottom - (v - domain.min) / (domain.max - domain.min) * (_bottom - _top)) * sy;
+        (_bottom -
+            (v - domain.min) / (domain.max - domain.min) * (_bottom - _top)) *
+        sy;
     final grid = Paint()
       ..color = line
       ..strokeWidth = .7;
@@ -393,7 +409,11 @@ class _TrendPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: s,
-          style: TextStyle(fontSize: 10, color: label, fontFamily: OreumType.family),
+          style: TextStyle(
+            fontSize: 10,
+            color: label,
+            fontFamily: OreumType.family,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -406,18 +426,40 @@ class _TrendPainter extends CustomPainter {
     }
 
     for (final tick in domain.ticks) {
-      canvas.drawLine(Offset(_left * sx, y(tick)), Offset(_right * sx, y(tick)), grid);
-      text(axisNumber(tick, locale), Offset((_w - 1) * sx, y(tick) + 3.5 * sy + 3), TextAlign.end);
+      canvas.drawLine(
+        Offset(_left * sx, y(tick)),
+        Offset(_right * sx, y(tick)),
+        grid,
+      );
+      text(
+        axisNumber(tick, locale),
+        Offset((_w - 1) * sx, y(tick) + 3.5 * sy + 3),
+        TextAlign.end,
+      );
     }
     final marks = [start, start + ((days - 1) ~/ 2) * dayMs, end];
     for (var i = 0; i < marks.length; i++) {
       final px = xt(marks[i]);
-      _dashed(canvas, Offset(px, _top * sy), Offset(px, _bottom * sy), grid, 2, 3);
-      final d = DateTime.fromMillisecondsSinceEpoch(marks[i].round(), isUtc: true);
+      _dashed(
+        canvas,
+        Offset(px, _top * sy),
+        Offset(px, _bottom * sy),
+        grid,
+        2,
+        3,
+      );
+      final d = DateTime.fromMillisecondsSinceEpoch(
+        marks[i].round(),
+        isUtc: true,
+      );
       text(
         _shortDate(d),
         Offset(px, (_h - 4) * sy),
-        i == 0 ? TextAlign.start : i == 2 ? TextAlign.end : TextAlign.center,
+        i == 0
+            ? TextAlign.start
+            : i == 2
+            ? TextAlign.end
+            : TextAlign.center,
       );
     }
     final path = Path();
@@ -458,12 +500,21 @@ class _TrendPainter extends CustomPainter {
   String _shortDate(DateTime d) => switch (locale) {
     AppLocale.ko => '${d.month}. ${d.day}.',
     AppLocale.en => '${d.month}/${d.day}',
-    AppLocale.ja || AppLocale.zh || AppLocale.zhTW || AppLocale.yue =>
-      '${d.month}/${d.day}',
+    AppLocale.ja ||
+    AppLocale.zh ||
+    AppLocale.zhTW ||
+    AppLocale.yue => '${d.month}/${d.day}',
     AppLocale.th || AppLocale.id || AppLocale.ms => '${d.day}/${d.month}',
   };
 
-  static void _dashed(Canvas c, Offset a, Offset b, Paint p, double on, double off) {
+  static void _dashed(
+    Canvas c,
+    Offset a,
+    Offset b,
+    Paint p,
+    double on,
+    double off,
+  ) {
     final len = (b - a).distance;
     if (len <= 0) return;
     final dir = (b - a) / len;

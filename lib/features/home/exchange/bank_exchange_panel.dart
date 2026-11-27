@@ -38,13 +38,28 @@ class BankRate {
 
 const _tab = [FontFeature.tabularFigures()];
 
-/// '2026-11-24T11:06:00+09:00' → '2026. 11. 24. 11:06' (KST, ko-KR style).
-String postedKst(String iso) {
+/// 고시 시각 in KST, formatted like BankExchangePanel.tsx:35
+/// Intl.DateTimeFormat(LOCALE_TAG[locale], {year:'numeric', month/day/hour/
+/// minute:'2-digit', hourCycle:'h23'}) — the ICU output per screen language
+/// (th-TH shows the Buddhist year, as the web does).
+String postedKst(String iso, [AppLocale locale = AppLocale.ko]) {
   final t = DateTime.tryParse(iso);
   if (t == null) return iso;
   final k = t.toUtc().add(const Duration(hours: 9));
   String p(int v) => '$v'.padLeft(2, '0');
-  return '${k.year}. ${p(k.month)}. ${p(k.day)}. ${p(k.hour)}:${p(k.minute)}';
+  final y = k.year,
+      m = p(k.month),
+      d = p(k.day),
+      hm = '${p(k.hour)}:${p(k.minute)}';
+  return switch (locale) {
+    AppLocale.ko => '$y. $m. $d. $hm',
+    AppLocale.en => '$m/$d/$y, $hm',
+    AppLocale.ja || AppLocale.zh || AppLocale.zhTW => '$y/$m/$d $hm',
+    AppLocale.yue => '$d/$m/$y $hm',
+    AppLocale.th => '$d/$m/${y + 543} $hm',
+    AppLocale.id => '$d/$m/$y, ${p(k.hour)}.${p(k.minute)}',
+    AppLocale.ms => '$d/$m/$y, $hm',
+  };
 }
 
 class BankExchangePanel extends ConsumerStatefulWidget {
@@ -103,10 +118,19 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
     final converted = value == null || value == 0
         ? double.nan
         : convert(amount, value, rate.unit);
-    final invalid = invalidAmount(amount, converted, hasRate: value != null && value != 0);
+    final invalid = invalidAmount(
+      amount,
+      converted,
+      hasRate: value != null && value != 0,
+    );
     String money(double v, [int d = 2]) => krwMoney(v, locale, decimals: d);
-    final micro = OreumType.micro.copyWith(color: k.fgSubtle, fontFeatures: _tab);
-    final label = OreumType.micro.weight(FontWeight.w500).copyWith(color: k.fgMuted);
+    final micro = OreumType.micro.copyWith(
+      color: k.fgSubtle,
+      fontFeatures: _tab,
+    );
+    final label = OreumType.micro
+        .weight(FontWeight.w500)
+        .copyWith(color: k.fgMuted);
     final notice = asString(snap['noticeNumber']);
     return Column(
       key: const ValueKey('bank-exchange-panel'),
@@ -115,13 +139,18 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
         const SizedBox(height: 12),
         Text(
           t('하나은행 고시환율'),
-          style: OreumType.caption.weight(FontWeight.w600).copyWith(color: k.fg),
+          style: OreumType.caption
+              .weight(FontWeight.w600)
+              .copyWith(color: k.fg),
         ),
         const SizedBox(height: 4),
-        Text(t('기준일 {date}', {'date': asString(snap['basisDate'])}), style: micro),
+        Text(
+          t('기준일 {date}', {'date': asString(snap['basisDate'])}),
+          style: micro,
+        ),
         const SizedBox(height: 4),
         Text(
-          '${t('고시 {time} (한국시간)', {'time': postedKst(asString(snap['publishedAt']))})}'
+          '${t('고시 {time} (한국시간)', {'time': postedKst(asString(snap['publishedAt']), I18nScope.of(context).locale)})}'
           '${notice.isNotEmpty ? ' · ${t('{n}회차', {'n': notice})}' : ''}',
           style: micro,
         ),
@@ -131,7 +160,10 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
           Container(
             margin: const EdgeInsets.only(top: 8),
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(
+              color: k.fill,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Text(
               t('최신 환율을 불러오지 못해 마지막 확인 자료를 표시합니다.'),
               style: OreumType.micro.copyWith(color: k.fgMuted),
@@ -155,8 +187,14 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
             ),
             const SizedBox(width: 8),
             Text(
-              t('{unit} {currency} 기준', {'unit': rate.unit, 'currency': rate.currency}),
-              style: OreumType.micro.copyWith(color: k.fgMuted, fontFeatures: _tab),
+              t('{unit} {currency} 기준', {
+                'unit': rate.unit,
+                'currency': rate.currency,
+              }),
+              style: OreumType.micro.copyWith(
+                color: k.fgMuted,
+                fontFeatures: _tab,
+              ),
             ),
           ],
         ),
@@ -169,18 +207,24 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
             children: [
               Container(
                 padding: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: k.line))),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: k.line)),
+                ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         t('거래 종류'),
-                        style: OreumType.micro.weight(FontWeight.w500).copyWith(color: k.fgSubtle),
+                        style: OreumType.micro
+                            .weight(FontWeight.w500)
+                            .copyWith(color: k.fgSubtle),
                       ),
                     ),
                     Text(
                       t('원화 (KRW)'),
-                      style: OreumType.micro.weight(FontWeight.w500).copyWith(color: k.fgSubtle),
+                      style: OreumType.micro
+                          .weight(FontWeight.w500)
+                          .copyWith(color: k.fgSubtle),
                     ),
                   ],
                 ),
@@ -197,7 +241,9 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
                       Expanded(
                         child: Text(
                           t(x.$2),
-                          style: OreumType.caption.weight(FontWeight.w500).copyWith(color: k.fg),
+                          style: OreumType.caption
+                              .weight(FontWeight.w500)
+                              .copyWith(color: k.fg),
                         ),
                       ),
                       Text(
@@ -262,7 +308,9 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              t(parseAmount(amount) < 0 ? '0 이상의 금액을 입력하세요.' : '유효한 금액을 입력하세요.'),
+              t(
+                parseAmount(amount) < 0 ? '0 이상의 금액을 입력하세요.' : '유효한 금액을 입력하세요.',
+              ),
               style: OreumType.micro.copyWith(color: k.danger),
             ),
           ),
@@ -270,7 +318,10 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
           margin: const EdgeInsets.only(top: 8),
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: k.fill,
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -282,7 +333,9 @@ class _BankExchangePanelState extends ConsumerState<BankExchangePanel>
               ),
               Text(
                 converted.isFinite ? money(converted, 0) : '—',
-                style: OreumType.body.weight(FontWeight.w700).copyWith(color: k.fg, fontFeatures: _tab),
+                style: OreumType.body
+                    .weight(FontWeight.w700)
+                    .copyWith(color: k.fg, fontFeatures: _tab),
               ),
             ],
           ),

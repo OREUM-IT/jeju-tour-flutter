@@ -4,8 +4,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/intents.dart';
+import '../../app/locations.dart';
 import '../../app/menus.dart';
 import '../../i18n/i18n.dart';
 import '../../models/categories.dart';
@@ -32,7 +34,12 @@ final restCats = [
 /// 제목의 줄바꿈 — 일본어 · 중국어 · 광둥어는 붙이고, 나머지는 띄어 잇는다.
 String posterTitle(String title, AppLocale locale) => title.replaceAll(
   '\n',
-  const {AppLocale.ja, AppLocale.zh, AppLocale.zhTW, AppLocale.yue}.contains(locale)
+  const {
+        AppLocale.ja,
+        AppLocale.zh,
+        AppLocale.zhTW,
+        AppLocale.yue,
+      }.contains(locale)
       ? ''
       : ' ',
 );
@@ -53,13 +60,49 @@ class ThemePage extends ConsumerStatefulWidget {
 }
 
 class _ThemePageState extends ConsumerState<ThemePage> {
+  bool _quizOpen = false;
+
   @override
   void initState() {
     super.initState();
-    if (widget.openQuiz) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) openThemeQuiz(context);
-      });
+    if (widget.openQuiz) _scheduleQuiz();
+  }
+
+  @override
+  void didUpdateWidget(ThemePage old) {
+    super.didUpdateWidget(old);
+    // ?quiz=1 arriving on an already mounted 테마 (ThemePage.tsx:76-78).
+    if (widget.openQuiz && !old.openQuiz) _scheduleQuiz();
+  }
+
+  void _scheduleQuiz() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openQuiz();
+    });
+  }
+
+  /// ThemePage.tsx:79-83 changeQuiz(false) — closing drops 'quiz' from the
+  /// address without a new history entry (history.replaceState).
+  Future<void> _openQuiz() async {
+    if (_quizOpen) return;
+    _quizOpen = true;
+    try {
+      await openThemeQuiz(context);
+    } finally {
+      _quizOpen = false;
+    }
+    if (!mounted) return;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final uri = router.routerDelegate.currentConfiguration.uri;
+    if (uri.path == AppPaths.theme && uri.queryParameters.containsKey('quiz')) {
+      final rest = {...uri.queryParameters}..remove('quiz');
+      final next = Uri(
+        path: AppPaths.theme,
+        queryParameters: rest.isEmpty ? null : rest,
+      ).toString();
+      if (!mounted) return;
+      Router.neglect(context, () => router.go(next));
     }
   }
 
@@ -85,7 +128,7 @@ class _ThemePageState extends ConsumerState<ThemePage> {
             SoftBanner(
               title: t('맞춤 여행 설문'),
               sub: t('일정과 여행 조건, 관심 테마를 고르고 내 여행을 준비해요.'),
-              onPressed: () => openThemeQuiz(context),
+              onPressed: _openQuiz,
             ),
             SizedBox(height: screen.lg ? 48 : 40),
             Section(
@@ -103,7 +146,8 @@ class _ThemePageState extends ConsumerState<ThemePage> {
                           ? count(
                               res.data == null
                                   ? null
-                                  : res.byCat[(th.to as ThemeToCat).cat.name] ?? 0,
+                                  : res.byCat[(th.to as ThemeToCat).cat.name] ??
+                                        0,
                             )
                           : t(th.meta ?? th.kicker),
                       onPressed: () => openTheme(th, intents, BackTarget.theme),
@@ -134,7 +178,11 @@ class _ThemePageState extends ConsumerState<ThemePage> {
                         ThemeTile(
                           onPressed: () => intents.openPlaces(cat: c.key),
                           label: t(c.label),
-                          sub: count(res.data == null ? null : res.byCat[c.key.name] ?? 0),
+                          sub: count(
+                            res.data == null
+                                ? null
+                                : res.byCat[c.key.name] ?? 0,
+                          ),
                           icon: HomeCircle(child: CatGlyph(c.key, size: 18)),
                         ),
                       ThemeTile(

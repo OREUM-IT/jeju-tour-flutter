@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/intents.dart';
 import '../../auth/account_return.dart';
 import '../../auth/auth_providers.dart';
+import '../../core/api/api_exception.dart';
 import '../../i18n/i18n.dart';
 import '../../models/categories.dart';
 import '../../models/course_place.dart';
@@ -140,13 +141,7 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
   Future<void> _openEditor(CustomTheme? theme) async {
     if (_editorOpen) return;
     _editorOpen = true;
-    final saved = await showCustomThemeEditor(
-      context,
-      theme: theme,
-      places: widget.places,
-      placesLoading: widget.placesLoading,
-      placesError: widget.placesError,
-    );
+    final saved = await showCustomThemeEditor(context, theme: theme);
     _editorOpen = false;
     if (saved == true && _isCurrent()) {
       setState(() => _notice = '테마를 저장했습니다.');
@@ -186,7 +181,17 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
           );
     } catch (e) {
       if (_isCurrent()) {
-        setState(() => _actionError = '테마를 코스에 담지 못했습니다. 다시 시도해 주세요.');
+        // CustomThemesSection.tsx:85-87 — the error's own text, else generic.
+        final own = switch (e) {
+          CustomThemeError(:final message) => message,
+          ApiException(:final message) => message,
+          _ => null,
+        };
+        setState(
+          () => _actionError = own != null && own.trim().isNotEmpty
+              ? own
+              : '테마를 코스에 담지 못했습니다. 다시 시도해 주세요.',
+        );
       }
     }
   }
@@ -230,12 +235,19 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
               bottom: 16,
             ),
           if (loading)
-            _line(t('내 테마를 불러오는 중…'), caption.copyWith(color: k.fgMuted), bottom: 16),
+            _line(
+              t('내 테마를 불러오는 중…'),
+              caption.copyWith(color: k.fgMuted),
+              bottom: 16,
+            ),
           if (s.error != null && sameOwner)
             Container(
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: k.fill,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -253,7 +265,11 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
               ),
             ),
           if (_actionError != null)
-            _line(t(_actionError!), caption.copyWith(color: k.danger), bottom: 12),
+            _line(
+              t(_actionError!),
+              caption.copyWith(color: k.danger),
+              bottom: 12,
+            ),
           if (_notice != null)
             _line(t(_notice!), caption.copyWith(color: k.primary), bottom: 12),
           if (atLimit)
@@ -314,7 +330,10 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: k.fill,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: CatGlyph(theme.icon, size: 24),
               ),
               const SizedBox(width: 8),
@@ -331,12 +350,17 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
           // translation keys.
           Text(
             theme.name,
-            style: OreumType.bodyLg.weight(FontWeight.w700).copyWith(color: k.fg),
+            style: OreumType.bodyLg
+                .weight(FontWeight.w700)
+                .copyWith(color: k.fg),
           ),
           if (theme.description.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(theme.description, style: caption.copyWith(color: k.fgMuted)),
+              child: Text(
+                theme.description,
+                style: caption.copyWith(color: k.fgMuted),
+              ),
             ),
           const SizedBox(height: 8),
           Text(
@@ -410,13 +434,18 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
             Container(
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: k.fill,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     t('이 테마를 삭제할까요?'),
-                    style: caption.weight(FontWeight.w600).copyWith(color: k.fg),
+                    style: caption
+                        .weight(FontWeight.w600)
+                        .copyWith(color: k.fg),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -426,7 +455,9 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
                       OreumButton(
                         variant: ButtonVariant.secondary,
                         size: ButtonSize.sm,
-                        onPressed: busy ? null : () => setState(() => _deleting = null),
+                        onPressed: busy
+                            ? null
+                            : () => setState(() => _deleting = null),
                         child: Text(t('취소')),
                       ),
                       OreumButton(
@@ -448,7 +479,11 @@ class _MemberThemesState extends ConsumerState<_MemberThemes> {
 }
 
 class _CreateTile extends StatelessWidget {
-  const _CreateTile({super.key, required this.enabled, required this.onPressed});
+  const _CreateTile({
+    super.key,
+    required this.enabled,
+    required this.onPressed,
+  });
   final bool enabled;
   final VoidCallback onPressed;
 
@@ -476,14 +511,19 @@ class _CreateTile extends StatelessWidget {
                 width: 48,
                 height: 48,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: k.fill, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: k.fill,
+                  shape: BoxShape.circle,
+                ),
                 child: OreumIcon('plus', size: 24, color: k.primary),
               ),
               const SizedBox(height: 12),
               Text(
                 t('나만의 테마 만들기'),
                 textAlign: TextAlign.center,
-                style: OreumType.label.weight(FontWeight.w700).copyWith(color: k.fg),
+                style: OreumType.label
+                    .weight(FontWeight.w700)
+                    .copyWith(color: k.fg),
               ),
               const SizedBox(height: 12),
               Text(

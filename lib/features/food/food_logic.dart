@@ -118,8 +118,7 @@ const foodCourses = <FoodCourse>[
     title: '해장국으로 여는 원도심 먹방',
     tags: ['아침', '시장', '고기국수'],
     when: '06:30~14:00',
-    desc:
-        '새벽 해장국 한 그릇, 동문시장 골목 간식, 아라찐빵과 김만복김밥을 거쳐 점심은 고기국수로 마무리하는 반나절.',
+    desc: '새벽 해장국 한 그릇, 동문시장 골목 간식, 아라찐빵과 김만복김밥을 거쳐 점심은 고기국수로 마무리하는 반나절.',
     names: ['우진해장국', '동문재래시장', '아라찐빵', '제주김만복김밥 본점', '자매국수'],
   ),
   FoodCourse(
@@ -169,10 +168,8 @@ class BuiltFoodCourse {
 /// Courses with the places found by exact name; fewer than 3 stops drop out.
 List<BuiltFoodCourse> buildFoodCourses(Map<String, CoursePlace> byName) => [
   for (final c in foodCourses)
-    if ([
-          for (final n in c.names) ?byName[n],
-        ]
-        case final stops when stops.length >= 3)
+    if ([for (final n in c.names) ?byName[n]] case final stops
+        when stops.length >= 3)
       BuiltFoodCourse(c, stops),
 ];
 
@@ -204,7 +201,11 @@ String _norm(String name) => name.replaceAll(_marketNorm, '');
 const _marketAlias = {'중문향토오일시장': '중문오일시장', '서귀포향토오일장': '서귀포향토오일시장'};
 
 /// hub-travel.ts marketFor — exact names and explicit aliases only.
-HubMarket? marketFor(String name, {String? nameKo, CourseCat cat = CourseCat.food}) {
+HubMarket? marketFor(
+  String name, {
+  String? nameKo,
+  CourseCat cat = CourseCat.food,
+}) {
   if (cat != CourseCat.food) return null;
   final n = _norm(nameKo ?? name);
   final want = _marketAlias[n] ?? n;
@@ -236,7 +237,8 @@ bool? marketDay(HubMarket m, String iso) {
 ({String text, String url})? marketNotice(String name) => switch (name) {
   '대정오일시장' => (
     text: '대정오일장은 31일에 열고, 그 다음 달 1일은 쉽니다.',
-    url: 'https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000012266',
+    url:
+        'https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000012266',
   ),
   '성산오일시장' => (
     text: '성산오일시장은 운영 재확인이 필요해 장날 추천에서 제외했습니다.',
@@ -279,7 +281,8 @@ int nextMarketDay(List<int> days, String from, String name) {
 
 /// 그 달에 장이 서는 날 — [2, 7] → '2·7·12·17·22·27'.
 String marketDates(List<int> days, String date, String name) {
-  final y = int.parse(date.substring(0, 4)), m = int.parse(date.substring(5, 7));
+  final y = int.parse(date.substring(0, 4)),
+      m = int.parse(date.substring(5, 7));
   final last = _daysInMonth(y, m);
   final ym = date.substring(0, 7);
   return [
@@ -343,4 +346,52 @@ bool? openNow(CoursePlace p, KstNow at) {
   if (hours == null || hours.isEmpty) return true;
   if (closedWeekdays(hours).contains(wd)) return false;
   return !breakSpans(hours).any((s) => min % 1440 >= s.$1 && min % 1440 < s.$2);
+}
+
+/// 이름순 (FoodTourPage.tsx:169 localeCompare). Dart has no ICU collation, so
+/// this approximates it: case- and Latin-accent-insensitive first, code units
+/// to break ties. Hangul, kana and Thai already sort by code unit in their
+/// own order; mixed kanji/hanzi ordering can still differ from the browser.
+int nameCompare(String a, String b) {
+  final c = _collationKey(a).compareTo(_collationKey(b));
+  return c != 0 ? c : a.compareTo(b);
+}
+
+const _accents = {
+  'à': 'a',
+  'á': 'a',
+  'â': 'a',
+  'ã': 'a',
+  'ä': 'a',
+  'å': 'a',
+  'ç': 'c',
+  'è': 'e',
+  'é': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'ì': 'i',
+  'í': 'i',
+  'î': 'i',
+  'ï': 'i',
+  'ñ': 'n',
+  'ò': 'o',
+  'ó': 'o',
+  'ô': 'o',
+  'õ': 'o',
+  'ö': 'o',
+  'ù': 'u',
+  'ú': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ý': 'y',
+  'ÿ': 'y',
+};
+
+String _collationKey(String s) {
+  final lower = s.toLowerCase();
+  final b = StringBuffer();
+  for (final ch in lower.split('')) {
+    b.write(_accents[ch] ?? ch);
+  }
+  return b.toString();
 }
