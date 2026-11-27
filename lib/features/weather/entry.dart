@@ -11,33 +11,27 @@
 ///     // draws the ‹ top bar; this widget must not scroll on its own).
 /// ```
 ///
-/// STUB: WeatherLiveEntry hosts the pre-port 실시간 기상
-/// (lib/features/weather.dart).
+/// WeatherLiveEntry is the port of client/features/weather/WeatherLivePage.tsx
+/// (weather_live_page.dart); HomeWeatherBoardEntry is the 「오늘 제주 날씨」
+/// section of TravelInfoPage.tsx with HomeObservationMap.tsx
+/// (home_weather_board.dart).
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/entry_placeholder.dart';
-import '../../app/legacy.dart';
-import '../weather.dart';
+import 'home_weather_board.dart';
+import 'weather_live_page.dart';
 
-class WeatherLiveEntry extends ConsumerWidget {
+class WeatherLiveEntry extends StatelessWidget {
   const WeatherLiveEntry({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      WeatherPage(api: ref.watch(legacyApiProvider));
+  Widget build(BuildContext context) => const WeatherLivePage();
 }
 
 class HomeWeatherBoardEntry extends StatelessWidget {
   const HomeWeatherBoardEntry({super.key});
 
   @override
-  Widget build(BuildContext context) => const EntryPlaceholder(
-    title: '제주 날씨',
-    package: 'WP7',
-    icon: 'sun',
-    embedded: true,
-  );
+  Widget build(BuildContext context) => const HomeWeatherBoard();
 }
