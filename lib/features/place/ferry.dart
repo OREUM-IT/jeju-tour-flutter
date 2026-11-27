@@ -468,6 +468,7 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
     data: null,
   );
   final _open = <String>{};
+  bool _autoQueued = false;
 
   String get _today => ref.read(kstClockProvider).today;
   String get _shown => widget.chooseDate ? _picked ?? widget.date : widget.date;
@@ -538,6 +539,15 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
     final shown = _shown;
     final days = Kst.isIsoDate(shown) ? daysFrom(today, shown) : -1;
     final mode = ferryLookupMode(today, shown);
+    // IslandFerry.tsx effect deps [key, auto]: `today` is recomputed on
+    // render, so a date that becomes D+1 across KST midnight loads itself.
+    if (mode.auto && _state.key != _key && !_autoQueued) {
+      _autoQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _autoQueued = false;
+        _maybeAuto();
+      });
+    }
     final current = _state.key == _key ? _state : null;
     final data = current?.data;
     final res = data?.result;

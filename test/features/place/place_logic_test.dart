@@ -187,6 +187,19 @@ void main() {
     media.dispose();
   });
 
+  test('media: dispose stops video, speech and audio synchronously', () {
+    final speech = FakeSpeech();
+    final media = PlaceMedia(speech: speech, audio: FakeAudio.new);
+    final p0 = media.player(0) as FakeAudio;
+    var videoStops = 0;
+    media.registerVideo(Object(), () => videoStops++);
+    media.dispose();
+    // No await: the stops must not depend on an async continuation.
+    expect(videoStops, 1);
+    expect(speech.stops, 1);
+    expect(p0.pauses, 1);
+  });
+
   test('publicFactSummary: dated order, derived rows first, limit 6', () {
     HubRecord rec(String asOf, List<(String, String)> facts) => HubRecord(
       id: asOf,

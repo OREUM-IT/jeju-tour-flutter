@@ -210,6 +210,15 @@ class PlaceMedia extends ChangeNotifier {
     _pauseVideos();
   }
 
+  /// Pause (started synchronously by the caller), then release.
+  static Future<void> _release(AudioEngine p) async {
+    try {
+      await p.pause();
+    } finally {
+      await p.dispose();
+    }
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -217,12 +226,17 @@ class PlaceMedia extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(stopAll());
-    for (final p in _players.values) {
-      unawaited(p.dispose());
-    }
+    reading = null;
+    // Synchronously, before anything is cleared (stopAll would resume after
+    // its first await over already-emptied maps).
+    _pauseVideos();
+    unawaited(_speech.stop());
+    final players = [..._players.values];
     _players.clear();
     _videos.clear();
+    for (final p in players) {
+      unawaited(_release(p));
+    }
     super.dispose();
   }
 }

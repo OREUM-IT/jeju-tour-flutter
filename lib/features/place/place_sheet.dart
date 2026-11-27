@@ -37,6 +37,7 @@ import 'catalogue.dart';
 import 'crowd_bf.dart';
 import 'drama.dart';
 import 'ferry.dart';
+import 'gap_if_content.dart';
 import 'links.dart';
 import 'media.dart';
 import 'naver_search.dart';
@@ -745,9 +746,14 @@ class _PlaceBody extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < tiles.length; i++) ...[
+              // grid-cols-3 only with the fee tile and the crowd/weather
+              // tile both present, else grid-cols-2 (a lone 체류 tile takes
+              // half the width).
+              for (var i = 0; i < (tiles.length == 3 ? 3 : 2); i++) ...[
                 if (i > 0) const SizedBox(width: 8),
-                Expanded(child: tiles[i]),
+                Expanded(
+                  child: i < tiles.length ? tiles[i] : const SizedBox.shrink(),
+                ),
               ],
             ],
           ),
@@ -795,7 +801,7 @@ class _PlaceBody extends ConsumerWidget {
             Expanded(child: wxCell(t('내일'), wTomorrow)),
           ],
         ),
-        if (wToday != null && todayOk && isRainy(wToday) && !p.indoor)
+        if (wToday != null && isRainy(wToday) && !p.indoor)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(
@@ -917,11 +923,12 @@ class _PlaceBody extends ConsumerWidget {
   }
 
   /// Draws [w] with a 24 px gap unless it renders nothing.
-  Widget _gapBefore(Widget w) =>
-      Padding(padding: const EdgeInsets.only(top: 24), child: w);
+  /// space-y-6: the gap exists only when the section renders something.
+  Widget _gapBefore(Widget w) => GapIfContent(gap: 24, child: w);
 
+  /// space-y-3: sections that render nothing (null on the web) get no gap.
   List<Widget> _spaced(List<Widget> ws) => [
-    for (final w in ws) Padding(padding: const EdgeInsets.only(top: 12), child: w),
+    for (final w in ws) GapIfContent(gap: 12, child: w),
   ];
 
   Widget _hubBox(BuildContext context, PlaceHub hub) {

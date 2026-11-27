@@ -1334,17 +1334,66 @@ class _ChipsMoreState extends State<_ChipsMore> {
   Set<String> _activeNow() =>
       widget.items.where((x) => x.active).map((x) => x.key).toSet();
 
+  final _strip = ScrollController();
+  final _stripBox = GlobalKey();
+  final _activeChip = GlobalKey();
+
+  static String _activeKey(List<_Chip> items) =>
+      items.where((x) => x.active).map((x) => x.key).join('|');
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
   @override
   void didUpdateWidget(_ChipsMore old) {
     super.didUpdateWidget(old);
     final add = _activeNow().difference(_pinned);
     if (add.isNotEmpty) _pinned = {..._pinned, ...add};
+    if (_activeKey(old.items) != _activeKey(widget.items)) _reveal();
   }
 
-  void _toggle() => setState(() {
-    if (_open) _pinned = _activeNow();
-    _open = !_open;
-  });
+  @override
+  void dispose() {
+    _strip.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() {
+      if (_open) _pinned = _activeNow();
+      _open = !_open;
+    });
+    _reveal();
+  }
+
+  /// tn.tsx: a chip chosen from outside (홈 테마 …) that sits past the
+  /// strip's right edge is brought into view by sliding the strip only.
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _open || !_strip.hasClients) return;
+      final on = _activeChip.currentContext?.findRenderObject();
+      final box = _stripBox.currentContext?.findRenderObject();
+      if (on is! RenderBox || box is! RenderBox) return;
+      if (!on.attached || !box.attached) return;
+      final left = on.localToGlobal(Offset.zero).dx;
+      final right = left + on.size.width;
+      final bl = box.localToGlobal(Offset.zero).dx;
+      final br = bl + box.size.width;
+      final pos = _strip.position;
+      double? to;
+      if (right > br - 24) {
+        to = pos.pixels + right - br + 32;
+      } else if (left < bl) {
+        to = pos.pixels - (bl - left + 8);
+      }
+      if (to != null) {
+        _strip.jumpTo(to.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1395,17 +1444,23 @@ class _ChipsMoreState extends State<_ChipsMore> {
           items[i],
     ];
     final hidden = items.length - shown.length;
+    final firstActive = shown.indexWhere((x) => x.active);
     return Row(
       children: [
         Expanded(
           child: SingleChildScrollView(
+            key: _stripBox,
+            controller: _strip,
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(1),
             child: Row(
               children: [
                 for (var i = 0; i < shown.length; i++) ...[
                   if (i > 0) const SizedBox(width: 8),
-                  chip(shown[i]),
+                  if (i == firstActive)
+                    KeyedSubtree(key: _activeChip, child: chip(shown[i]))
+                  else
+                    chip(shown[i]),
                 ],
               ],
             ),

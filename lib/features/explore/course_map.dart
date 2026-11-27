@@ -201,13 +201,36 @@ class CourseMapState extends State<CourseMap> {
 
   double get _zoom => _viewport?.zoom ?? 10;
 
+  /// The filtered set's identity by content (the web's memoised `filtered`
+  /// changes only when its inputs do; a rebuilt list with the same places
+  /// is the same set).
+  late String _placesSig = _sig(widget.places);
+
+  static String _sig(List<CoursePlace> ps) =>
+      '${ps.length}:${Object.hashAll([for (final p in ps) p.id])}';
+
+  @override
+  void initState() {
+    super.initState();
+    // Mount with a preset (theme / badge / search): fit once the map is
+    // ready (the controller queues the fit until then).
+    _fitResults();
+  }
+
   @override
   void didUpdateWidget(CourseMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.places, widget.places)) _choice = const [];
-    if (oldWidget.fitCourseKey != widget.fitCourseKey) _fitCourse(withPaths: true);
+    final sig = _sig(widget.places);
+    final placesChanged = sig != _placesSig;
+    _placesSig = sig;
+    if (placesChanged) _choice = const [];
+    if (oldWidget.fitCourseKey != widget.fitCourseKey) {
+      _fitCourse(withPaths: true);
+    }
     if (oldWidget.fitAllKey != widget.fitAllKey) _c.move(jejuCenterPair, 10);
-    if (oldWidget.fitResultsKey != widget.fitResultsKey) _fitResults();
+    if (oldWidget.fitResultsKey != widget.fitResultsKey || placesChanged) {
+      _fitResults();
+    }
     if (widget.autoFit &&
         (widget.course?.key ?? '') != (oldWidget.course?.key ?? '')) {
       _fitCourse(withPaths: false);
@@ -388,17 +411,11 @@ class CourseMapState extends State<CourseMap> {
       }
     }
     final popup = _popup;
-    // One-finger vertical drags would scroll the page: pan the map instead
-    // (greedy panning inside the tab's scroll view).
-    return GestureDetector(
-      onVerticalDragUpdate: (d) {
-        final cam = _c.camera;
-        if (cam == null) return;
-        final c = cam.latLngToScreenOffset(cam.center);
-        _c.move(cam.screenOffsetToLatLng(c - d.delta));
-      },
-      child: _map(context, markers, polylines, popup),
-    );
+    // Greedy gestures inside the page: flutter_map's interactive viewer
+    // already claims vertical and horizontal drags for its scale/pan team
+    // (captain = the scale recognizer), so 2-D pans and pinch-zoom win
+    // against the tab's Scrollable; no extra recognizer here.
+    return _map(context, markers, polylines, popup);
   }
 
   Widget _map(
