@@ -21,7 +21,11 @@ String thousands(num n) => NumberFormat.decimalPattern('en_US').format(n);
 
 /// The 이름 field (maxLength 20 UTF-16 units).
 class NickField extends StatelessWidget {
-  const NickField({super.key, required this.controller, required this.onChanged});
+  const NickField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+  });
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   @override
@@ -146,7 +150,9 @@ class MyProgress extends StatelessWidget {
               ),
               ChStat(
                 label: context.t('최고 고도'),
-                value: (me?.maxElev ?? 0) > 0 ? '${thousands(me!.maxElev)}m' : '—',
+                value: (me?.maxElev ?? 0) > 0
+                    ? '${thousands(me!.maxElev)}m'
+                    : '—',
               ),
               ChStat(
                 label: context.t('받은 배지'),
@@ -253,7 +259,11 @@ class MyProgress extends StatelessWidget {
 }
 
 class _StageCell extends StatelessWidget {
-  const _StageCell({required this.index, required this.rec, required this.wide});
+  const _StageCell({
+    required this.index,
+    required this.rec,
+    required this.wide,
+  });
   final int index;
   final HallRec? rec;
   final bool wide;
@@ -315,7 +325,11 @@ class _StageCell extends StatelessWidget {
               children: [circle, const SizedBox(height: 4), text],
             )
           : Row(
-              children: [circle, const SizedBox(width: 12), Expanded(child: text)],
+              children: [
+                circle,
+                const SizedBox(width: 12),
+                Expanded(child: text),
+              ],
             ),
     );
   }

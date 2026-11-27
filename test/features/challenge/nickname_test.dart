@@ -32,29 +32,38 @@ void main() {
     }
   });
 
-  test('Utf16LengthFormatter keeps 20 UTF-16 units and never splits an emoji', () {
-    const f = Utf16LengthFormatter();
-    TextEditingValue type(String s) => f.formatEditUpdate(
-      TextEditingValue.empty,
-      TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length)),
-    );
-    expect(type('a' * 25).text, 'a' * 20);
-    expect(type('${'a' * 19}😀').text, 'a' * 19);
-    expect(type('${'a' * 18}😀').text, '${'a' * 18}😀');
-  });
+  test(
+    'Utf16LengthFormatter keeps 20 UTF-16 units and never splits an emoji',
+    () {
+      const f = Utf16LengthFormatter();
+      TextEditingValue type(String s) => f.formatEditUpdate(
+        TextEditingValue.empty,
+        TextEditingValue(
+          text: s,
+          selection: TextSelection.collapsed(offset: s.length),
+        ),
+      );
+      expect(type('a' * 25).text, 'a' * 20);
+      expect(type('${'a' * 19}😀').text, 'a' * 19);
+      expect(type('${'a' * 18}😀').text, '${'a' * 18}😀');
+    },
+  );
 
-  test('peak-nick is shared and migrates oreum.flutter.nickname once', () async {
-    SharedPreferences.setMockInitialValues({
-      'oreum.flutter.nickname': '  아주아주긴닉네임을예전에서른자까지저장했던사람입니다  ',
-    });
-    final prefs = await SharedPreferences.getInstance();
-    final s = PeakNickStore(prefs);
-    expect(s.value, '아주아주긴닉네임을예전에서른자까지저장했');
-    expect(prefs.getString('peak-nick'), s.value);
-    expect(prefs.getString('oreum.flutter.nickname'), isNull);
-    s.set('백록');
-    expect(PeakNickStore(prefs).value, '백록');
-  });
+  test(
+    'peak-nick is shared and migrates oreum.flutter.nickname once',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'oreum.flutter.nickname': '  아주아주긴닉네임을예전에서른자까지저장했던사람입니다  ',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final s = PeakNickStore(prefs);
+      expect(s.value, '아주아주긴닉네임을예전에서른자까지저장했');
+      expect(prefs.getString('peak-nick'), s.value);
+      expect(prefs.getString('oreum.flutter.nickname'), isNull);
+      s.set('백록');
+      expect(PeakNickStore(prefs).value, '백록');
+    },
+  );
 
   test('peak-nick wins over the legacy key', () async {
     SharedPreferences.setMockInitialValues({

@@ -98,7 +98,12 @@ BadgeTone chTone(String status) => switch (status) {
 };
 
 /// 등급 이름 — 한국어 키 (MyProgress TIER).
-const tierNames = {'gold': '골드', 'silver': '실버', 'bronze': '브론즈', 'finish': '완주'};
+const tierNames = {
+  'gold': '골드',
+  'silver': '실버',
+  'bronze': '브론즈',
+  'finish': '완주',
+};
 
 /// 구간 없이 정상석만 인증할 수 있는 단계 → 단독 인증 지점 (ChallengePage
 /// STAGE_TARGET).

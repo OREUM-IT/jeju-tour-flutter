@@ -85,8 +85,9 @@ class _CertPageState extends ConsumerState<CertPage> {
   @override
   void initState() {
     super.initState();
-    targets = Fetch(() async => CertTarget.list(await api.get('/certs/targets')))
-      ..addListener(_onTargets);
+    targets = Fetch(
+      () async => CertTarget.list(await api.get('/certs/targets')),
+    )..addListener(_onTargets);
     records = Fetch(() async => CertPublic.list(await api.get('/certs')));
     _applyPrefill();
   }
@@ -230,7 +231,9 @@ class _CertPageState extends ConsumerState<CertPage> {
     final verified = list.where((c) => c.status == CertStatus.verified).length;
     final t = target;
     final pos = ck.pos;
-    final dist = pos != null && t != null ? havM(pos.lat, pos.lon, t.lat, t.lon) : null;
+    final dist = pos != null && t != null
+        ? havM(pos.lat, pos.lon, t.lat, t.lon)
+        : null;
     final routes = {...?t?.routes, route}.where((r) => r.isNotEmpty).toList();
 
     final steps = ListCard(
@@ -246,13 +249,23 @@ class _CertPageState extends ConsumerState<CertPage> {
                 actions: [
                   OreumButton(
                     size: ButtonSize.sm,
-                    variant: pos != null ? ButtonVariant.secondary : ButtonVariant.primary,
+                    variant: pos != null
+                        ? ButtonVariant.secondary
+                        : ButtonVariant.primary,
                     onPressed: ck.locating || t == null
                         ? null
                         : () => ck.locate(point, demo: demo),
                     child: ck.locating
                         ? busyLabel(context, context.t('측정 중…'))
-                        : Text(context.t(pos != null ? '다시 측정' : demo ? '가상 위치' : '위치 측정')),
+                        : Text(
+                            context.t(
+                              pos != null
+                                  ? '다시 측정'
+                                  : demo
+                                  ? '가상 위치'
+                                  : '위치 측정',
+                            ),
+                          ),
                   ),
                 ],
               ),
@@ -281,7 +294,9 @@ class _CertPageState extends ConsumerState<CertPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    context.t('정상석 근처, 하늘이 트인 곳에서 측정하세요. 위치는 인증 판정과 기록에만 쓰입니다.'),
+                    context.t(
+                      '정상석 근처, 하늘이 트인 곳에서 측정하세요. 위치는 인증 판정과 기록에만 쓰입니다.',
+                    ),
                     style: OreumType.caption.copyWith(color: k.fgSubtle),
                   ),
                 ),
@@ -306,7 +321,9 @@ class _CertPageState extends ConsumerState<CertPage> {
                     ),
                   OreumButton(
                     size: ButtonSize.sm,
-                    variant: ck.photo != null ? ButtonVariant.secondary : ButtonVariant.primary,
+                    variant: ck.photo != null
+                        ? ButtonVariant.secondary
+                        : ButtonVariant.primary,
                     onPressed: ck.busy ? null : ck.pickPhoto,
                     semanticLabel: context.t('인증 사진 선택'),
                     child: ck.busy
@@ -361,7 +378,9 @@ class _CertPageState extends ConsumerState<CertPage> {
                 targetId = v;
                 result = null;
                 final nt = target;
-                if (nt != null && nt.routes.isNotEmpty && !nt.routes.contains(route)) {
+                if (nt != null &&
+                    nt.routes.isNotEmpty &&
+                    !nt.routes.contains(route)) {
                   route = nt.routes.first;
                 }
               }),
@@ -383,9 +402,13 @@ class _CertPageState extends ConsumerState<CertPage> {
           }),
           label: context.t('집에서 시험하기 (가상 위치)'),
         ),
-        if (widget.onWeather != null) WeatherClaimLink(onTap: widget.onWeather!),
+        if (widget.onWeather != null)
+          WeatherClaimLink(onTap: widget.onWeather!),
         steps,
-        ConsentCheck(value: agreed, onChanged: (v) => setState(() => agreed = v)),
+        ConsentCheck(
+          value: agreed,
+          onChanged: (v) => setState(() => agreed = v),
+        ),
         if (error != null) ChError(context.t(error!)),
         OreumButton(
           size: ButtonSize.lg,
@@ -434,7 +457,10 @@ class _CertPageState extends ConsumerState<CertPage> {
             ),
           )
         else
-          _HowTo(open: howOpen, onToggle: () => setState(() => howOpen = !howOpen)),
+          _HowTo(
+            open: howOpen,
+            onToggle: () => setState(() => howOpen = !howOpen),
+          ),
       ],
     );
 
@@ -444,7 +470,10 @@ class _CertPageState extends ConsumerState<CertPage> {
         children: [
           const Spinner(),
           const SizedBox(width: 6),
-          Text(context.t('불러오는 중…'), style: OreumType.label.copyWith(color: k.fgSubtle)),
+          Text(
+            context.t('불러오는 중…'),
+            style: OreumType.label.copyWith(color: k.fgSubtle),
+          ),
         ],
       );
     } else if (list.isEmpty) {
@@ -479,7 +508,9 @@ class _CertPageState extends ConsumerState<CertPage> {
                                 c.nickname,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: OreumType.body.weight(FontWeight.w600).copyWith(color: k.fg),
+                                style: OreumType.body
+                                    .weight(FontWeight.w600)
+                                    .copyWith(color: k.fg),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -489,10 +520,15 @@ class _CertPageState extends ConsumerState<CertPage> {
                             ),
                           ],
                         ),
-                        Text('${c.targetName}${c.route != null ? ' · ${c.route}' : ''}'),
+                        Text(
+                          '${c.targetName}${c.route != null ? ' · ${c.route}' : ''}',
+                        ),
                         Text(
                           '${c.submittedAt} · ${c.certNo} · ${c.distanceM}m',
-                          style: TextStyle(color: k.fgSubtle, fontFeatures: tabular),
+                          style: TextStyle(
+                            color: k.fgSubtle,
+                            fontFeatures: tabular,
+                          ),
                         ),
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -576,7 +612,10 @@ class _HowTo extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     OreumIcon('info', size: 16, color: k.fgSubtle),
@@ -584,13 +623,19 @@ class _HowTo extends StatelessWidget {
                     Expanded(
                       child: Text(
                         context.t('인증이 통과되는 조건'),
-                        style: OreumType.label.weight(FontWeight.w600).copyWith(color: k.fg),
+                        style: OreumType.label
+                            .weight(FontWeight.w600)
+                            .copyWith(color: k.fg),
                       ),
                     ),
                     AnimatedRotation(
                       turns: open ? .5 : 0,
                       duration: const Duration(milliseconds: 150),
-                      child: OreumIcon('chevron-down', size: 20, color: k.fgSubtle),
+                      child: OreumIcon(
+                        'chevron-down',
+                        size: 20,
+                        color: k.fgSubtle,
+                      ),
                     ),
                   ],
                 ),
@@ -599,7 +644,9 @@ class _HowTo extends StatelessWidget {
           ),
           if (open)
             Container(
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: k.line))),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: k.line)),
+              ),
               padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
               child: Gap(
                 gap: 4,
@@ -650,7 +697,9 @@ class Certificate extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 cert.targetName,
-                style: OreumType.headline.weight(FontWeight.w700).copyWith(color: k.fg),
+                style: OreumType.headline
+                    .weight(FontWeight.w700)
+                    .copyWith(color: k.fg),
               ),
               const SizedBox(height: 4),
               Text(
@@ -660,8 +709,14 @@ class Certificate extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                context.t('번호 {no} · 지점까지 {m}m', {'no': cert.certNo, 'm': cert.distanceM}),
-                style: OreumType.caption.copyWith(color: k.fgSubtle, fontFeatures: tabular),
+                context.t('번호 {no} · 지점까지 {m}m', {
+                  'no': cert.certNo,
+                  'm': cert.distanceM,
+                }),
+                style: OreumType.caption.copyWith(
+                  color: k.fgSubtle,
+                  fontFeatures: tabular,
+                ),
               ),
             ],
           ),

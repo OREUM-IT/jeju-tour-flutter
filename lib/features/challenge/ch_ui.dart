@@ -10,6 +10,7 @@ import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../ui/containers.dart';
 import '../../ui/icons/oreum_icons.dart';
+import '../../ui/pressable.dart';
 import 'models.dart';
 
 const tabular = [FontFeature.tabularFigures()];
@@ -39,7 +40,9 @@ class GridCols extends StatelessWidget {
         if (j > 0) cells.add(SizedBox(width: gap));
         final idx = i + j;
         cells.add(
-          Expanded(child: idx < children.length ? children[idx] : const SizedBox()),
+          Expanded(
+            child: idx < children.length ? children[idx] : const SizedBox(),
+          ),
         );
       }
       if (rows.isNotEmpty) rows.add(SizedBox(height: rowGap ?? gap));
@@ -111,7 +114,12 @@ class MeasureGrid extends StatelessWidget {
 
 /// CH.note — 회색 안내 한 줄 (icon + text).
 class ChNote extends StatelessWidget {
-  const ChNote({super.key, this.icon = 'info', required this.child, this.iconColor});
+  const ChNote({
+    super.key,
+    this.icon = 'info',
+    required this.child,
+    this.iconColor,
+  });
   final String icon;
   final Widget child;
   final Color? iconColor;
@@ -277,7 +285,9 @@ class ChCardHead extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: OreumType.bodyLg.weight(FontWeight.w700).copyWith(color: k.fg),
+            style: OreumType.bodyLg
+                .weight(FontWeight.w700)
+                .copyWith(color: k.fg),
           ),
         ),
         if (badge != null) ...[const SizedBox(width: 8), badge!],
@@ -320,7 +330,12 @@ class Gap extends StatelessWidget {
 
 /// `grid gap-6 lg:grid-cols-[1fr_1fr]` — two columns from 1024.
 class TwoPane extends StatelessWidget {
-  const TwoPane({super.key, required this.left, required this.right, this.gap = 24});
+  const TwoPane({
+    super.key,
+    required this.left,
+    required this.right,
+    this.gap = 24,
+  });
   final Widget left, right;
   final double gap;
   @override
@@ -337,7 +352,11 @@ class TwoPane extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [left, SizedBox(height: gap), right],
+      children: [
+        left,
+        SizedBox(height: gap),
+        right,
+      ],
     );
   }
 }
@@ -345,7 +364,11 @@ class TwoPane extends StatelessWidget {
 /// Number of record-card columns (sm:2 · lg:3).
 int recordCols(BuildContext context) {
   final w = MediaQuery.sizeOf(context).width;
-  return w >= 1024 ? 3 : w >= 640 ? 2 : 1;
+  return w >= 1024
+      ? 3
+      : w >= 640
+      ? 2
+      : 1;
 }
 
 const resultLabel = {
@@ -381,7 +404,10 @@ class CheckList extends StatelessWidget {
                 Container(
                   constraints: const BoxConstraints(minWidth: 44),
                   margin: const EdgeInsets.only(top: 1),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: tone(c.result).$1,
@@ -494,6 +520,43 @@ class ApiPhoto extends StatelessWidget {
               NoPhoto(context.t('사진 없음'), height: height),
         ),
       ),
+    );
+  }
+}
+
+/// 글자 링크 버튼 (TextButton) whose label wraps on narrow screens — the kit's
+/// OreumTextButton keeps one line.
+class ChTextButton extends StatelessWidget {
+  const ChTextButton({super.key, required this.onPressed, required this.label});
+  final VoidCallback? onPressed;
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final k = context.tokens;
+    return Pressable(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      builder: (context, s) {
+        final color = s.hovered ? k.primaryStrong : k.textPrimary;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: OreumType.label
+                      .weight(FontWeight.w600)
+                      .copyWith(color: color),
+                ),
+              ),
+              const SizedBox(width: 2),
+              OreumIcon('chevron-right', size: 16, color: color),
+            ],
+          ),
+        );
+      },
     );
   }
 }

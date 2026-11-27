@@ -71,7 +71,9 @@ Future<GeoPos> deviceLocate() async {
       lat: pos.latitude,
       lon: pos.longitude,
       accuracy: pos.accuracy,
-      altitude: pos.altitude.isFinite && pos.altitude != 0 ? pos.altitude : null,
+      altitude: pos.altitude.isFinite && pos.altitude != 0
+          ? pos.altitude
+          : null,
       time: pos.timestamp.millisecondsSinceEpoch,
     );
   } on LocateError {
@@ -647,26 +649,31 @@ Widget buildMap({
 }
 
 /// A dot marker (gmaps dot).
-Marker dotMarker(LatLng p, Color fill, {double size = 14, String? title, double border = 2}) =>
-    Marker(
-      point: p,
-      width: size + 4,
-      height: size + 4,
-      child: Tooltip(
-        message: title ?? '',
-        child: Center(
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: fill,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: border),
-            ),
-          ),
+Marker dotMarker(
+  LatLng p,
+  Color fill, {
+  double size = 14,
+  String? title,
+  double border = 2,
+}) => Marker(
+  point: p,
+  width: size + 4,
+  height: size + 4,
+  child: Tooltip(
+    message: title ?? '',
+    child: Center(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: fill,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: border),
         ),
       ),
-    );
+    ),
+  ),
+);
 
 /// A label marker (gmaps label).
 Marker labelMarker(LatLng p, String text) => Marker(
@@ -772,7 +779,11 @@ class _ChallengeMapState extends State<ChallengeMap> {
       final pos = widget.pos;
       if (pos != null) {
         markers.add(
-          dotMarker(pos.latLng, const Color(0xFF0F172A), title: context.t('내 위치')),
+          dotMarker(
+            pos.latLng,
+            const Color(0xFF0F172A),
+            title: context.t('내 위치'),
+          ),
         );
         pts.add(pos.latLng);
       }
@@ -781,8 +792,7 @@ class _ChallengeMapState extends State<ChallengeMap> {
           pts.add(ll(p));
         }
       }
-      final key =
-          '${course.id}|${lines.length}|${pos?.lat}|${pos?.lon}';
+      final key = '${course.id}|${lines.length}|${pos?.lat}|${pos?.lon}';
       if (key != _fitKey) {
         _fitKey = key;
         _c.fit(pts, padding: 30, maxZoom: 15);
@@ -865,11 +875,16 @@ class _CertMapState extends State<CertMap> {
           ),
         );
         markers.add(
-          dotMarker(pos.latLng, const Color(0xFF2563EB), title: context.t('내 위치')),
+          dotMarker(
+            pos.latLng,
+            const Color(0xFF2563EB),
+            title: context.t('내 위치'),
+          ),
         );
         pts.add(pos.latLng);
       }
-      final key = '${widget.targetId}|${pos?.lat}|${pos?.lon}|${targets.length}';
+      final key =
+          '${widget.targetId}|${pos?.lat}|${pos?.lon}|${targets.length}';
       if (key != _fitKey && pts.isNotEmpty) {
         _fitKey = key;
         _c.fit(pts, padding: 40, maxZoom: 16, singleZoom: 16);

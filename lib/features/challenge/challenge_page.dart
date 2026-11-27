@@ -202,7 +202,9 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
     final id = courseId;
     detail = Fetch(
       () async => CourseDetail(
-        Map<String, dynamic>.from(await api.get('/challenge/courses/$id') as Map),
+        Map<String, dynamic>.from(
+          await api.get('/challenge/courses/$id') as Map,
+        ),
       ),
     )..addListener(_rebuild);
   }
@@ -339,11 +341,16 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
       _ckKey = key;
     }
     final d = detail?.data;
-    final notices = d != null && d.id == courseId ? d.notices : const <OlleNotice>[];
-    final startAt = act?.start != null ? DateTime.tryParse(act!.start!.at) : null;
+    final notices = d != null && d.id == courseId
+        ? d.notices
+        : const <OlleNotice>[];
+    final startAt = act?.start != null
+        ? DateTime.tryParse(act!.start!.at)
+        : null;
     final elapsed = startAt == null
         ? 0
-        : ((DateTime.now().millisecondsSinceEpoch - startAt.millisecondsSinceEpoch) /
+        : ((DateTime.now().millisecondsSinceEpoch -
+                      startAt.millisecondsSinceEpoch) /
                   60000)
               .round();
 
@@ -371,7 +378,10 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
               value: courseId,
               options: [
                 for (final x in stageCourses)
-                  SelectOption(x.id, '${translatePublicText(tr.fn, x.name)} · ${x.km}km'),
+                  SelectOption(
+                    x.id,
+                    '${translatePublicText(tr.fn, x.name)} · ${x.km}km',
+                  ),
               ],
               onChanged: (v) => setState(() {
                 _setCourse(v);
@@ -386,11 +396,15 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('${context.t('출발·도착 구간 없이 {name}만 인증하려면', {'name': peakNameOf(stage, tr.fn)})} '),
+                Text(
+                  '${context.t('출발·도착 구간 없이 {name}만 인증하려면', {'name': peakNameOf(stage, tr.fn)})} ',
+                ),
                 InkWell(
                   onTap: () => widget.onSingle!(stageTarget[stage]!),
                   child: Text(
-                    context.t(stage == 'p1947' ? '1947-Peak 단독 인증' : '정상석 단독 인증'),
+                    context.t(
+                      stage == 'p1947' ? '1947-Peak 단독 인증' : '정상석 단독 인증',
+                    ),
                     style: OreumType.caption
                         .weight(FontWeight.w600)
                         .copyWith(
@@ -420,7 +434,9 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
           ChNote(child: Text(context.t('석굴암은 좌표가 근사치라 벗어나면 검토로 넘어갑니다.'))),
         if (c?.note != null) ChNote(child: Text(c!.note!)),
         if (c?.approxLine == true)
-          ChNote(child: Text(context.t('지도의 코스 선은 참고용 경로예요. 현장 안내 표지를 따라 걸으세요.'))),
+          ChNote(
+            child: Text(context.t('지도의 코스 선은 참고용 경로예요. 현장 안내 표지를 따라 걸으세요.')),
+          ),
         if (notices.isNotEmpty)
           ChNote(
             icon: 'flag',
@@ -432,7 +448,10 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
                     children: [
                       TextSpan(
                         text: context.t('최근 공지'),
-                        style: TextStyle(fontWeight: FontWeight.w600, color: k.fg),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: k.fg,
+                        ),
                       ),
                       TextSpan(
                         text: ' · ${context.t('제주올레 누리집')}',
@@ -452,11 +471,16 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
                           children: [
                             TextSpan(
                               text: n.title,
-                              style: const TextStyle(decoration: TextDecoration.underline),
+                              style: const TextStyle(
+                                decoration: TextDecoration.underline,
+                              ),
                             ),
                             TextSpan(
                               text: ' ${n.date}',
-                              style: TextStyle(color: k.fgSubtle, fontFeatures: tabular),
+                              style: TextStyle(
+                                color: k.fgSubtle,
+                                fontFeatures: tabular,
+                              ),
                             ),
                           ],
                         ),
@@ -495,7 +519,9 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
                   children: [
                     Text(
                       context.t('진행 중 · {at} 출발', {'at': act!.start!.kst}),
-                      style: OreumType.label.weight(FontWeight.w700).copyWith(color: k.fg),
+                      style: OreumType.label
+                          .weight(FontWeight.w700)
+                          .copyWith(color: k.fg),
                     ),
                     OreumButton(
                       size: ButtonSize.sm,
@@ -546,7 +572,10 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             hint: context.t('예: {n}', {'n': c?.stdMin ?? ''}),
           ),
-        ConsentCheck(value: agreed, onChanged: (v) => setState(() => agreed = v)),
+        ConsentCheck(
+          value: agreed,
+          onChanged: (v) => setState(() => agreed = v),
+        ),
         if (error != null) ChError(context.t(error!)),
         OreumButton(
           size: ButtonSize.lg,
@@ -564,7 +593,11 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
       children: [
         MapFrame(
           height: 320,
-          child: ChallengeMap(course: c, lines: d?.id == courseId ? d!.lines : null, pos: ck.pos),
+          child: ChallengeMap(
+            course: c,
+            lines: d?.id == courseId ? d!.lines : null,
+            pos: ck.pos,
+          ),
         ),
         if (r != null) _ResultPanel(result: r, course: c),
       ],
@@ -602,8 +635,7 @@ class _ResultPanel extends StatelessWidget {
                 : OreumBadge(context.t(s.statusLabel), tone: chTone(s.status)),
           ),
           if (!r.ok) ChError(context.t(r.message ?? '')),
-          if (!r.ok && s != null && r.checks == null)
-            _SessionLine(session: s),
+          if (!r.ok && s != null && r.checks == null) _SessionLine(session: s),
           if (r.ok && r.phase == 'start')
             Text(
               context.t('출발이 기록됐습니다. 같은 날 {name}에서 도착을 남기세요.', {
@@ -625,8 +657,12 @@ class _ResultPanel extends StatelessWidget {
                   Kicker(context.t('기록')),
                   const SizedBox(height: 4),
                   Text(
-                    s.badge != null ? context.t(s.badge!.label) : context.t('완주'),
-                    style: OreumType.headline.weight(FontWeight.w700).copyWith(color: k.fg),
+                    s.badge != null
+                        ? context.t(s.badge!.label)
+                        : context.t('완주'),
+                    style: OreumType.headline
+                        .weight(FontWeight.w700)
+                        .copyWith(color: k.fg),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -687,7 +723,10 @@ class _Records extends StatelessWidget {
         children: [
           const Spinner(),
           const SizedBox(width: 6),
-          Text(context.t('불러오는 중…'), style: OreumType.label.copyWith(color: k.fgSubtle)),
+          Text(
+            context.t('불러오는 중…'),
+            style: OreumType.label.copyWith(color: k.fgSubtle),
+          ),
         ],
       );
     } else if (list.isEmpty) {
@@ -706,7 +745,9 @@ class _Records extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ChSectionTitle(
-          nick.isNotEmpty ? context.t('{name}의 기록', {'name': nick}) : context.t('최근 기록'),
+          nick.isNotEmpty
+              ? context.t('{name}의 기록', {'name': nick})
+              : context.t('최근 기록'),
         ),
         body,
       ],
@@ -726,7 +767,9 @@ class _RecordCard extends StatelessWidget {
     final api = page.api;
     final pk = peakOf(s.stage);
     final startPhoto = apiUrl(api, s.start?.photoUrl);
-    final wxPhoto = s.weather.isNotEmpty ? apiUrl(api, s.weather.first.photoUrl) : null;
+    final wxPhoto = s.weather.isNotEmpty
+        ? apiUrl(api, s.weather.first.photoUrl)
+        : null;
     final endPhoto = apiUrl(api, s.end?.photoUrl);
     final first = startPhoto != null
         ? ApiPhoto(url: startPhoto, height: 96, alt: context.t('출발 인증 사진'))
@@ -740,9 +783,12 @@ class _RecordCard extends StatelessWidget {
         ? '${context.t('출발 {at}', {'at': s.start!.kst})}'
               '${s.end != null ? ' → ${context.t('도착 {at}', {'at': s.end!.kst.length > 11 ? s.end!.kst.substring(11) : s.end!.kst})}' : ''}'
               '${s.elapsedNow != null ? ' · ${context.t('{n}분', {'n': s.elapsedNow})}' : ''}'
-        : context.t('출발 없음 · 날씨 {at}', {'at': s.weather.isNotEmpty ? s.weather.first.kst : ''});
+        : context.t('출발 없음 · 날씨 {at}', {
+            'at': s.weather.isNotEmpty ? s.weather.first.kst : '',
+          });
     final canWx =
-        ['active', 'overtime', 'review'].contains(s.status) || s.badge?.tier == 'finish';
+        ['active', 'overtime', 'review'].contains(s.status) ||
+        s.badge?.tier == 'finish';
     return RecordCard(
       children: [
         ColoredBox(
@@ -769,25 +815,39 @@ class _RecordCard extends StatelessWidget {
                         '${s.nickname}${s.demo ? ' · ${context.t('시험')}' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: OreumType.body.weight(FontWeight.w600).copyWith(color: k.fg),
+                        style: OreumType.body
+                            .weight(FontWeight.w600)
+                            .copyWith(color: k.fg),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    OreumBadge(context.t(s.statusLabel), tone: chTone(s.status)),
+                    OreumBadge(
+                      context.t(s.statusLabel),
+                      tone: chTone(s.status),
+                    ),
                   ],
                 ),
                 Text(
                   '${pk != null ? '${peakName(pk, tr.fn)} · ' : ''}${translatePublicText(tr.fn, s.courseName)}',
                 ),
-                Text(time, style: TextStyle(color: k.fgSubtle, fontFeatures: tabular)),
+                Text(
+                  time,
+                  style: TextStyle(color: k.fgSubtle, fontFeatures: tabular),
+                ),
                 if (s.badge != null)
                   Text(
                     context.t(s.badge!.label),
-                    style: TextStyle(fontWeight: FontWeight.w600, color: k.success),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: k.success,
+                    ),
                   ),
                 for (final w in s.weather)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: w.status == 'confirmed'
                           ? k.successWeak
@@ -808,14 +868,24 @@ class _RecordCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${context.t(w.reason)} · ${context.t(w.status == 'confirmed' ? '확인' : w.status == 'rejected' ? '반려' : '검토')}'
+                            '${context.t(w.reason)} · ${context.t(w.status == 'confirmed'
+                                ? '확인'
+                                : w.status == 'rejected'
+                                ? '반려'
+                                : '검토')}'
                             '${w.abort ? ' · ${context.t('중단')}' : ''}'
                             '${w.autoReasons.isNotEmpty ? ' — ${w.autoReasons.first}' : ''}',
                           ),
-                          entryCredit(context, w, variant: WxCreditVariant.inline, brief: true),
+                          entryCredit(
+                            context,
+                            w,
+                            variant: WxCreditVariant.inline,
+                            brief: true,
+                          ),
                           if (apiUrl(api, w.photoUrl) != null)
                             InkWell(
-                              onTap: () => openLink(context, apiUrl(api, w.photoUrl)!),
+                              onTap: () =>
+                                  openLink(context, apiUrl(api, w.photoUrl)!),
                               child: Text(
                                 context.t('사진'),
                                 style: const TextStyle(

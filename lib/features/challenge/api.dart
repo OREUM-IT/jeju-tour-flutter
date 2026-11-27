@@ -8,12 +8,7 @@ import '../../core/api/api_client.dart';
 /// A response read as an envelope even when it failed — 409/422 bodies carry
 /// the checks / the existing session in `data`.
 class Outcome {
-  const Outcome({
-    required this.ok,
-    this.status,
-    this.message,
-    this.data,
-  });
+  const Outcome({required this.ok, this.status, this.message, this.data});
   final bool ok;
   final int? status;
   final String? message;
@@ -32,7 +27,12 @@ Future<Outcome> postOutcome(ApiClient api, String path, Object body) async {
     );
   } on ApiException catch (e) {
     if (e.failure != ApiFailure.server) rethrow;
-    return Outcome(ok: false, status: e.status, message: e.message, data: e.data);
+    return Outcome(
+      ok: false,
+      status: e.status,
+      message: e.message,
+      data: e.data,
+    );
   }
 }
 

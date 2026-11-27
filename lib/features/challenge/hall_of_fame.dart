@@ -47,36 +47,46 @@ Map<String, Object?> _person(
 
 /// SAMPLE — the web's capture rows.
 final hallSample = <HallEntry>[
-  HallEntry(_person('한라지기', true, 5, 1947, {
-    'zero': _rec('gold', '제주올레 7코스', 68),
-    'p600': _rec('gold', '한라산둘레길 사려니숲길', 131),
-    'p1100': _rec('gold', '어승생악', 42),
-    'p1700': _rec('gold', '영실 탐방로', 98),
-    'p1947': _rec('gold', '성판악 탐방로', 312),
-  })),
-  HallEntry(_person('백록', true, 5, 1947, {
-    'zero': _rec('gold', '제주올레 5코스', 81),
-    'p600': _rec('silver', '한라산둘레길 돌오름길', 157),
-    'p1100': _rec('gold', '사라오름', 148),
-    'p1700': _rec('silver', '어리목 탐방로', 126),
-    'p1947': _rec('silver', '관음사 탐방로', 348),
-  })),
-  HallEntry(_person('올레꾼', false, 4, 1700, {
-    'zero': _rec('silver', '제주올레 1코스', 90),
-    'p600': _rec('silver', '한라산둘레길 천아숲길', 174),
-    'p1100': _rec('bronze', '어승생악', 58),
-    'p1700': _rec('bronze', '영실 탐방로', 141),
-  })),
-  HallEntry(_person('윗세바람', false, 3, 1100, {
-    'zero': _rec('bronze', '제주올레 10코스', 103),
-    'p600': _rec('bronze', '한라산둘레길 절물조릿대길', 200),
-    'p1100': _rec('silver', '어승생악', 51),
-  })),
-  HallEntry(_person('돌오름', false, 3, 1100, {
-    'zero': _rec('bronze', '제주올레 18코스', 117),
-    'p600': _rec('bronze', '한라산둘레길 수악길', 226),
-    'p1100': _rec('bronze', '사라오름', 168),
-  })),
+  HallEntry(
+    _person('한라지기', true, 5, 1947, {
+      'zero': _rec('gold', '제주올레 7코스', 68),
+      'p600': _rec('gold', '한라산둘레길 사려니숲길', 131),
+      'p1100': _rec('gold', '어승생악', 42),
+      'p1700': _rec('gold', '영실 탐방로', 98),
+      'p1947': _rec('gold', '성판악 탐방로', 312),
+    }),
+  ),
+  HallEntry(
+    _person('백록', true, 5, 1947, {
+      'zero': _rec('gold', '제주올레 5코스', 81),
+      'p600': _rec('silver', '한라산둘레길 돌오름길', 157),
+      'p1100': _rec('gold', '사라오름', 148),
+      'p1700': _rec('silver', '어리목 탐방로', 126),
+      'p1947': _rec('silver', '관음사 탐방로', 348),
+    }),
+  ),
+  HallEntry(
+    _person('올레꾼', false, 4, 1700, {
+      'zero': _rec('silver', '제주올레 1코스', 90),
+      'p600': _rec('silver', '한라산둘레길 천아숲길', 174),
+      'p1100': _rec('bronze', '어승생악', 58),
+      'p1700': _rec('bronze', '영실 탐방로', 141),
+    }),
+  ),
+  HallEntry(
+    _person('윗세바람', false, 3, 1100, {
+      'zero': _rec('bronze', '제주올레 10코스', 103),
+      'p600': _rec('bronze', '한라산둘레길 절물조릿대길', 200),
+      'p1100': _rec('silver', '어승생악', 51),
+    }),
+  ),
+  HallEntry(
+    _person('돌오름', false, 3, 1100, {
+      'zero': _rec('bronze', '제주올레 18코스', 117),
+      'p600': _rec('bronze', '한라산둘레길 수악길', 226),
+      'p1100': _rec('bronze', '사라오름', 168),
+    }),
+  ),
 ];
 
 Peak? _lastPeak(HallEntry p) {
@@ -165,7 +175,10 @@ class HallOfFame extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 576),
               child: Text(
                 desc,
-                style: OreumType.label.copyWith(color: k.fgMuted, height: 1.625),
+                style: OreumType.label.copyWith(
+                  color: k.fgMuted,
+                  height: 1.625,
+                ),
               ),
             ),
           ],
@@ -216,7 +229,9 @@ class _RaceStrip extends StatelessWidget {
     final cells = <(String, String, String)>[
       (
         context.t('1위 기록'),
-        record != null ? context.t('{n}분', {'n': record}) : '${thousands(lead.maxElev)}m',
+        record != null
+            ? context.t('{n}분', {'n': record})
+            : '${thousands(lead.maxElev)}m',
         lead.nickname,
       ),
       if (second != null)
@@ -241,17 +256,28 @@ class _RaceStrip extends StatelessWidget {
       children: [
         for (final c in cells)
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: sm ? 16 : 8, vertical: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: sm ? 16 : 8,
+              vertical: 16,
+            ),
             child: Column(
               children: [
-                Text(c.$1, textAlign: TextAlign.center, style: UiText.kicker(k)),
+                Text(
+                  c.$1,
+                  textAlign: TextAlign.center,
+                  style: UiText.kicker(k),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   c.$2,
                   textAlign: TextAlign.center,
                   style: (sm ? OreumType.headline : OreumType.bodyLg)
                       .weight(FontWeight.w700)
-                      .copyWith(color: k.fg, height: 1.25, fontFeatures: tabular),
+                      .copyWith(
+                        color: k.fg,
+                        height: 1.25,
+                        fontFeatures: tabular,
+                      ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -292,7 +318,9 @@ class _RankRow extends StatelessWidget {
         ? context.t('추격')
         : context.t('등정');
     final value = first
-        ? (min != null ? context.t('{n}분', {'n': min}) : '${thousands(p.maxElev)}m')
+        ? (min != null
+              ? context.t('{n}분', {'n': min})
+              : '${thousands(p.maxElev)}m')
         : gap != null
         ? '+${context.t('{n}분', {'n': gap})}'
         : left > 0
@@ -312,7 +340,10 @@ class _RankRow extends StatelessWidget {
         : gap != null
         ? context.t('지금 따라잡는 중')
         : next != null
-        ? context.t('{place}까지 {n}구간', {'place': context.t(next.place), 'n': 5 - p.stageCount})
+        ? context.t('{place}까지 {n}구간', {
+            'place': context.t(next.place),
+            'n': 5 - p.stageCount,
+          })
         : context.t('오르는 중');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -332,7 +363,9 @@ class _RankRow extends StatelessWidget {
                       p.nickname,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: OreumType.body.weight(FontWeight.w600).copyWith(color: k.fg),
+                      style: OreumType.body
+                          .weight(FontWeight.w600)
+                          .copyWith(color: k.fg),
                     ),
                     if (tag != null) Text(tag, style: UiText.kicker(k)),
                   ],
@@ -341,7 +374,10 @@ class _RankRow extends StatelessWidget {
                 Row(
                   children: [
                     if (!first) ...[
-                      SizedBox(width: sm ? 80 : 56, child: ProgressBar(pct / 100)),
+                      SizedBox(
+                        width: sm ? 80 : 56,
+                        child: ProgressBar(pct / 100),
+                      ),
                       const SizedBox(width: 8),
                     ],
                     Flexible(
@@ -381,22 +417,29 @@ class _RankRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .36),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * .36,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   value,
                   textAlign: TextAlign.right,
-                  style: OreumType.label.weight(FontWeight.w700).copyWith(
-                    color: first ? k.textPrimary : k.fg,
-                    fontFeatures: tabular,
-                  ),
+                  style: OreumType.label
+                      .weight(FontWeight.w700)
+                      .copyWith(
+                        color: first ? k.textPrimary : k.fg,
+                        fontFeatures: tabular,
+                      ),
                 ),
                 Text(
                   caption,
                   textAlign: TextAlign.right,
-                  style: OreumType.caption.copyWith(color: k.fgSubtle, height: 1.375),
+                  style: OreumType.caption.copyWith(
+                    color: k.fgSubtle,
+                    height: 1.375,
+                  ),
                 ),
               ],
             ),
@@ -426,14 +469,20 @@ class _StageMeter extends StatelessWidget {
                 Expanded(
                   child: Tooltip(
                     message: stages.contains(peaks[i].id)
-                        ? context.t('{place} 달성', {'place': context.t(peaks[i].place)})
-                        : context.t('{place} 미달성', {'place': context.t(peaks[i].place)}),
+                        ? context.t('{place} 달성', {
+                            'place': context.t(peaks[i].place),
+                          })
+                        : context.t('{place} 미달성', {
+                            'place': context.t(peaks[i].place),
+                          }),
                     child: Column(
                       children: [
                         Container(
                           height: 6,
                           decoration: BoxDecoration(
-                            color: stages.contains(peaks[i].id) ? k.primaryBright : k.fill,
+                            color: stages.contains(peaks[i].id)
+                                ? k.primaryBright
+                                : k.fill,
                             borderRadius: BorderRadius.circular(6),
                           ),
                         ),
@@ -442,13 +491,15 @@ class _StageMeter extends StatelessWidget {
                           stages.contains(peaks[i].id)
                               ? '✓'
                               : peaks[i].elev.replaceAll('m', ''),
-                          style: OreumType.micro.weight(FontWeight.w600).copyWith(
-                            height: 1,
-                            fontFeatures: tabular,
-                            color: stages.contains(peaks[i].id)
-                                ? k.textPrimary
-                                : k.fgSubtle,
-                          ),
+                          style: OreumType.micro
+                              .weight(FontWeight.w600)
+                              .copyWith(
+                                height: 1,
+                                fontFeatures: tabular,
+                                color: stages.contains(peaks[i].id)
+                                    ? k.textPrimary
+                                    : k.fgSubtle,
+                              ),
                         ),
                       ],
                     ),

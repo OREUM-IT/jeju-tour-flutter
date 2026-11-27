@@ -125,7 +125,10 @@ class _MountainPainter extends CustomPainter {
       ..lineTo(540, 250)
       ..lineTo(0, 250)
       ..close();
-    canvas.drawPath(sea, Paint()..color = k.primaryBright.withValues(alpha: .05));
+    canvas.drawPath(
+      sea,
+      Paint()..color = k.primaryBright.withValues(alpha: .05),
+    );
     canvas.drawPath(
       _wavePath,
       Paint()

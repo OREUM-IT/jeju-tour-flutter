@@ -58,7 +58,9 @@ class CertHubState extends ConsumerState<CertHub> {
   void initState() {
     super.initState();
     final p = widget.prefill;
-    tab = p?.targetId != null && p?.courseId == null ? HubTab.single : HubTab.stage;
+    tab = p?.targetId != null && p?.courseId == null
+        ? HubTab.single
+        : HubTab.stage;
     // 예전에 21자 넘게 저장한 이름도 기록 이름(20자)으로.
     nickname = challengeNick(ref.read(peakNickProvider).value);
     nickCtl = TextEditingController(text: nickname);
@@ -123,8 +125,9 @@ class CertHubState extends ConsumerState<CertHub> {
     ref.read(peakNickProvider).set(v);
   }
 
-  CertPrefill? get singlePrefill =>
-      singleTarget != null ? CertPrefill(targetId: singleTarget) : widget.prefill;
+  CertPrefill? get singlePrefill => singleTarget != null
+      ? CertPrefill(targetId: singleTarget)
+      : widget.prefill;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -174,10 +177,9 @@ class CertHubState extends ConsumerState<CertHub> {
           header: true,
           child: Text(
             context.t('0 to 1947 챌린지'),
-            style: OreumType.title.weight(FontWeight.w700).copyWith(
-              color: k.fg,
-              letterSpacing: -0.025 * 26,
-            ),
+            style: OreumType.title
+                .weight(FontWeight.w700)
+                .copyWith(color: k.fg, letterSpacing: -0.025 * 26),
           ),
         ),
         const SizedBox(height: 8),
@@ -203,7 +205,9 @@ class CertHubState extends ConsumerState<CertHub> {
           Wrap(spacing: 8, runSpacing: 8, children: buttons),
       ],
     );
-    final mountain = ElevationMountain(achieved: me?.stages.keys.toSet() ?? const {});
+    final mountain = ElevationMountain(
+      achieved: me?.stages.keys.toSet() ?? const {},
+    );
     final header = md
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -244,10 +248,12 @@ class CertHubState extends ConsumerState<CertHub> {
                   child: Text(
                     s.$2,
                     textAlign: TextAlign.center,
-                    style: OreumType.bodyLg.weight(FontWeight.w700).copyWith(
-                      color: on ? k.primaryStrong : k.textPrimary,
-                      fontFeatures: tabular,
-                    ),
+                    style: OreumType.bodyLg
+                        .weight(FontWeight.w700)
+                        .copyWith(
+                          color: on ? k.primaryStrong : k.textPrimary,
+                          fontFeatures: tabular,
+                        ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -257,9 +263,9 @@ class CertHubState extends ConsumerState<CertHub> {
                     children: [
                       Text(
                         context.t(s.$3),
-                        style: OreumType.body.weight(FontWeight.w600).copyWith(
-                          color: on ? k.primaryStrong : k.fg,
-                        ),
+                        style: OreumType.body
+                            .weight(FontWeight.w600)
+                            .copyWith(color: on ? k.primaryStrong : k.fg),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -277,7 +283,12 @@ class CertHubState extends ConsumerState<CertHub> {
                   const SizedBox(width: 12),
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: OreumIcon('check', size: 20, color: k.primaryStrong, strokeWidth: 2.4),
+                    child: OreumIcon(
+                      'check',
+                      size: 20,
+                      color: k.primaryStrong,
+                      strokeWidth: 2.4,
+                    ),
                   ),
                 ],
               ],
@@ -304,7 +315,8 @@ class CertHubState extends ConsumerState<CertHub> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var i = 0; i < menuRows.length; i++) ...[
-                      if (i > 0) VerticalDivider(width: 1, thickness: 1, color: k.line),
+                      if (i > 0)
+                        VerticalDivider(width: 1, thickness: 1, color: k.line),
                       Expanded(child: menuRows[i]),
                     ],
                   ],
@@ -369,7 +381,10 @@ class CertHubState extends ConsumerState<CertHub> {
                       children: [
                         Semantics(
                           header: true,
-                          child: Text(singleTitle, style: UiText.sectionTitle(k)),
+                          child: Text(
+                            singleTitle,
+                            style: UiText.sectionTitle(k),
+                          ),
                         ),
                         OreumButton(
                           size: ButtonSize.sm,

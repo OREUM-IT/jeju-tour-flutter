@@ -47,7 +47,10 @@ class ChallengeIntro extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: OreumType.label
                           .weight(FontWeight.w700)
-                          .copyWith(color: k.textPrimary, fontFeatures: tabular),
+                          .copyWith(
+                            color: k.textPrimary,
+                            fontFeatures: tabular,
+                          ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -98,7 +101,9 @@ class ChallengeIntro extends StatelessWidget {
                           ),
                           Text(
                             tierRule(tr.fn, tiers[i].f),
-                            style: OreumType.caption.copyWith(color: k.fgSubtle),
+                            style: OreumType.caption.copyWith(
+                              color: k.fgSubtle,
+                            ),
                           ),
                         ],
                       ),
@@ -184,7 +189,10 @@ class ChallengeSteps extends StatelessWidget {
           children: [
             for (var i = 0; i < _steps.length; i++)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

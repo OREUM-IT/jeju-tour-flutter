@@ -140,9 +140,7 @@ class _WeatherEvidenceState extends ConsumerState<WeatherEvidenceBody> {
     final reasonSel = OreumSelect<String>(
       label: context.t('사유'),
       value: reason,
-      options: [
-        for (final r in widget.reasons) SelectOption(r, context.t(r)),
-      ],
+      options: [for (final r in widget.reasons) SelectOption(r, context.t(r))],
       onChanged: (v) => setState(() => reason = v),
     );
     final noteField = OreumInput(
@@ -163,7 +161,11 @@ class _WeatherEvidenceState extends ConsumerState<WeatherEvidenceBody> {
           style: OreumType.label.copyWith(color: k.fgMuted),
         ),
         const SizedBox(height: 16),
-        GridCols(cols: sm ? 2 : 1, stretch: false, children: [reasonSel, noteField]),
+        GridCols(
+          cols: sm ? 2 : 1,
+          stretch: false,
+          children: [reasonSel, noteField],
+        ),
         const SizedBox(height: 16),
         CheckinBox(
           ck: ck,
@@ -186,8 +188,14 @@ class _WeatherEvidenceState extends ConsumerState<WeatherEvidenceBody> {
             onChanged: (v) => setState(() => demoStorm = v),
             label: context.t('시험: 악천후로 가정'),
           ),
-        ConsentCheck(value: agreed, onChanged: (v) => setState(() => agreed = v)),
-        if (err != null) ...[const SizedBox(height: 12), ChError(context.t(err!))],
+        ConsentCheck(
+          value: agreed,
+          onChanged: (v) => setState(() => agreed = v),
+        ),
+        if (err != null) ...[
+          const SizedBox(height: 12),
+          ChError(context.t(err!)),
+        ],
         if (last != null && res != null) ...[
           const SizedBox(height: 12),
           Container(
@@ -417,19 +425,21 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
     setState(() => busy = true);
     try {
       final p = ck.pos;
-      final s = await ref.read(apiClientProvider).post('/challenge/weather-claim', {
-        'nickname': nick,
-        'courseId': courseId,
-        'reason': reason,
-        'note': note.text,
-        'photo': ck.photo!.dataUrl,
-        'lat': p?.lat,
-        'lon': p?.lon,
-        'accuracy': p?.accuracy,
-        'altitude': p?.altitude,
-        'demo': demo,
-        if (demo && demoStorm) 'demoWeather': 'storm',
-      });
+      final s = await ref
+          .read(apiClientProvider)
+          .post('/challenge/weather-claim', {
+            'nickname': nick,
+            'courseId': courseId,
+            'reason': reason,
+            'note': note.text,
+            'photo': ck.photo!.dataUrl,
+            'lat': p?.lat,
+            'lon': p?.lon,
+            'accuracy': p?.accuracy,
+            'altitude': p?.altitude,
+            'demo': demo,
+            if (demo && demoStorm) 'demoWeather': 'storm',
+          });
       if (!mounted) return;
       setState(() => res = ChSession.of(s));
       sessions.reload();
@@ -455,7 +465,9 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
     final all = sessions.data ?? const <ChSession>[];
     ChSession? active;
     for (final s in all) {
-      if (s.nickname == nick && s.courseId == courseId && s.status == 'active') {
+      if (s.nickname == nick &&
+          s.courseId == courseId &&
+          s.status == 'active') {
         active = s;
         break;
       }
@@ -544,7 +556,10 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
           photoTitle: context.t('증빙 사진'),
           photoHint: context.t('통제 안내문이나 현장 날씨가 보이게 찍어 주세요.'),
         ),
-        ConsentCheck(value: agreed, onChanged: (v) => setState(() => agreed = v)),
+        ConsentCheck(
+          value: agreed,
+          onChanged: (v) => setState(() => agreed = v),
+        ),
         if (err != null) ChError(context.t(err!)),
         OreumButton(
           size: ButtonSize.lg,
@@ -563,7 +578,8 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
           height: 288,
           child: ListenableBuilder(
             listenable: ck,
-            builder: (_, _) => ChallengeMap(course: c, lines: const [], pos: ck.pos),
+            builder: (_, _) =>
+                ChallengeMap(course: c, lines: const [], pos: ck.pos),
           ),
         ),
         if (w != null && res != null)
@@ -574,18 +590,27 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
                 title: context.t('판정 결과'),
                 badge: OreumBadge(
                   context.t(w.status == 'confirmed' ? '하산 인정' : '검토 중'),
-                  tone: w.status == 'confirmed' ? BadgeTone.green : BadgeTone.amber,
+                  tone: w.status == 'confirmed'
+                      ? BadgeTone.green
+                      : BadgeTone.amber,
                 ),
               ),
               Text(
-                '${context.t(w.status == 'confirmed' ? '날씨가 확인되어 안전 하산으로 남겼습니다.' : w.offCourse ? '코스에서 멀어 검토로 넘깁니다.' : '관측만으로는 확인이 안 되어 사진으로 검토합니다.')}'
+                '${context.t(w.status == 'confirmed'
+                    ? '날씨가 확인되어 안전 하산으로 남겼습니다.'
+                    : w.offCourse
+                    ? '코스에서 멀어 검토로 넘깁니다.'
+                    : '관측만으로는 확인이 안 되어 사진으로 검토합니다.')}'
                 '${res!.attachedToActive ? ' ${context.t('진행 중이던 구간에 반영했습니다.')}' : ''}',
                 style: OreumType.label.copyWith(
                   color: w.status == 'confirmed' ? k.fg : k.warning,
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: k.fillWeak,
                   borderRadius: BorderRadius.circular(12),
@@ -646,7 +671,10 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
             ),
             if (list.isEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 24,
+                ),
                 decoration: BoxDecoration(
                   color: k.fillWeak,
                   borderRadius: BorderRadius.circular(16),
@@ -662,7 +690,10 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
               ListCard(
                 children: [
                   for (final s in list)
-                    _WeatherRow(session: s, photo: apiUrl(api, s.weather.last.photoUrl)),
+                    _WeatherRow(
+                      session: s,
+                      photo: apiUrl(api, s.weather.last.photoUrl),
+                    ),
                 ],
               ),
           ],
@@ -706,8 +737,12 @@ class _WeatherRow extends StatelessWidget {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: '${s.nickname}${s.demo ? ' · ${context.t('시험')}' : ''}',
-                          style: TextStyle(fontWeight: FontWeight.w600, color: k.fg),
+                          text:
+                              '${s.nickname}${s.demo ? ' · ${context.t('시험')}' : ''}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: k.fg,
+                          ),
                         ),
                         TextSpan(
                           text:
@@ -722,7 +757,12 @@ class _WeatherRow extends StatelessWidget {
                     '${last.autoReasons.isNotEmpty ? translatePublicText(tr.fn, last.autoReasons.first) : ''}',
                     style: TextStyle(color: k.fgSubtle),
                   ),
-                  entryCredit(context, last, variant: WxCreditVariant.inline, brief: true),
+                  entryCredit(
+                    context,
+                    last,
+                    variant: WxCreditVariant.inline,
+                    brief: true,
+                  ),
                 ],
               ),
             ),

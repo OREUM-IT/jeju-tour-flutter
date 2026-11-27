@@ -153,8 +153,7 @@ class WeatherEntry {
   WeatherObs? get observed =>
       raw['observed'] is Map ? WeatherObs(asMap(raw['observed'])) : null;
   List<String> get autoReasons => asStrings(asMap(raw['auto'])['reasons']);
-  String? get summitLabel =>
-      asText(asMapOrNull(raw['summitToday'])?['label']);
+  String? get summitLabel => asText(asMapOrNull(raw['summitToday'])?['label']);
   bool get abort => asBool(raw['abort']);
   JsonMap get progress => asMap(raw['progress']);
   bool get offCourse => asBool(progress['offCourse']);
@@ -193,7 +192,8 @@ class ChSession {
   bool get attachedToActive => asBool(raw['attachedToActive']);
   ChLeg? get start => ChLeg.of(raw['start']);
   ChLeg? get end => ChLeg.of(raw['end']);
-  ChBadge? get badge => raw['badge'] is Map ? ChBadge(asMap(raw['badge'])) : null;
+  ChBadge? get badge =>
+      raw['badge'] is Map ? ChBadge(asMap(raw['badge'])) : null;
   bool get limitWaived => asBool(raw['limitWaived']);
   List<WeatherEntry> get weather =>
       asMaps(raw['weather']).map(WeatherEntry.new).toList();
@@ -284,11 +284,6 @@ class GeoPos {
   final int time;
   final bool demo;
   LatLng get latLng => LatLng(lat, lon);
-  GeoPos withoutAltitude() => GeoPos(
-    lat: lat,
-    lon: lon,
-    accuracy: accuracy,
-    time: time,
-    demo: demo,
-  );
+  GeoPos withoutAltitude() =>
+      GeoPos(lat: lat, lon: lon, accuracy: accuracy, time: time, demo: demo);
 }

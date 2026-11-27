@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -23,12 +24,13 @@ class Sent {
 }
 
 /// Handler: (method, path without /api, query, body) → (status, envelope).
-typedef Route = (int, Object?) Function(
-  String method,
-  String path,
-  Map<String, String> query,
-  Object? body,
-);
+typedef ApiRoute =
+    (int, Object?) Function(
+      String method,
+      String path,
+      Map<String, String> query,
+      Object? body,
+    );
 
 String fixture(String rel) => File('test/features/$rel').readAsStringSync();
 Object? fixtureData(String rel) => (jsonDecode(fixture(rel)) as Map)['data'];
@@ -44,7 +46,7 @@ Map<String, Object?> failEnv(String message, [Object? data]) => {
   'data': ?data,
 };
 
-MockClient mockApi(Route route, List<Sent> log) => MockClient((req) async {
+MockClient mockApi(ApiRoute route, List<Sent> log) => MockClient((req) async {
   final path = req.url.path.replaceFirst(RegExp(r'^/api'), '');
   final body = req.body.isEmpty ? null : jsonDecode(req.body);
   log.add(Sent(req.method, req.url, body));
@@ -60,10 +62,11 @@ MockClient mockApi(Route route, List<Sent> log) => MockClient((req) async {
 Future<List<Sent>> pumpFeature(
   WidgetTester tester,
   Widget child, {
-  required Route route,
+  required ApiRoute route,
   double width = 360,
   double height = 900,
   Map<String, Object> prefs = const {},
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -83,12 +86,16 @@ Future<List<Sent>> pumpFeature(
         initialZoom = 10,
       }) => Semantics(
         label: semanticLabel,
-        child: const ColoredBox(color: Colors.black12, child: SizedBox.expand()),
+        child: const ColoredBox(
+          color: Colors.black12,
+          child: SizedBox.expand(),
+        ),
       );
   addTearDown(() => debugMapBuilder = null);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        ...overrides,
         sharedPreferencesProvider.overrideWithValue(preferences),
         apiClientProvider.overrideWithValue(
           ApiClient(

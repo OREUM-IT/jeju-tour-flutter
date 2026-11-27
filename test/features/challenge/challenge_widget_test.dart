@@ -30,7 +30,10 @@ Map<String, Object?> _session({
   'statusLabel': status == 'active' ? '진행 중' : '달성',
   'createdAt': '2026-11-27T00:00:00.000Z',
   'start': {
-    'at': DateTime.now().toUtc().subtract(const Duration(minutes: 30)).toIso8601String(),
+    'at': DateTime.now()
+        .toUtc()
+        .subtract(const Duration(minutes: 30))
+        .toIso8601String(),
     'kst': '2026-11-27 09:00',
     'checks': [
       {'key': 'gps', 'label': 'GPS 위치', 'result': 'pass', 'detail': '지점에서 12m'},
@@ -50,7 +53,12 @@ Map<String, Object?> _session({
 };
 
 const _checks422 = [
-  {'key': 'gps', 'label': 'GPS 위치', 'result': 'fail', 'detail': '인증 지점에서 2.3km 떨어져 있습니다'},
+  {
+    'key': 'gps',
+    'label': 'GPS 위치',
+    'result': 'fail',
+    'detail': '인증 지점에서 2.3km 떨어져 있습니다',
+  },
   {'key': 'acc', 'label': 'GPS 정확도', 'result': 'review', 'detail': '정확도 ±60m'},
   {'key': 'photo', 'label': '사진', 'result': 'pass', 'detail': '새 사진'},
   {'key': 'exif', 'label': '촬영 정보', 'result': 'info', 'detail': 'EXIF 없음'},
@@ -116,44 +124,49 @@ Future<void> _fillAndSubmit(WidgetTester tester, String button) async {
 
 void main() {
   for (final width in [360.0, 1280.0]) {
-    testWidgets('CertHub renders at $width without overflow; no admin buttons', (tester) async {
-      _hooks();
-      await pumpFeature(
-        tester,
-        const CertHub(),
-        route: base(sessions: [_session(status: 'review', id: 9)]),
-        width: width,
-        prefs: const {'peak-nick': '한라지기'},
-      );
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      expect(find.text('0 to 1947 챌린지'), findsOneWidget);
-      expect(find.text('내 진행 현황'), findsWidgets);
-      expect(find.text('단계 인증'), findsOneWidget);
-      // Hall of fame (fixed sample) and the weather claim tab.
-      await _scrollTo(tester, find.text('명예의 전당').first);
-      await tester.tap(find.text('명예의 전당').first);
-      await settle(tester);
-      expect(find.text('한라지기'), findsWidgets);
-      expect(find.text('추격 대열'), findsOneWidget);
-      await _scrollTo(tester, find.text('안전 하산 인증').first);
-      await tester.tap(find.text('안전 하산 인증').first);
-      await settle(tester);
-      expect(find.text('날씨 증빙 제출'), findsOneWidget);
-      // Single summit tab.
-      await _scrollTo(tester, find.text('1947-Peak 단독 인증').first);
-      await tester.tap(find.text('1947-Peak 단독 인증').first);
-      await settle(tester);
-      expect(find.text('인증 제출'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      for (final admin in ['승인', '반려', '삭제', '날씨 승인', '날씨 반려']) {
-        expect(find.widgetWithText(InkWell, admin), findsNothing);
-        expect(find.text(admin), findsNothing);
-      }
-    });
+    testWidgets(
+      'CertHub renders at $width without overflow; no admin buttons',
+      (tester) async {
+        _hooks();
+        await pumpFeature(
+          tester,
+          const CertHub(),
+          route: base(sessions: [_session(status: 'review', id: 9)]),
+          width: width,
+          prefs: const {'peak-nick': '한라지기'},
+        );
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text('0 to 1947 챌린지'), findsOneWidget);
+        expect(find.text('내 진행 현황'), findsWidgets);
+        expect(find.text('단계 인증'), findsOneWidget);
+        // Hall of fame (fixed sample) and the weather claim tab.
+        await _scrollTo(tester, find.text('명예의 전당').first);
+        await tester.tap(find.text('명예의 전당').first);
+        await settle(tester);
+        expect(find.text('한라지기'), findsWidgets);
+        expect(find.text('추격 대열'), findsOneWidget);
+        await _scrollTo(tester, find.text('안전 하산 인증').first);
+        await tester.tap(find.text('안전 하산 인증').first);
+        await settle(tester);
+        expect(find.text('날씨 증빙 제출'), findsOneWidget);
+        // Single summit tab.
+        await _scrollTo(tester, find.text('1947-Peak 단독 인증').first);
+        await tester.tap(find.text('1947-Peak 단독 인증').first);
+        await settle(tester);
+        expect(find.text('인증 제출'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        for (final admin in ['승인', '반려', '삭제', '날씨 승인', '날씨 반려']) {
+          expect(find.widgetWithText(InkWell, admin), findsNothing);
+          expect(find.text(admin), findsNothing);
+        }
+      },
+    );
   }
 
-  testWidgets('422 start shows every check row and the message', (tester) async {
+  testWidgets('422 start shows every check row and the message', (
+    tester,
+  ) async {
     _hooks();
     final log = await pumpFeature(
       tester,
@@ -173,7 +186,15 @@ void main() {
     expect(body['nickname'], '한라지기');
     expect(body['courseId'], 't-seongpanak');
     expect(body['photo'], startsWith('data:image/jpeg;base64,'));
-    for (final k in ['lat', 'lon', 'accuracy', 'altitude', 'gpsTime', 'exif', 'demo']) {
+    for (final k in [
+      'lat',
+      'lon',
+      'accuracy',
+      'altitude',
+      'gpsTime',
+      'exif',
+      'demo',
+    ]) {
       expect(body.containsKey(k), isTrue, reason: k);
     }
     expect(find.text('출발점 인증 결과'), findsOneWidget);
@@ -184,84 +205,107 @@ void main() {
     expect(find.textContaining('인증 지점에서 2.3km 떨어져 있습니다'), findsOneWidget);
   });
 
-  testWidgets('409 start shows the existing session; finds own active session after start', (tester) async {
-    _hooks();
-    var started = false;
-    final log = await pumpFeature(
-      tester,
-      const CertHub(),
-      prefs: const {'peak-nick': '  한라지기  '},
-      route: (m, p, q, b) {
-        if (m == 'POST' && p == '/challenge/start') {
-          started = true;
-          return (409, failEnv('이미 진행 중인 도전이 있습니다 — 도착점에서 인증하세요', _session()));
-        }
-        if (p == '/challenge/sessions') {
-          return (200, ok(started ? [_session()] : <Object?>[]));
-        }
-        return base()(m, p, q, b);
-      },
-    );
-    await settle(tester);
-    await _fillAndSubmit(tester, '출발 인증');
-    expect(find.text('이미 진행 중인 도전이 있습니다 — 도착점에서 인증하세요'), findsOneWidget);
-    expect(find.text('진행 중'), findsWidgets);
-    await settle(tester);
-    // The page now knows the active session: next step is 도착 인증.
-    expect(find.text('도착 인증'), findsOneWidget);
-    expect(find.textContaining('진행 중 · 2026-11-27 09:00 출발'), findsOneWidget);
-    // Sessions are looked up by the trimmed record name.
-    expect(
-      log.any((s) => s.url.path == '/api/challenge/sessions' && s.url.queryParameters['nickname'] == '한라지기'),
-      isTrue,
-    );
-  });
+  testWidgets(
+    '409 start shows the existing session; finds own active session after start',
+    (tester) async {
+      _hooks();
+      var started = false;
+      final log = await pumpFeature(
+        tester,
+        const CertHub(),
+        prefs: const {'peak-nick': '  한라지기  '},
+        route: (m, p, q, b) {
+          if (m == 'POST' && p == '/challenge/start') {
+            started = true;
+            return (
+              409,
+              failEnv('이미 진행 중인 도전이 있습니다 — 도착점에서 인증하세요', _session()),
+            );
+          }
+          if (p == '/challenge/sessions') {
+            return (200, ok(started ? [_session()] : <Object?>[]));
+          }
+          return base()(m, p, q, b);
+        },
+      );
+      await settle(tester);
+      await _fillAndSubmit(tester, '출발 인증');
+      expect(find.text('이미 진행 중인 도전이 있습니다 — 도착점에서 인증하세요'), findsOneWidget);
+      expect(find.text('진행 중'), findsWidgets);
+      await settle(tester);
+      // The page now knows the active session: next step is 도착 인증.
+      expect(find.text('도착 인증'), findsOneWidget);
+      expect(find.textContaining('진행 중 · 2026-11-27 09:00 출발'), findsOneWidget);
+      // Sessions are looked up by the trimmed record name.
+      expect(
+        log.any(
+          (s) =>
+              s.url.path == '/api/challenge/sessions' &&
+              s.url.queryParameters['nickname'] == '한라지기',
+        ),
+        isTrue,
+      );
+    },
+  );
 
-  testWidgets('single cert posts the exact body; a 422 cert still renders the CheckList', (tester) async {
-    _hooks();
-    final log = await pumpFeature(
-      tester,
-      const CertHub(prefill: CertPrefill(targetId: 'baengnokdam', at: 1)),
-      prefs: const {'peak-nick': '백록'},
-      route: base(
-        post: (m, p, b) => p == '/certs'
-            ? (
-                422,
-                failEnv('인증 조건을 충족하지 못했습니다', {
-                  'id': 0,
-                  'certNo': '',
-                  'nickname': '백록',
-                  'targetId': 'baengnokdam',
-                  'targetName': '한라산 정상',
-                  'route': '성판악 왕복',
-                  'submittedAt': '2026-11-27 10:00',
-                  'status': 'rejected',
-                  'distance_m': 2300,
-                  'checks': _checks422,
-                  'photoUrl': '/api/certs/0/photo',
-                }),
-              )
-            : (404, failEnv('x')),
-      ),
-    );
-    await settle(tester);
-    expect(find.text('인증 제출'), findsOneWidget);
-    await _fillAndSubmit(tester, '인증 제출');
-    final sent = log.lastWhere((s) => s.method == 'POST');
-    expect(sent.url.path, '/api/certs');
-    final body = Map<String, Object?>.from(sent.body as Map);
-    expect(body.keys.toSet(), {
-      'nickname', 'targetId', 'route', 'lat', 'lon', 'accuracy', 'altitude', 'gpsTime', 'photo', 'exif', 'demo',
-    });
-    expect(body['nickname'], '백록');
-    expect(body['targetId'], 'baengnokdam');
-    expect(body['route'], '성판악 왕복');
-    expect(body['lat'], 33.3615);
-    expect(body['demo'], false);
-    expect(find.text('검증 결과'), findsOneWidget);
-    for (final r in ['통과', '검토', '불가', '참고']) {
-      expect(find.text(r), findsWidgets, reason: r);
-    }
-    expect(find.text('인증 지점 근처에서 위치를 다시 측정하고 새 사진으로 제출하세요.'), findsOneWidget);
-  });
+  testWidgets(
+    'single cert posts the exact body; a 422 cert still renders the CheckList',
+    (tester) async {
+      _hooks();
+      final log = await pumpFeature(
+        tester,
+        const CertHub(prefill: CertPrefill(targetId: 'baengnokdam', at: 1)),
+        prefs: const {'peak-nick': '백록'},
+        route: base(
+          post: (m, p, b) => p == '/certs'
+              ? (
+                  422,
+                  failEnv('인증 조건을 충족하지 못했습니다', {
+                    'id': 0,
+                    'certNo': '',
+                    'nickname': '백록',
+                    'targetId': 'baengnokdam',
+                    'targetName': '한라산 정상',
+                    'route': '성판악 왕복',
+                    'submittedAt': '2026-11-27 10:00',
+                    'status': 'rejected',
+                    'distance_m': 2300,
+                    'checks': _checks422,
+                    'photoUrl': '/api/certs/0/photo',
+                  }),
+                )
+              : (404, failEnv('x')),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('인증 제출'), findsOneWidget);
+      await _fillAndSubmit(tester, '인증 제출');
+      final sent = log.lastWhere((s) => s.method == 'POST');
+      expect(sent.url.path, '/api/certs');
+      final body = Map<String, Object?>.from(sent.body as Map);
+      expect(body.keys.toSet(), {
+        'nickname',
+        'targetId',
+        'route',
+        'lat',
+        'lon',
+        'accuracy',
+        'altitude',
+        'gpsTime',
+        'photo',
+        'exif',
+        'demo',
+      });
+      expect(body['nickname'], '백록');
+      expect(body['targetId'], 'baengnokdam');
+      expect(body['route'], '성판악 왕복');
+      expect(body['lat'], 33.3615);
+      expect(body['demo'], false);
+      expect(find.text('검증 결과'), findsOneWidget);
+      for (final r in ['통과', '검토', '불가', '참고']) {
+        expect(find.text(r), findsWidgets, reason: r);
+      }
+      expect(find.text('인증 지점 근처에서 위치를 다시 측정하고 새 사진으로 제출하세요.'), findsOneWidget);
+    },
+  );
 }
