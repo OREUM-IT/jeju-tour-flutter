@@ -663,54 +663,74 @@ class _Cycle extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final (i, c) in cycle.indexed)
-                () {
-                  final angle = (-90 + i * 72) * math.pi / 180;
-                  final on = lit.contains(c.id);
-                  return Positioned(
-                    key: ValueKey('cycle-${c.id.name}-${on ? 'lit' : 'off'}'),
-                    left:
-                        box / 2 +
-                        (math.cos(angle) * r).roundToDouble() -
-                        node / 2,
-                    top:
-                        box / 2 +
-                        (math.sin(angle) * r).roundToDouble() -
-                        node / 2,
-                    width: node,
-                    height: node,
-                    child: Semantics(
-                      label:
-                          '${context.t(c.label)} — ${context.t(on ? '스탬프로 이어졌어요' : '아직 이어진 스탬프가 없어요')}',
-                      child: ExcludeSemantics(
-                        child: Container(
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: on ? k.primaryWeak : k.fill,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: on
-                                  ? k.primaryBright.withValues(alpha: .6)
-                                  : Colors.transparent,
-                              width: 2,
+              // <ul aria-label="생태관광이 이어지는 효과">
+              Positioned.fill(
+                child: Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  label: context.t('생태관광이 이어지는 효과'),
+                  child: Stack(
+                    children: [
+                      for (final (i, c) in cycle.indexed)
+                        () {
+                          final angle = (-90 + i * 72) * math.pi / 180;
+                          final on = lit.contains(c.id);
+                          return Positioned(
+                            key: ValueKey(
+                              'cycle-${c.id.name}-${on ? 'lit' : 'off'}',
                             ),
-                          ),
-                          child: Text(
-                            context.t(c.label),
-                            textAlign: TextAlign.center,
-                            style: OreumType.micro
-                                .weight(FontWeight.w600)
-                                .copyWith(
-                                  color: on ? k.primaryStrong : k.fgSubtle,
-                                  height: 1.2,
+                            left:
+                                box / 2 +
+                                (math.cos(angle) * r).roundToDouble() -
+                                node / 2,
+                            top:
+                                box / 2 +
+                                (math.sin(angle) * r).roundToDouble() -
+                                node / 2,
+                            width: node,
+                            height: node,
+                            child: Semantics(
+                              label:
+                                  '${context.t(c.label)} — ${context.t(on ? '스탬프로 이어졌어요' : '아직 이어진 스탬프가 없어요')}',
+                              child: ExcludeSemantics(
+                                child: Container(
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: on ? k.primaryWeak : k.fill,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: on
+                                          ? k.primaryBright.withValues(
+                                              alpha: .6,
+                                            )
+                                          : Colors.transparent,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    context.t(c.label),
+                                    textAlign: TextAlign.center,
+                                    style: OreumType.micro
+                                        .weight(FontWeight.w600)
+                                        .copyWith(
+                                          color: on
+                                              ? k.primaryStrong
+                                              : k.fgSubtle,
+                                          height: 1.2,
+                                        ),
+                                  ),
                                 ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }(),
+                              ),
+                            ),
+                          );
+                        }(),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),

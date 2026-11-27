@@ -21,26 +21,79 @@
 /// - `PlaceRulesEntry.place(...)` — the block for such a place.
 /// - `rememberPlacesForRules(places)` — feeds [placeRuleLinks] when the
 ///   caller has the catalogue (the id-only API needs name and coordinates).
+/// - `bindRulesCatalogue(ref)` — lets [placeRuleLinks] read the app's place
+///   catalogue (course places + saved hub places) synchronously. RulesEntry
+///   and PlaceRulesEntry bind it when they first build; WP4 may call it once
+///   (e.g. when the place sheet opens) so the id-only API works before either
+///   is mounted.
+///
+/// [placeRuleLinks] answers from that catalogue snapshot. An id it cannot
+/// find (catalogue not bound or not loaded yet, unknown id) is a MISS — the
+/// result is empty, which does not mean "no regulation". On the web the
+/// links always come from the place's name, lat/lon and cat
+/// (place-links.ts:72-81), so `placeRuleLinksFor` / `PlaceRulesEntry.place`
+/// are the faithful calls when the caller holds the place.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/menus.dart';
+import '../../data/places_repository.dart';
 import '../../data/providers.dart';
 import '../../models/course_place.dart';
+import '../../stores/hub_places_store.dart';
 import 'engine/place_links.dart';
 import 'ui/place_rules_view.dart';
 import 'ui/rules_page.dart';
 
 export 'engine/place_links.dart' show PlaceRuleLink, placeRuleLinksFor;
 
-class RulesEntry extends StatelessWidget {
+class RulesEntry extends ConsumerWidget {
   const RulesEntry({super.key, required this.query});
   final RulesQuery query;
 
   @override
-  Widget build(BuildContext context) => RulesScreen(query: query);
+  Widget build(BuildContext context, WidgetRef ref) {
+    bindRulesCatalogue(ref);
+    return RulesScreen(query: query);
+  }
+}
+
+/// The catalogue [placeRuleLinks] reads (set by [bindRulesCatalogue]).
+PlacesRepository? _repo;
+HubPlacesStore? _hub;
+
+/// Points [placeRuleLinks] at the app's place catalogue — the course places
+/// (/course/places, loaded here when not fresh) and the saved hub places.
+/// Cheap to call again; the latest container wins.
+void bindRulesCatalogue(WidgetRef ref) {
+  final repo = ref.read(placesRepositoryProvider);
+  final hub = ref.read(hubPlacesStoreProvider);
+  if (!identical(repo, _repo)) {
+    _repo = repo;
+    if (!repo.store.isFresh) repo.load();
+  }
+  _hub = hub;
+}
+
+/// id → place index over the bound catalogue (rebuilt when the list changes).
+List<CoursePlace>? _indexedCourse;
+List<CoursePlace>? _indexedHub;
+Map<String, CoursePlace> _index = const {};
+
+CoursePlace? _catalogued(String id) {
+  final course = _repo?.store.data?.places;
+  final hub = _hub?.value;
+  if (!identical(course, _indexedCourse) || !identical(hub, _indexedHub)) {
+    _indexedCourse = course;
+    _indexedHub = hub;
+    _index = {
+      for (final p in course ?? const <CoursePlace>[]) p.id: p,
+      for (final p in hub ?? const <CoursePlace>[]) p.id: p,
+    };
+  }
+  return _index[id];
 }
 
 /// Places seen by the rules block (id → name, coordinates, category).
@@ -59,11 +112,18 @@ void rememberPlacesForRules(Iterable<CoursePlace> places) {
   }
 }
 
-/// Rule card ids linked to a place — empty when the place is not known yet
-/// (no link does not mean no regulation).
+/// Rule card ids linked to a place, from its name, lat/lon and cat as on the
+/// web. The place is looked up in the remembered places, then in the bound
+/// catalogue snapshot ([bindRulesCatalogue]); an id found in neither is a
+/// miss (empty), not "no regulation".
 List<String> placeRuleLinks(String placeId) {
-  final p = _knownPlaces[placeId];
-  if (p == null) return const [];
+  var p = _knownPlaces[placeId];
+  if (p == null) {
+    final c = _catalogued(placeId);
+    if (c == null) return const [];
+    rememberPlacesForRules([c]);
+    p = _knownPlaces[placeId]!;
+  }
   return [
     for (final l in placeRuleLinksFor(
       name: p.name,
@@ -95,6 +155,7 @@ class _PlaceRulesEntryState extends ConsumerState<PlaceRulesEntry> {
   @override
   void initState() {
     super.initState();
+    bindRulesCatalogue(ref);
     _place = widget.place;
     if (_place != null) {
       rememberPlacesForRules([_place!]);
@@ -121,6 +182,11 @@ class _PlaceRulesEntryState extends ConsumerState<PlaceRulesEntry> {
 
   Future<void> _lookup() async {
     final id = widget.placeId;
+    final known = _catalogued(id);
+    if (known != null) {
+      setState(() => _place = known);
+      return;
+    }
     final hub = _find(ref.read(hubPlacesStoreProvider).value);
     if (hub != null) {
       rememberPlacesForRules([hub]);

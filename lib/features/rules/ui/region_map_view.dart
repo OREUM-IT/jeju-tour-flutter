@@ -451,7 +451,7 @@ class _RegionMapViewState extends ConsumerState<RegionMapView> {
       },
     );
 
-    final legend = layer == MapLayer.diagnosis
+    final legendRow = layer == MapLayer.diagnosis
         ? Wrap(
             spacing: 12,
             runSpacing: 6,
@@ -493,6 +493,13 @@ class _RegionMapViewState extends ConsumerState<RegionMapView> {
               _clockLegend(context, context.t('기간이 끝났거나 곧 끝나는 규제')),
             ],
           );
+    // <ul aria-label="지도 읽는 법"> — both legends.
+    final legend = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: context.t('지도 읽는 법'),
+      child: legendRow,
+    );
 
     final list = LayoutBuilder(
       builder: (context, box) {

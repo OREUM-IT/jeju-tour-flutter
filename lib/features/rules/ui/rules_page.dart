@@ -59,6 +59,29 @@ enum RulesTab {
   String? get query => this == check ? null : id;
 }
 
+/// The address rewrite on open (RulesPage.tsx:68-81), or null when the web
+/// leaves the address alone. The deep-link keys (place · oreum · zone · card)
+/// are read once and removed, keeping scope and hash as they are; on the
+/// report tab a legacy or unknown scope is rewritten to the parsed [scope]
+/// (writeScope — 우도 is not written). A scope on another tab is kept.
+@visibleForTesting
+RulesQuery? rulesOpenRewrite(
+  RulesQuery q, {
+  required RulesTab tab,
+  required String scope,
+}) {
+  final hasDeep =
+      q.place != null || q.oreum != null || q.zone != null || q.card != null;
+  final badScope =
+      tab == RulesTab.report && q.scope != null && q.scope != scope;
+  if (!hasDeep && !badScope) return null;
+  return RulesQuery(
+    tab: q.tab,
+    scope: badScope ? (scope == 'udo' ? null : scope) : q.scope,
+    anchor: q.anchor,
+  );
+}
+
 class RulesPage extends ConsumerStatefulWidget {
   const RulesPage({super.key, required this.query, this.updateAddress = true});
   final RulesQuery query;
@@ -70,10 +93,14 @@ class RulesPage extends ConsumerStatefulWidget {
   ConsumerState<RulesPage> createState() => _RulesPageState();
 }
 
-class _RulesPageState extends ConsumerState<RulesPage> {
-  late String today = todayKst();
+class _RulesPageState extends ConsumerState<RulesPage>
+    with WidgetsBindingObserver {
+  /// The KST date the drafts were seeded with. Verdicts, badges, expiry
+  /// chips and stamp dates use a fresh [todayKst] on every build (the web
+  /// recomputes it on every render).
+  late final String _openedOn = todayKst();
   late RulesTab tab = RulesTab.parse(widget.query.tab);
-  late VisitDraft visit = VisitDraft.empty(today);
+  late VisitDraft visit = VisitDraft.empty(_openedOn);
   PlanDraft plan = const PlanDraft();
   late PlaceDraft place = _deepPlace(widget.query);
   BusinessDraft business = const BusinessDraft();
@@ -87,8 +114,12 @@ class _RulesPageState extends ConsumerState<RulesPage> {
   final _tabKeys = {for (final t in RulesTab.values) t: GlobalKey()};
   String? _written;
 
+  /// The current address hash (`#eco-stamps`) — every rewrite keeps it, as
+  /// the web's replaceState keeps url.hash.
+  late String? _anchor = widget.query.anchor;
+
   PlaceDraft _deepPlace(RulesQuery q) {
-    final draft = PlaceDraft.empty(today);
+    final draft = PlaceDraft.empty(_openedOn);
     final p = q.place;
     if (p == null || !visitPlaces.any((x) => x.value == p)) return draft;
     final oreum = q.oreum ?? '';
@@ -106,21 +137,12 @@ class _RulesPageState extends ConsumerState<RulesPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // The deep-link keys are read once, then removed; a legacy or unknown
-      // scope is rewritten.
       final q = widget.query;
-      final hasDeep =
-          q.place != null ||
-          q.oreum != null ||
-          q.zone != null ||
-          q.card != null;
-      final badScope =
-          tab == RulesTab.report && q.scope != null && q.scope != _scopeParam;
-      if (hasDeep || badScope || (tab != RulesTab.report && q.scope != null)) {
-        _write();
-      }
+      final rewrite = rulesOpenRewrite(q, tab: tab, scope: scope);
+      if (rewrite != null) _writeQuery(rewrite);
       _centerTab();
       if (q.anchor == 'eco-stamps') _toStamps();
     });
@@ -146,6 +168,7 @@ class _RulesPageState extends ConsumerState<RulesPage> {
         q.anchor != old.query.anchor;
     if (!changed) return;
     setState(() {
+      _anchor = q.anchor;
       tab = RulesTab.parse(q.tab);
       if (q.place != null) place = _deepPlace(q);
       if (q.card != null) card = _deepCard(q);
@@ -153,14 +176,23 @@ class _RulesPageState extends ConsumerState<RulesPage> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (changedDeep) _write();
+      final rewrite = rulesOpenRewrite(q, tab: tab, scope: scope);
+      if (rewrite != null) _writeQuery(rewrite);
       _centerTab();
       if (q.anchor == 'eco-stamps') _toStamps();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the background (maybe past KST midnight) — redraw so the
+    // verdicts and chips use the new day.
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scroll.dispose();
     _tabsScroll.dispose();
     super.dispose();
@@ -169,11 +201,15 @@ class _RulesPageState extends ConsumerState<RulesPage> {
   String? get _scopeParam =>
       tab == RulesTab.report && scope != 'udo' ? scope : null;
 
-  void _write() {
+  /// replaceState after setTab / setScope — tab, writeScope and the
+  /// current hash.
+  void _write() => _writeQuery(
+    RulesQuery(tab: tab.query, scope: _scopeParam, anchor: _anchor),
+  );
+
+  void _writeQuery(RulesQuery q) {
     if (!widget.updateAddress) return;
-    final loc = AppPaths.rulesFor(
-      RulesQuery(tab: tab.query, scope: _scopeParam),
-    );
+    final loc = AppPaths.rulesFor(q);
     _written = loc;
     final router = GoRouter.maybeOf(context);
     router?.replace(loc);
@@ -243,6 +279,7 @@ class _RulesPageState extends ConsumerState<RulesPage> {
   @override
   Widget build(BuildContext context) {
     final k = context.tokens;
+    final today = todayKst();
     final data = rulesData;
     final unverified = data.cards
         .where((c) => c.evidenceGrade != 'verified')
