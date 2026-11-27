@@ -397,7 +397,7 @@ class _CertPageState extends ConsumerState<CertPage> {
           value: demo,
           onChanged: (v) => setState(() {
             demo = v;
-            ck.reset();
+            ck.clearPos();
             result = null;
           }),
           label: context.t('집에서 시험하기 (가상 위치)'),

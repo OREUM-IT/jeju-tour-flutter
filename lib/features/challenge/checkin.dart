@@ -127,7 +127,8 @@ class CheckinController extends ChangeNotifier {
   Evidence? photo;
   bool busy = false;
   String? photoError;
-  int _gen = 0;
+  int _posGen = 0;
+  int _photoGen = 0;
   bool _disposed = false;
 
   ExifInfo? get exif => photo?.exif;
@@ -151,19 +152,19 @@ class CheckinController extends ChangeNotifier {
       _notify();
       return;
     }
-    final g = ++_gen;
+    final g = ++_posGen;
     locating = true;
     _notify();
     try {
       final p = await _locator();
-      if (g != _gen) return;
+      if (g != _posGen) return;
       pos = p;
     } on LocateError catch (e) {
-      if (g == _gen) locError = e.message;
+      if (g == _posGen) locError = e.message;
     } catch (_) {
-      if (g == _gen) locError = '위치를 가져오지 못했습니다.';
+      if (g == _posGen) locError = '위치를 가져오지 못했습니다.';
     } finally {
-      if (g == _gen) {
+      if (g == _posGen) {
         locating = false;
         _notify();
       }
@@ -172,7 +173,7 @@ class CheckinController extends ChangeNotifier {
 
   /// 사진 선택 — EXIF from the original, resized JPEG.
   Future<void> pickPhoto() async {
-    final g = _gen;
+    final g = _photoGen;
     Uint8List? bytes;
     try {
       bytes = await _picker();
@@ -187,12 +188,12 @@ class CheckinController extends ChangeNotifier {
     _notify();
     try {
       final ev = await prepareEvidence(bytes);
-      if (g != _gen) return;
+      if (g != _photoGen) return;
       photo = ev;
     } on FormatException catch (e) {
-      if (g == _gen) photoError = e.message;
+      if (g == _photoGen) photoError = e.message;
     } catch (_) {
-      if (g == _gen) {
+      if (g == _photoGen) {
         photoError = '사진을 읽지 못했습니다 (HEIC는 JPEG로 변환 후 올려 주세요).';
       }
     } finally {
@@ -212,8 +213,18 @@ class CheckinController extends ChangeNotifier {
     _notify();
   }
 
+  /// Clears only the measured position (the photo is kept).
+  void clearPos() {
+    _posGen++;
+    pos = null;
+    locError = null;
+    locating = false;
+    _notify();
+  }
+
   void reset() {
-    _gen++;
+    _posGen++;
+    _photoGen++;
     pos = null;
     photo = null;
     locError = null;

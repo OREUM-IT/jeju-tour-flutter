@@ -240,7 +240,9 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
 
   void reloadAll() {
     sessions.reload().then((_) {
-      if (mounted) setState(_fresh.clear);
+      // Keep the start/finish overrides when the reload failed (Fetch keeps
+      // the stale list), otherwise a fresh active session would vanish.
+      if (mounted && sessions.error == null) setState(_fresh.clear);
     });
     widget.onChanged?.call();
   }

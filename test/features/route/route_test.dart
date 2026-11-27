@@ -69,6 +69,26 @@ void main() {
       },
     );
 
+    test('GPX name: first trk/rte/metadata > name in document order', () {
+      const pts =
+          '<trkseg><trkpt lat="33.1" lon="126.1"><name>pt</name></trkpt>'
+          '<trkpt lat="33.2" lon="126.2"/></trkseg>';
+      expect(
+        parseGpx(
+          '<gpx><metadata><author><name>나</name></author><name>메타</name>'
+          '</metadata><trk><name>트랙</name>$pts</trk></gpx>',
+        ).name,
+        '메타',
+      );
+      expect(
+        parseGpx(
+          '<gpx><trk><desc>d</desc><name>트랙</name>$pts</trk></gpx>',
+        ).name,
+        '트랙',
+      );
+      expect(parseGpx('<gpx><trk>$pts</trk></gpx>').name, isNull);
+    });
+
     test('GPX without points / not GPX throws the web messages', () {
       expect(
         () => parseGpx('<gpx><trk></trk></gpx>'),

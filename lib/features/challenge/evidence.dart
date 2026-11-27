@@ -115,8 +115,25 @@ class Evidence {
   final ExifInfo? exif;
 }
 
-/// Server limit on the decoded photo.
-const maxPhotoBytes = 3 * 1024 * 1024;
+/// Budget for the photo's data URL: the server parses bodies with
+/// express.json({limit: '4mb'}), so the base64 string must stay well below
+/// 4 MiB together with the other fields (plan: ≤ 3 MB data URL).
+const maxDataUrlChars = 3 * 1024 * 1024;
+
+const _dataUrlPrefix = 'data:image/jpeg;base64,';
+
+/// Length of `data:image/jpeg;base64,…` for a JPEG of [bytes] bytes.
+int dataUrlLength(int bytes) => _dataUrlPrefix.length + 4 * ((bytes + 2) ~/ 3);
+
+({int w, int h})? _dims(Uint8List bytes) {
+  try {
+    final info = img.findDecoderForData(bytes)?.startDecode(bytes);
+    if (info != null && info.width > 0 && info.height > 0) {
+      return (w: info.width, h: info.height);
+    }
+  } catch (_) {}
+  return null;
+}
 
 /// Longest side after resizing (exif.ts resizeToJpeg max = 1600).
 const maxPhotoSide = 1600;
@@ -164,7 +181,7 @@ Uint8List? _dartResize(({Uint8List bytes, int max, int quality}) a) {
 }
 
 /// Reads EXIF from the original, then resizes to ≤ [maxPhotoSide] JPEG and
-/// lowers the quality until the decoded photo fits [maxPhotoBytes].
+/// lowers the quality until the data URL fits [maxDataUrlChars].
 /// Throws [FormatException] with a Korean key when the photo cannot be read.
 Future<Evidence> prepareEvidence(Uint8List original) async {
   if (original.length > maxOriginalBytes) {
@@ -172,17 +189,15 @@ Future<Evidence> prepareEvidence(Uint8List original) async {
   }
   final exif = parseExif(original);
   // Size of the original (cheap header read) → the short side to ask for.
-  int? w, h;
-  try {
-    final dec = img.findDecoderForData(original);
-    final info = dec?.startDecode(original);
-    if (info != null) {
-      w = info.width;
-      h = info.height;
-    }
-  } catch (_) {}
-  final long = w != null && h != null ? math.max(w, h) : maxPhotoSide;
-  final short = w != null && h != null ? math.min(w, h) : maxPhotoSide;
+  var dims = _dims(original);
+  if (dims == null) {
+    // Header unreadable (HEIC …): probe the native compressor once and take
+    // the aspect ratio from its output so the long side stays ≤ 1600.
+    final probe = await _native(original, maxPhotoSide, 85);
+    if (probe != null) dims = _dims(probe);
+  }
+  final long = dims != null ? math.max(dims.w, dims.h) : maxPhotoSide;
+  final short = dims != null ? math.min(dims.w, dims.h) : maxPhotoSide;
   final scale = long > maxPhotoSide ? maxPhotoSide / long : 1.0;
   final shortSide = math.max(1, (short * scale).round());
 
@@ -195,13 +210,13 @@ Future<Evidence> prepareEvidence(Uint8List original) async {
       quality: q,
     ));
     if (out == null) break;
-    if (out.length <= maxPhotoBytes) break;
+    if (dataUrlLength(out.length) <= maxDataUrlChars) break;
   }
-  if (out == null || out.length > maxPhotoBytes) {
+  if (out == null || dataUrlLength(out.length) > maxDataUrlChars) {
     throw const FormatException('사진을 읽지 못했습니다 (HEIC는 JPEG로 변환 후 올려 주세요).');
   }
   return Evidence(
-    dataUrl: 'data:image/jpeg;base64,${base64Encode(out)}',
+    dataUrl: '$_dataUrlPrefix${base64Encode(out)}',
     bytes: out,
     exif: exif,
   );

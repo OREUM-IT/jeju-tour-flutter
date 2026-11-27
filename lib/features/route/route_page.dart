@@ -31,6 +31,9 @@ import 'planner_map.dart';
 import 'route_logic.dart';
 import 'saved_routes.dart';
 
+/// The 61st-point hint (stored untranslated in `error`).
+const maxPointsKey = '지점은 최대 {n}개까지 넣을 수 있어요';
+
 enum SegTab { climbs, descents, cues }
 
 /// Test hooks.
@@ -64,6 +67,7 @@ class RoutePlannerPageState extends ConsumerState<RoutePlannerPage> {
   Segment? hl;
   ProfileView profView = ProfileView.ele;
   int fitKey = 0;
+  bool _visible = true;
   SegTab tab = SegTab.climbs;
   List<({String name, double lat, double lon})> hits = [];
   String? msg;
@@ -84,6 +88,11 @@ class RoutePlannerPageState extends ConsumerState<RoutePlannerPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // RoutePlannerPage fitKey is `${fitKey}-${active}`: refit the map when
+    // the kept-alive tab (HikeHub IndexedStack) becomes visible again.
+    final visible = Visibility.of(context);
+    if (visible && !_visible) fitKey++;
+    _visible = visible;
     if (!_named) {
       _named = true;
       nameCtl.text = context.t('새 경로');
@@ -193,11 +202,8 @@ class RoutePlannerPageState extends ConsumerState<RoutePlannerPage> {
     if (!editable) return;
     final next = addPoint(points, p);
     if (next == null) {
-      setState(
-        () => error = context.t('지점은 최대 {n}개까지 넣을 수 있어요', {
-          'n': maxControlPoints,
-        }),
-      );
+      // Korean key; translated once (with {n}) where the error renders.
+      setState(() => error = maxPointsKey);
       return;
     }
     commit(next);
@@ -1226,7 +1232,12 @@ class _Main extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          context.t(p.error!),
+                          context.t(
+                            p.error!,
+                            p.error == maxPointsKey
+                                ? {'n': maxControlPoints}
+                                : null,
+                          ),
                           style: OreumType.caption.copyWith(color: k.danger),
                         ),
                       ),

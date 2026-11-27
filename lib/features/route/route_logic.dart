@@ -263,18 +263,7 @@ List<Pair> planDayPoints(PlanDay d) {
   if (coords.isEmpty) coords = pointsOf('rtept');
   if (coords.isEmpty) coords = pointsOf('wpt');
   if (coords.length < 2) throw const FormatException('GPX에 경로 좌표가 없습니다');
-  String? name;
-  for (final re in [
-    RegExp(r'<trk\b[^>]*>\s*<name>([^<]*)</name>', caseSensitive: false),
-    RegExp(r'<rte\b[^>]*>\s*<name>([^<]*)</name>', caseSensitive: false),
-    RegExp(r'<metadata\b[^>]*>\s*<name>([^<]*)</name>', caseSensitive: false),
-  ]) {
-    final m = re.firstMatch(text);
-    if (m != null && m.group(1)!.trim().isNotEmpty) {
-      name = _unescape(m.group(1)!.trim());
-      break;
-    }
-  }
+  final name = _gpxName(text);
   // 너무 촘촘하면 서버 전송용으로 줄임 (lib/gpx.ts: every k-th + the last).
   // The web can end at 5,001 (k-th points + the last); the sample just before
   // the last is dropped so the server never gets more than 5,000.
@@ -287,6 +276,48 @@ List<Pair> planDayPoints(PlanDay d) {
     if (coords.length > maxGpxPoints) coords.removeAt(coords.length - 2);
   }
   return (coords: coords, name: name);
+}
+
+/// `doc.querySelector('trk > name, rte > name, metadata > name')` — the
+/// first `<name>` in document order whose parent is trk, rte or metadata
+/// (other children may come before it; author > name etc. do not count).
+String? _gpxName(String text) {
+  final tag = RegExp(r'<(/?)([A-Za-z_][\w:.-]*)[^>]*?(/?)>');
+  final stack = <String>[];
+  String local(String n) {
+    final i = n.indexOf(':');
+    return (i >= 0 ? n.substring(i + 1) : n).toLowerCase();
+  }
+
+  for (final m in tag.allMatches(text)) {
+    final n = local(m.group(2)!);
+    if (m.group(1) == '/') {
+      final i = stack.lastIndexOf(n);
+      if (i >= 0) stack.removeRange(i, stack.length);
+      continue;
+    }
+    if (m.group(3) == '/') continue; // self-closing
+    if (n == 'name' &&
+        stack.isNotEmpty &&
+        const {'trk', 'rte', 'metadata'}.contains(stack.last)) {
+      final end = text.indexOf(
+        RegExp(r'</([A-Za-z_][\w.-]*:)?name\s*>', caseSensitive: false),
+        m.end,
+      );
+      if (end < 0) return null;
+      final raw = text
+          .substring(m.end, end)
+          .replaceAllMapped(
+            RegExp(r'<!\[CDATA\[([\s\S]*?)\]\]>'),
+            (c) => c.group(1)!,
+          )
+          .replaceAll(RegExp(r'<[^>]*>'), '');
+      final v = _unescape(raw).trim();
+      return v.isEmpty ? null : v;
+    }
+    stack.add(n);
+  }
+  return null;
 }
 
 String _unescape(String s) => s
