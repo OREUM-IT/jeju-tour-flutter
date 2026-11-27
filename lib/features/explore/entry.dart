@@ -13,13 +13,25 @@
 /// });
 /// ```
 ///
-/// Embedded by the WP3 course builder.
+/// Embedded by the WP3 course builder. The tab is a shrink-wrapped Column:
+/// put it inside the builder's page scroll view.
+///
+/// WP4 exports for the builder (optional): [exploreCourseOverlayProvider]
+/// — publish the schedule as a [MapCourse] (days, stops, legs split into
+/// road / access / straight) so the map draws real road legs; while it is
+/// null the map draws the draft in order with dashed (unverified) lines.
+/// [exploreLegsStatusProvider] — the road-leg status line (pending, paused,
+/// retry).
 library;
 
 import 'package:flutter/widgets.dart';
 
-import '../../app/entry_placeholder.dart';
 import '../../models/course_place.dart';
+import 'map_tab.dart';
+
+export 'course_map.dart'
+    show CourseMap, MapCourse, MapCourseDay, MapCourseStop, MapLine, MapLineKind;
+export 'map_tab.dart' show exploreCourseOverlayProvider, exploreLegsStatusProvider;
 
 Widget buildExploreMapTab({
   Key? key,
@@ -27,10 +39,10 @@ Widget buildExploreMapTab({
   bool allCats = false,
   CourseBadge? badge,
   int nonce = 0,
-}) => EntryPlaceholder(
+}) => ExploreMapTab(
   key: key,
-  title: '지도',
-  package: 'WP4',
-  icon: 'map',
-  embedded: true,
+  cat: cat,
+  allCats: allCats,
+  badge: badge,
+  nonce: nonce,
 );
