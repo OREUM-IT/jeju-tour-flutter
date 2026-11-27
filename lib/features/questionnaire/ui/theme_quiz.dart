@@ -566,9 +566,6 @@ class _ThemeQuizState extends ConsumerState<ThemeQuiz> {
             _agentError = e is AgentRequestError
                 ? e.message
                 : 'AI 결과를 확인하지 못했어요. 자동으로 다시 요청하지 않았어요.';
-            if (e is AgentRequestError && e.code == 'AGENT_UNAVAILABLE') {
-              _availability = _Availability.unavailable;
-            }
           }
         });
       }

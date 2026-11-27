@@ -231,7 +231,13 @@ class _AgentHistoryPanelState extends ConsumerState<AgentHistoryPanel> {
           initiallyOpen: _opened,
           onToggle: (open) {
             setState(() => _opened = open);
-            if (open && _phase == null) _load();
+            // Like the web effect keyed on `opened`, every open reloads, so a
+            // record saved while the list was closed shows up.
+            if (open) {
+              _load();
+            } else {
+              _listing?.cancel();
+            }
           },
           child: Padding(padding: const EdgeInsets.only(top: 8), child: body),
         ),

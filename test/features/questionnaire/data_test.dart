@@ -468,7 +468,7 @@ void main() {
       for (final (res, code) in [
         (failRes(401), 'LOGIN_REQUIRED'),
         (failRes(429, 'AGENT_QUEUE_FULL'), 'AGENT_QUEUE_FULL'),
-        (failRes(403, 'ORIGIN_REJECTED'), 'AGENT_UNAVAILABLE'),
+        (failRes(403, 'ORIGIN_REJECTED'), 'AGENT_UPSTREAM_UNAVAILABLE'),
         (failRes(503), 'AGENT_UNAVAILABLE'),
         (failRes(504), 'AGENT_TIMEOUT_NO_RETRY'),
         (failRes(502), 'AGENT_UPSTREAM_UNAVAILABLE'),

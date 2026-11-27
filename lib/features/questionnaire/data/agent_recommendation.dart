@@ -506,10 +506,7 @@ class AgentClient {
               ? 'AGENT_BUSY'
               : res.status == 504
               ? 'AGENT_TIMEOUT_NO_RETRY'
-              : res.status == 503 ||
-                    (res.status == 403 &&
-                        value is Map &&
-                        value['code'] == 'ORIGIN_REJECTED')
+              : res.status == 503
               ? 'AGENT_UNAVAILABLE'
               : 'AGENT_UPSTREAM_UNAVAILABLE';
           final retry = res.header('retry-after') ?? '';

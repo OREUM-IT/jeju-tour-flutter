@@ -247,11 +247,20 @@ class _InputFieldState extends State<_InputField> {
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final current = DateTime.tryParse(_value);
+    final initial = current == null
+        ? DateTime(now.year, now.month, now.day)
+        : DateTime(current.year, current.month, current.day);
+    // The web's native date input has no year window, so widen the picker's
+    // range to include whatever date was typed or restored from a draft.
+    var first = DateTime(now.year - 1);
+    var last = DateTime(now.year + 5, 12, 31);
+    if (initial.isBefore(first)) first = initial;
+    if (initial.isAfter(last)) last = initial;
     final picked = await showDatePicker(
       context: context,
-      initialDate: current ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5, 12, 31),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
     if (picked == null) return;
     String p(int n) => n.toString().padLeft(2, '0');
