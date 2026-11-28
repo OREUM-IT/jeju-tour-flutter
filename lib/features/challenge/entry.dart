@@ -10,23 +10,18 @@
 ///     // on every request).
 /// ```
 ///
-/// STUB: hosts the pre-port 챌린지 (lib/features/challenge.dart).
+/// Hosts [CertHub] (challenge/CertHub.tsx).
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/legacy.dart';
 import '../../app/menus.dart';
-import '../challenge.dart';
+import 'cert_hub.dart';
 
-class CertEntry extends ConsumerWidget {
+class CertEntry extends StatelessWidget {
   const CertEntry({super.key, this.prefill});
   final CertPrefill? prefill;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ChallengePage(
-    api: ref.watch(legacyApiProvider),
-    store: ref.watch(tripStoreProvider),
-  );
+  Widget build(BuildContext context) => CertHub(prefill: prefill);
 }

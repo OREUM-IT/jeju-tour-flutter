@@ -9,23 +9,18 @@
 ///     // (ShellState.lastPlan, set through AppIntents.setLastPlan).
 /// ```
 ///
-/// STUB: hosts the pre-port 코스 그리기 (lib/features/routes.dart).
+/// Hosts [RoutePlannerPage] (route/RoutePlannerPage.tsx).
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/legacy.dart';
 import '../../models/plan.dart';
-import '../routes.dart';
+import 'route_page.dart';
 
-class RouteEntry extends ConsumerWidget {
+class RouteEntry extends StatelessWidget {
   const RouteEntry({super.key, this.lastPlan});
   final Plan? lastPlan;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => RoutesPage(
-    api: ref.watch(legacyApiProvider),
-    store: ref.watch(tripStoreProvider),
-  );
+  Widget build(BuildContext context) => RoutePlannerPage(lastPlan: lastPlan);
 }
