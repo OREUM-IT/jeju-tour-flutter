@@ -290,6 +290,9 @@ class CoursePageState extends ConsumerState<CoursePage> {
             PlaceSheetContext(
               source: 'course',
               date: draft.startDate ?? today,
+              tripDays: draft.placeIds.isNotEmpty
+                  ? tripDates(draft, today)
+                  : const [],
               driving: draft.local.name != 'transit',
             ),
           ),

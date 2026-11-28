@@ -267,6 +267,41 @@ class _SavedPageState extends ConsumerState<SavedPage> {
       child: OreumIcon(icon, size: 18, color: on ? k.textPrimary : k.fgMuted),
     );
 
+    // The device-import offer (SavedPage.tsx legacy box): web course plans
+    // in 코스 빌더 플랜, the old app's 등반 일정 in 한라산 등반 일정.
+    Widget legacyBox({
+      required Key key,
+      required String text,
+      required String confirm,
+      required String label,
+      required int count,
+      required Future<void> Function() run,
+    }) => Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: k.fill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t(text), style: OreumType.caption.copyWith(color: k.fg)),
+          const SizedBox(height: 8),
+          OreumButton(
+            key: key,
+            variant: ButtonVariant.soft,
+            onPressed: plans.loading
+                ? null
+                : () async {
+                    final ok = await confirmAction(context, t(confirm));
+                    if (ok) await run();
+                  },
+            child: Text('${t(label)} ($count)'),
+          ),
+        ],
+      ),
+    );
+
     final coursePlans = Section(
       title: t('코스 빌더 플랜'),
       meta: t('{n}개', {'n': plans.plans.length}),
@@ -279,37 +314,14 @@ class _SavedPageState extends ConsumerState<SavedPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (plans.legacyCount > 0) ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: k.fill,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t('이 브라우저에 남아 있는 코스를 현재 계정으로 가져올 수 있어요.'),
-                    style: OreumType.caption.copyWith(color: k.fg),
-                  ),
-                  const SizedBox(height: 8),
-                  OreumButton(
-                    key: const ValueKey('legacy-import'),
-                    variant: ButtonVariant.soft,
-                    onPressed: plans.loading
-                        ? null
-                        : () async {
-                            final ok = await confirmAction(
-                              context,
-                              t('이 브라우저의 기존 코스를 현재 로그인한 계정으로 가져올까요?'),
-                            );
-                            if (ok) await plans.importLegacy();
-                          },
-                    child: Text('${t('기존 코스 가져오기')} (${plans.legacyCount})'),
-                  ),
-                ],
-              ),
+          if (plans.legacyCourseCount > 0) ...[
+            legacyBox(
+              key: const ValueKey('legacy-import'),
+              text: '이 브라우저에 남아 있는 코스를 현재 계정으로 가져올 수 있어요.',
+              confirm: '이 브라우저의 기존 코스를 현재 로그인한 계정으로 가져올까요?',
+              label: '기존 코스 가져오기',
+              count: plans.legacyCourseCount,
+              run: () => plans.importLegacy(hikePlans: false),
             ),
             const SizedBox(height: 16),
           ],
@@ -473,6 +485,17 @@ class _SavedPageState extends ConsumerState<SavedPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (plans.legacyHikeCount > 0) ...[
+            legacyBox(
+              key: const ValueKey('legacy-hike-import'),
+              text: '이 기기에 남아 있는 예전 앱의 등반 일정을 현재 계정으로 가져올 수 있어요.',
+              confirm: '이 기기의 예전 등반 일정을 현재 로그인한 계정으로 가져올까요?',
+              label: '기존 등반 일정 가져오기',
+              count: plans.legacyHikeCount,
+              run: () => plans.importLegacy(coursePlans: false),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (saved.loading)
             StatusLine(
               t('불러오는 중…'),

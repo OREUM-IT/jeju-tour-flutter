@@ -8,7 +8,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../auth/auth_providers.dart';
@@ -25,6 +24,7 @@ import '../../ui/icons/oreum_icons.dart';
 import '../../ui/inputs.dart';
 import '../../ui/modal.dart';
 import '../../ui/pressable.dart';
+import '../place/links.dart';
 import '../account/form_kit.dart';
 import '../account/member_call.dart';
 import 'booking_banners.dart';
@@ -68,6 +68,9 @@ class _TicketWalletState extends ConsumerState<TicketWallet> {
   int _seq = 0;
 
   TicketsApi get _api => ref.read(ticketsApiProvider);
+
+  /// The member a piece of work starts for (memberHeaders' expectedUser).
+  String? get _member => ref.read(authControllerProvider).userId;
 
   @override
   void initState() {
@@ -123,17 +126,31 @@ class _TicketWalletState extends ConsumerState<TicketWallet> {
     _openEditor(initial);
   }
 
-  void _openEditor(Object initial) => showTicketEditor(
-    context,
-    initial: initial,
-    trips: widget.trips,
-    onSave: (data, file) => _save(initial, data, file),
-  );
+  void _openEditor(Object initial) {
+    final owner = _member;
+    showTicketEditor(
+      context,
+      initial: initial,
+      trips: widget.trips,
+      onSave: (data, file) => _save(initial, data, file, owner),
+    );
+  }
 
-  Future<void> _save(Object initial, TicketInput data, Object? file) async {
+  Future<void> _save(
+    Object initial,
+    TicketInput data,
+    Object? file,
+    String? owner,
+  ) async {
     final existing = initial is TravelTicket ? initial : null;
     final id = existing?.id ?? _draftId;
-    await _api.save(id, data, revision: existing?.revision ?? 0, file: file);
+    await _api.save(
+      id,
+      data,
+      revision: existing?.revision ?? 0,
+      file: file,
+      owner: owner,
+    );
     if (!mounted) return;
     final today = ref.read(ticketTodayProvider)();
     setState(() {
@@ -149,12 +166,13 @@ class _TicketWalletState extends ConsumerState<TicketWallet> {
   }
 
   Future<void> _archive(TravelTicket p, bool deleted) async {
+    final owner = _member;
     setState(() {
       _busy = p.id;
       _error = '';
     });
     try {
-      await _api.archive(p, deleted);
+      await _api.archive(p, deleted, owner: owner);
       if (!mounted) return;
       setState(
         () => _message = deleted ? '휴지통으로 이동했어요. 언제든 복원할 수 있어요.' : '티켓을 복원했어요.',
@@ -170,6 +188,7 @@ class _TicketWalletState extends ConsumerState<TicketWallet> {
   Future<void> _purge(TravelTicket p) async {
     // Purge is offered only in the trash (the server rejects the rest).
     if (!p.deleted) return;
+    final owner = _member;
     final ok = await confirmAction(
       context,
       context.t('「{name}」와 첨부 파일을 영구 삭제할까요? 되돌릴 수 없어요.', {'name': p.title}),
@@ -182,7 +201,7 @@ class _TicketWalletState extends ConsumerState<TicketWallet> {
       _error = '';
     });
     try {
-      await _api.purge(p);
+      await _api.purge(p, owner: owner);
       if (!mounted) return;
       setState(() => _message = '티켓과 첨부 파일을 삭제했어요.');
       _reload();
@@ -602,10 +621,7 @@ class _TicketCardState extends State<_TicketCard> {
                       ),
                     if (i.url.isNotEmpty)
                       Pressable(
-                        onTap: () => launchUrl(
-                          Uri.parse(i.url),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                        onTap: () => openExternal(i.url),
                         borderRadius: BorderRadius.circular(12),
                         semanticLabel: '${t('예매처 확인')} ${t('새 창')}',
                         builder: (_, s) => Container(

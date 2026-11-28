@@ -290,8 +290,9 @@ class ShellIntents implements AppIntents {
 
   @override
   void openAccount([AccountReturn? target]) {
-    // lib/auth openAccount(target): remember where to come back.
-    if (target != null) _ref.read(accountReturnProvider).remember(target);
+    // lib/auth openAccount(target): rememberAccountReturn(target || null) —
+    // a call without a target clears a stale return.
+    _ref.read(accountReturnProvider).remember(target);
     go(AppView.account);
   }
 

@@ -308,4 +308,34 @@ void main() {
       expect(find.text('인증 지점 근처에서 위치를 다시 측정하고 새 사진으로 제출하세요.'), findsOneWidget);
     },
   );
+
+  testWidgets('정상 인증 without a summit combo (empty route) preselects the '
+      "target's first route (CertPage.tsx truthy prefill)", (tester) async {
+    _hooks();
+    final first =
+        ((_targets as List).cast<Map>().firstWhere(
+                      (t) => t['id'] == 'eoseungsaeng',
+                    )['routes']
+                    as List)
+                .first
+            as String;
+    final log = await pumpFeature(
+      tester,
+      const CertHub(
+        prefill: CertPrefill(route: '', targetId: 'eoseungsaeng', at: 1),
+      ),
+      prefs: const {'peak-nick': '백록'},
+      route: base(
+        post: (m, p, b) => p == '/certs'
+            ? (422, failEnv('인증 조건을 충족하지 못했습니다'))
+            : (404, failEnv('x')),
+      ),
+    );
+    await settle(tester);
+    await _fillAndSubmit(tester, '인증 제출');
+    final sent = log.lastWhere((s) => s.method == 'POST');
+    final body = Map<String, Object?>.from(sent.body as Map);
+    expect(body['targetId'], 'eoseungsaeng');
+    expect(body['route'], first);
+  });
 }

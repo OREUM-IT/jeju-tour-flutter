@@ -91,6 +91,20 @@ void main() {
         title: '한라산 1박',
         plan: {
           'product': {'nights': 1},
+          'request': {'startDate': '2026-12-01'},
+          'summary': {'title': '한라산 1박', 'highlights': <Object?>[]},
+        },
+      ),
+      // The old builder's buildCourse() output (kind 'plan', no request):
+      // stays on the device — the web 내 여행 would break on it.
+      (
+        id: 'old-course',
+        title: '예전 빌더 코스',
+        plan: {
+          'planId': 'x',
+          'product': {'label': '2박 3일'},
+          'summary': {'title': '예전 빌더 코스', 'totalDriveKm': 40},
+          'days': <Object?>[],
         },
       ),
     ]);
@@ -106,6 +120,8 @@ void main() {
       ],
     );
     expect(s.legacyCount, 2);
+    expect(s.legacyCourseCount, 1);
+    expect(s.legacyHikeCount, 1);
     await s.importLegacy();
     expect(s.error, '기존 코스를 가져오지 못했습니다. 다시 시도해 주세요.');
     // Nothing was removed after the failure.
@@ -125,8 +141,39 @@ void main() {
     expect(post['title'], '한라산 1박');
     expect(asMap(post['plan'])['product'], {'nights': 1});
     expect(l.removed, ['old-hike']);
+    expect(
+      [for (final p in b.where('POST', '/products')) asMap(p.body)['title']],
+      ['한라산 1박'],
+    );
     expect(prefs.getString(SavedPlansStore.legacyKey), isNull);
     expect(s.legacyCount, 0);
+  });
+
+  test('the two device imports run on their own', () async {
+    final legacy = FakeLegacy([
+      (
+        id: 'old-hike',
+        title: '한라산 1박',
+        plan: {
+          'product': {'nights': 1},
+          'request': {'startDate': '2026-12-01'},
+          'summary': {'title': '한라산 1박', 'highlights': <Object?>[]},
+        },
+      ),
+    ]);
+    final (s, b, _, l, prefs) = await make(
+      prefs: {
+        SavedPlansStore.legacyKey: jsonEncode([legacyPlan]),
+      },
+      legacy: legacy,
+    );
+    await s.importLegacy(coursePlans: false);
+    expect(l.removed, ['old-hike']);
+    expect(b.where('PUT', '/course/plans/legacy-1'), isEmpty);
+    expect(s.legacyCourseCount, 1);
+    await s.importLegacy(hikePlans: false);
+    expect(b.where('PUT', '/course/plans/legacy-1'), isNotEmpty);
+    expect(prefs.getString(SavedPlansStore.legacyKey), isNull);
   });
 
   test('remove deletes on the server and drops the row', () async {

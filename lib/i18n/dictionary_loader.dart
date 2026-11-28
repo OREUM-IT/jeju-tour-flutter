@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/api/api_config.dart';
+import 'app_only_strings.dart';
 import 'dictionary_cache.dart';
 import 'locales.dart';
 
@@ -23,7 +24,8 @@ typedef Dict = Map<String, String>;
 ///   `<site>/assets/i18n/<file>` with `If-None-Match` (the server sends
 ///   `max-age=0, must-revalidate`). A changed file is cached to disk and
 ///   reported through [onRefresh].
-/// - Screen strings win over place strings: `{...places, ...ui}`.
+/// - Screen strings win over place strings: `{...places, ...ui}`; the few
+///   app-only keys ([appOnlyStrings]) sit underneath both.
 class DictionaryLoader {
   DictionaryLoader({
     AssetBundle? bundle,
@@ -72,7 +74,7 @@ class DictionaryLoader {
       _file(ui),
       _file(places).then<Dict?>((d) => d, onError: (_) => null),
     ]);
-    final merged = _merge(results[1], results[0]!);
+    final merged = _merge(l, results[1], results[0]!);
     if (refresh) {
       for (final f in [ui, places]) {
         if (!_refreshed.add(f)) continue;
@@ -80,7 +82,7 @@ class DictionaryLoader {
           _refresh(f).then((changed) {
             if (!changed || onRefresh == null) return;
             final u = _files[ui];
-            if (u != null) onRefresh(_merge(_files[places], u));
+            if (u != null) onRefresh(_merge(l, _files[places], u));
           }),
         );
       }
@@ -88,7 +90,11 @@ class DictionaryLoader {
     return merged;
   }
 
-  static Dict _merge(Dict? places, Dict ui) => {...?places, ...ui};
+  static Dict _merge(AppLocale l, Dict? places, Dict ui) => {
+    ...?appOnlyStrings[l.code],
+    ...?places,
+    ...ui,
+  };
 
   Future<Dict> _file(String file) async {
     final have = _files[file];

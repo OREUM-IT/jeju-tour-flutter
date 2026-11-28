@@ -151,9 +151,9 @@ class KeyedMemo<T> {
       return data;
     });
     _pending[key] = job;
-    job
-        .then<void>((_) {}, onError: (_) {})
-        .whenComplete(() => _pending.remove(key));
+    job.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+      _pending.remove(key);
+    });
     return job;
   }
 

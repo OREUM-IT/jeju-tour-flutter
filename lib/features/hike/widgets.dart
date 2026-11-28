@@ -17,7 +17,11 @@ Future<void> Function(String url) hikeOpenUrl = _launch;
 
 Future<void> _launch(String url) async {
   final uri = Uri.tryParse(url);
-  if (uri == null) return;
+  // Same allow-list as openLink / openExternal: data-driven URLs never start
+  // another app through intent: or custom schemes.
+  if (uri == null || !const {'http', 'https', 'tel'}.contains(uri.scheme)) {
+    return;
+  }
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {

@@ -9,6 +9,7 @@ import 'package:jeju_tour_flutter/app/menus.dart';
 import 'package:jeju_tour_flutter/app/shell_state.dart';
 import 'package:jeju_tour_flutter/features/community/entry.dart';
 import 'package:jeju_tour_flutter/features/hike/entry.dart';
+import 'package:jeju_tour_flutter/features/hike/plan/plan_page.dart';
 import 'package:jeju_tour_flutter/features/theme/entry.dart';
 
 import 'app_harness.dart';
@@ -126,6 +127,33 @@ void main() {
       await unpumpApp(tester);
     });
   }
+
+  testWidgets('leaving the 한라산 hub keeps the planner input (App.tsx hidden '
+      'HikeHub)', (tester) async {
+    await pumpApp(tester, width: 1280);
+    await tester.pumpAndSettle();
+    final intents = ProviderScope.containerOf(
+      tester.element(find.byType(AppHeader)),
+    ).read(appIntentsProvider);
+    intents.goHike(HikeTab.plan);
+    await tester.pumpAndSettle();
+    final first = tester.state<PlanPageState>(find.byType(PlanPage));
+    first.form = first.form.copyWith(nights: '2', hub: 'seogwipo');
+    final edited = first.form;
+
+    intents.go(AppView.theme);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanPage), findsNothing);
+    intents.goHike(HikeTab.plan);
+    await tester.pumpAndSettle();
+    final again = tester.state<PlanPageState>(find.byType(PlanPage));
+    expect(again, isNot(same(first)));
+    expect(again.form.nights, edited.nights);
+    expect(again.form.hub, edited.hub);
+    expect(again.form.startDate, edited.startDate);
+    expect(tester.takeException(), isNull);
+    await unpumpApp(tester);
+  });
 
   testWidgets('web addresses open the matching screen', (tester) async {
     await pumpApp(tester, width: 1280, location: '/?theme&quiz=1');

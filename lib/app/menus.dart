@@ -325,10 +325,21 @@ class RulesQuery {
 
 /// Context for the place sheet (who opened it and for which trip day).
 class PlaceSheetContext {
-  const PlaceSheetContext({this.date, this.driving, this.source, this.extra});
+  const PlaceSheetContext({
+    this.date,
+    this.tripDays,
+    this.driving,
+    this.source,
+    this.extra,
+  });
 
   /// 'YYYY-MM-DD' (KST) of the trip day, for public data / ferries.
   final String? date;
+
+  /// PlaceSheet `tripDays` — every trip day, highlighted in the crowd
+  /// forecast ([] = none, as the web home and food pages pass). Null: [date]
+  /// alone, or else the course draft's days.
+  final List<String>? tripDays;
 
   /// Rental car (true) or public transport (false).
   final bool? driving;

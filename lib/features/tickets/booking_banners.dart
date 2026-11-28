@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n/i18n.dart';
 import '../../models/json.dart';
@@ -19,6 +18,7 @@ import '../../ui/buttons.dart';
 import '../../ui/containers.dart';
 import '../../ui/icons/oreum_icons.dart';
 import '../../ui/pressable.dart';
+import '../place/links.dart';
 import 'ticket_model.dart';
 
 class BookingSource {
@@ -340,10 +340,7 @@ class _BookingCard extends StatelessWidget {
           const Spacer(),
           const SizedBox(height: 16),
           Pressable(
-            onTap: () => launchUrl(
-              Uri.parse(b.url),
-              mode: LaunchMode.externalApplication,
-            ),
+            onTap: () => openExternal(b.url),
             borderRadius: BorderRadius.circular(12),
             semanticLabel: '${t(open)} ${t('새 창')}',
             builder: (_, s) => Container(

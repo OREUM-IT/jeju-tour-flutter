@@ -144,7 +144,9 @@ class HubCatalogueRepository extends ChangeNotifier
             throw e;
           },
         )
-        .whenComplete(() => _resolving.remove(r.id));
+        .whenComplete(() {
+          _resolving.remove(r.id);
+        });
   }
 
   /// usePlaces.ts restorePlace — re-resolves a stored Hub place (Google
@@ -152,12 +154,15 @@ class HubCatalogueRepository extends ChangeNotifier
   /// stored id (`HubPlacesStore.retain(place.copyWith(id: id))`).
   Future<CoursePlace> restorePlace(String id) {
     final kind = id.split('-').length > 1 ? id.split('-')[1] : '';
-    return _restoring[id] ??= _fetchPlace(
-      kind,
-      id,
-      timeout: ApiConfig.hubPlaceTimeout,
-      failure: restoreFailed,
-    ).then((p) => p.copyWith(id: id)).whenComplete(() => _restoring.remove(id));
+    return _restoring[id] ??=
+        _fetchPlace(
+          kind,
+          id,
+          timeout: ApiConfig.hubPlaceTimeout,
+          failure: restoreFailed,
+        ).then((p) => p.copyWith(id: id)).whenComplete(() {
+          _restoring.remove(id);
+        });
   }
 
   Future<CoursePlace> _fetchPlace(

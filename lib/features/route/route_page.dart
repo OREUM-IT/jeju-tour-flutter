@@ -44,6 +44,25 @@ Future<void> Function(String fileName, String content)? debugShareFile;
 @visibleForTesting
 Future<void> Function(String text)? debugShareText;
 
+/// 코스 그리기 draft outside the widget (App.tsx keeps HikeHub mounted but
+/// hidden once opened, so a drawn route survives leaving the hub). The next
+/// RoutePlannerPage starts from this copy.
+class RouteMemory {
+  ({
+    String name,
+    RpMode mode,
+    Color color,
+    History hist,
+    List<Pair>? track,
+    RouteResult? res,
+    ProfileView profView,
+    SegTab tab,
+  })?
+  draft;
+}
+
+final routeMemoryProvider = Provider<RouteMemory>((ref) => RouteMemory());
+
 class RoutePlannerPage extends ConsumerStatefulWidget {
   const RoutePlannerPage({super.key, this.lastPlan});
   final Plan? lastPlan;
@@ -53,6 +72,7 @@ class RoutePlannerPage extends ConsumerStatefulWidget {
 
 class RoutePlannerPageState extends ConsumerState<RoutePlannerPage> {
   late final ApiClient api = ref.read(apiClientProvider);
+  late final RouteMemory _memory;
   final nameCtl = TextEditingController();
   final searchCtl = TextEditingController();
   RpMode mode = RpMode.bike;
@@ -82,6 +102,25 @@ class RoutePlannerPageState extends ConsumerState<RoutePlannerPage> {
   @override
   void initState() {
     super.initState();
+    _memory = ref.read(routeMemoryProvider);
+    final d = _memory.draft;
+    if (d != null) {
+      _named = true;
+      nameCtl.text = d.name;
+      mode = d.mode;
+      color = d.color;
+      hist = d.hist;
+      track = d.track;
+      res = d.res;
+      profView = d.profView;
+      tab = d.tab;
+      // A plan/analysis still running when the page left: run it again.
+      if (res == null && (track != null || points.length >= 2)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _recompute();
+        });
+      }
+    }
     _loadPresets();
   }
 
@@ -101,6 +140,16 @@ class RoutePlannerPageState extends ConsumerState<RoutePlannerPage> {
 
   @override
   void dispose() {
+    _memory.draft = (
+      name: nameCtl.text,
+      mode: mode,
+      color: color,
+      hist: hist,
+      track: track,
+      res: loading ? null : res,
+      profView: profView,
+      tab: tab,
+    );
     _planTimer?.cancel();
     _searchTimer?.cancel();
     _msgTimer?.cancel();

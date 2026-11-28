@@ -243,26 +243,36 @@ class _TicketFlightLinkState extends ConsumerState<TicketFlightLink> {
             ),
           ],
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final d in const [
-                ('in', '제주행', '제주 도착 시각'),
-                ('out', '제주발', '제주 출발 시각'),
-              ]) ...[
-                if (d.$1 == 'out') const SizedBox(width: 8),
-                Expanded(
-                  child: OptionButton(
-                    on: _direction == d.$1,
-                    label: t(d.$2),
-                    sub: t(d.$3),
-                    onPressed: () {
-                      _direction = d.$1;
-                      _reset();
-                    },
+          // role="radiogroup" aria-label={t('항공편 방향')} (TicketFlight.tsx).
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: t('항공편 방향'),
+            child: Row(
+              children: [
+                for (final d in const [
+                  ('in', '제주행', '제주 도착 시각'),
+                  ('out', '제주발', '제주 출발 시각'),
+                ]) ...[
+                  if (d.$1 == 'out') const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      inMutuallyExclusiveGroup: true,
+                      checked: _direction == d.$1,
+                      child: OptionButton(
+                        on: _direction == d.$1,
+                        label: t(d.$2),
+                        sub: t(d.$3),
+                        onPressed: () {
+                          _direction = d.$1;
+                          _reset();
+                        },
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
           const SizedBox(height: 12),
           LayoutBuilder(

@@ -40,10 +40,17 @@ Future<Map<String, String>> memberAuthHeaders(
 ]) async {
   final expected = expectedUser ?? auth.userId;
   final token = await auth.accessToken();
+  // With a GoTrue client, the token's own owner decides (the controller's
+  // userId only follows the auth stream, which lags an account switch).
+  final client = auth.auth;
+  final sessionUser = client == null
+      ? auth.userId
+      : client.currentSession?.user.id;
   if (token == null ||
       token.isEmpty ||
       expected == null ||
-      auth.userId != expected) {
+      auth.userId != expected ||
+      sessionUser != expected) {
     throw ApiException(
       ApiClient.signInMessage,
       status: 401,

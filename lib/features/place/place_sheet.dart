@@ -272,7 +272,9 @@ class _PlaceBody extends ConsumerWidget {
     final marked = ref.watch(bookmarksProvider).value.contains(p.id);
     final crowd = ref.watch(crowdRepositoryProvider).value;
     final inCourse = draft.placeIds.contains(p.id);
-    final tripDays = sheetContext?.date != null
+    final tripDays = sheetContext?.tripDays != null
+        ? sheetContext!.tripDays!
+        : sheetContext?.date != null
         ? [sheetContext!.date!]
         : draft.placeIds.isNotEmpty
         ? tripDatesOf(draft, today)
@@ -601,7 +603,13 @@ class _PlaceBody extends ConsumerWidget {
 
     final actions = PlaceActions(ref);
     Future<void> toggleCourse() =>
-        actions.toggle(context, p, stayWording: true);
+        // '숙소 지정을 해제했어요' only in the course builder (CoursePage.tsx);
+        // the home and food sheets say '코스에서 뺐어요'.
+        actions.toggle(
+          context,
+          p,
+          stayWording: !const {'home', 'food'}.contains(sheetContext?.source),
+        );
 
     // ── action bar ──
     final bar = Column(

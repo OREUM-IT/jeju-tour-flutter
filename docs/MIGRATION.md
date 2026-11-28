@@ -40,6 +40,9 @@
 2. **지도 타일 제공자(제품·비용)** — `tile.openstreetmap.org`는 앱 트래픽에 쓸 수 없고 웹의 Google Maps 키는 브라우저 전용입니다. 기본값 CARTO Voyager의 운영 약관을 확인하거나 정식 제공자를 정해 `MAP_TILE_URL`·`MAP_TILE_ATTRIBUTION`(·`MAP_TILE_SUBDOMAINS`)로 빌드합니다. 실시간 기상의 위성 바탕은 `MAP_SATELLITE_URL`·`MAP_SATELLITE_ATTRIBUTION`.
 3. **AI 추천의 네이티브 Origin 정책(백엔드)** — `/api/agent/recommend*`는 허용된 Origin이 없으면 403입니다. 앱 출처 + 머리글, 또는 로그인 토큰에 묶은 네이티브 예외 중 하나를 정한 뒤 `AGENT_NATIVE_ORIGIN=true`로 빌드하고 `AgentClient.nativeAllowed` 조건을 지웁니다. 웹 출처를 흉내 내지 않습니다.
 
+4. **유니버설 링크·앱 링크(웹 배포 + 서명 키)** — 앱은 `https://www.oreumit.com/?…` 링크를 웹과 같은 경로로 여는 코드(`_initialSiteLink`, `StartupLayer._onLink`)를 갖췄지만, 운영체제가 그 링크를 앱으로 넘기려면 다음이 모두 필요합니다: Android `autoVerify` https 인텐트 필터(`www.oreumit.com`·`oreumit.com`, 경로 `/`), iOS Associated Domains `applinks:www.oreumit.com`, 사이트의 `/.well-known/assetlinks.json`(릴리스 서명 SHA-256)·`/.well-known/apple-app-site-association`(팀 ID). 지금 사이트는 두 경로에 SPA HTML을 돌려주므로 매니페스트·자격만 넣으면 검증이 실패해 넣지 않았습니다. 그때까지 기기에서 사이트 링크는 브라우저로 열립니다.
+5. **인증 전송 동의·위치 신선도(앱에만 있는 동작)** — 단계 인증·단독 인증·안전 하산 인증·자전거 스탬프는 웹과 달리 전송 동의 체크와 「최근 2분 이내 위치」를 요구합니다(이식 전 앱 ae040e9부터 있던 동작, 위치·사진 전송 전 명시 동의). 유지하는 동안 이 네 문구는 웹 사전에 없으므로 `lib/i18n/app_only_strings.dart`에서 번역합니다. 웹과 똑같이 맞추기로 하면 `ConsentCheck`와 2분 검사를 지우면 됩니다.
+
 그 밖의 확인 사항: 커뮤니티 쓰기는 Origin과 Host를 비교하므로 Flutter 웹은 같은 출처로 서비스합니다. 스토어 출시에는 Android 서명·`ACCESS_MEDIA_LOCATION`, iOS 서명 팀이 필요합니다. 별명 기준 기록(챌린지·자전거길)은 다른 사람이 같은 별명을 쓸 수 있습니다.
 
 ## 서버 계약

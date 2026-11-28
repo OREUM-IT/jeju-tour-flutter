@@ -353,13 +353,41 @@ class SavedPlansStore extends ChangeNotifier {
     }
   }
 
-  /// Device plans (web legacy plans + the old app's 등반 일정).
-  int get legacyCount =>
-      legacyPlans().length + (legacyItems?.plans().length ?? 0);
+  /// True for a real /api/plan result — the shape the web's 내 여행 reads
+  /// (`p.request.startDate`, `p.summary.highlights.length`). The old app's
+  /// course builder also saved buildCourse() output under kind 'plan'
+  /// (no `request`, no `summary.highlights`); posting that to /products
+  /// would break the web list, so those entries stay on the device.
+  static bool isServerPlan(JsonMap plan) {
+    final request = plan['request'], summary = plan['summary'];
+    return plan['product'] is Map &&
+        request is Map &&
+        request['startDate'] is String &&
+        (request['startDate'] as String).isNotEmpty &&
+        summary is Map &&
+        summary['highlights'] is List;
+  }
 
-  /// importLegacy — migrate:true PUTs, then the products; local entries are
-  /// removed only once the server has them.
-  Future<void> importLegacy() async {
+  List<({String id, String title, JsonMap plan})> _legacyHikePlans() => [
+    for (final i in legacyItems?.plans() ?? const [])
+      if (isServerPlan(i.plan)) i,
+  ];
+
+  /// Web legacy course plans (`oreum-course-plans`), as the web counts them.
+  int get legacyCourseCount => legacyPlans().length;
+
+  /// The old app's 등반 일정 that can move to 한라산 등반 일정 (/products).
+  int get legacyHikeCount => _legacyHikePlans().length;
+
+  /// Device plans (web legacy plans + the old app's 등반 일정).
+  int get legacyCount => legacyCourseCount + legacyHikeCount;
+
+  /// importLegacy — migrate:true PUTs ([coursePlans]), then the products
+  /// ([hikePlans]); local entries are removed only once the server has them.
+  Future<void> importLegacy({
+    bool coursePlans = true,
+    bool hikePlans = true,
+  }) async {
     _loading = true;
     _notify();
     var products = false;
@@ -367,12 +395,14 @@ class SavedPlansStore extends ChangeNotifier {
       await _memberSerial(() async {
         final owner = _session.userId;
         if (owner == null) throw StateError('로그인이 필요합니다.');
-        final old = legacyPlans();
+        final old = coursePlans ? legacyPlans() : const <SavedPlan>[];
         for (final plan in old) {
           if (_session.userId != owner) throw StateError(accountChanged);
           await _putPlan(plan, migrate: true);
         }
-        final items = legacyItems?.plans() ?? const [];
+        final items = hikePlans
+            ? _legacyHikePlans()
+            : const <({String id, String title, JsonMap plan})>[];
         for (final item in items) {
           if (_session.userId != owner) throw StateError(accountChanged);
           final headers = await _headers(owner);

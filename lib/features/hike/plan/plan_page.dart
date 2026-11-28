@@ -86,6 +86,30 @@ const _challengeRows = [
 
 String _errMsg(Object e) => e is ApiException ? e.message : '$e';
 
+/// The planner's input and result outside the widget (App.tsx keeps HikeHub
+/// mounted but hidden once opened, "한 번 연 뒤에는 입력이 남도록"). The hub
+/// page is disposed when the user leaves /theme/hike (‹ 테마, account, data,
+/// rules …); the next PlanPage starts from this copy.
+class PlanMemory {
+  PlanFormState? form;
+  Plan? plan;
+  int? activeDay;
+  String? error;
+
+  /// The latest generate() run — a result that lands after the page was
+  /// disposed is kept only when no newer run started.
+  int gen = 0;
+
+  void clear() {
+    form = null;
+    plan = null;
+    activeDay = null;
+    error = null;
+  }
+}
+
+final planMemoryProvider = Provider<PlanMemory>((ref) => PlanMemory());
+
 class PlanPage extends ConsumerStatefulWidget {
   const PlanPage({super.key});
 
@@ -94,6 +118,7 @@ class PlanPage extends ConsumerStatefulWidget {
 }
 
 class PlanPageState extends ConsumerState<PlanPage> {
+  late final PlanMemory _memory;
   late PlanFormState form = PlanFormState.initial(hikeClock());
   late String _seenDay = kstToday(hikeClock());
   Plan? plan;
@@ -109,6 +134,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
   @override
   void initState() {
     super.initState();
+    _memory = ref.read(planMemoryProvider);
     // After this build: loading notifies the store's listeners (the shell's
     // meta banner), which must not happen while widgets are building.
     Future.microtask(() {
@@ -131,7 +157,26 @@ class PlanPageState extends ConsumerState<PlanPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) generate(form);
       });
+      return;
     }
+    final kept = _memory.form;
+    if (kept != null) {
+      form = kept.rolledOver(_seenDay, hikeClock());
+      plan = _memory.plan;
+      activeDay = _memory.activeDay;
+      error = _memory.error;
+      loading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _memory
+      ..form = form
+      ..plan = plan
+      ..activeDay = activeDay
+      ..error = loading ? null : error;
+    super.dispose();
   }
 
   /// generate() — validates, then POST /api/plan (120 s).
@@ -144,11 +189,26 @@ class PlanPageState extends ConsumerState<PlanPage> {
     });
     if (invalid != null) return;
     final n = ++_seq;
+    final g = ++_memory.gen;
+    final intents = ref.read(appIntentsProvider);
     try {
       final data = await ref
           .read(apiClientProvider)
           .post('/plan', f.toRequestBody(), timeout: ApiConfig.planTimeout);
-      if (!mounted || n != _seq) return;
+      if (!mounted) {
+        // Left the hub while generating: the web's hidden hub still shows
+        // the result on return.
+        final p = Plan.fromJson(data);
+        if (p != null && g == _memory.gen) {
+          _memory
+            ..plan = p
+            ..activeDay = null
+            ..error = null;
+          intents.setLastPlan(p);
+        }
+        return;
+      }
+      if (n != _seq) return;
       final p = Plan.fromJson(data);
       if (p == null) throw ApiException('요청 실패');
       setState(() {

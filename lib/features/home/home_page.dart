@@ -276,6 +276,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           PlaceSheetContext(
             source: 'home',
             date: ref.read(kstClockProvider).today,
+            tripDays: const [],
           ),
         ),
         onToggle: () => _toggle(p),

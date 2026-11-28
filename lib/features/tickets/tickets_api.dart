@@ -20,10 +20,17 @@ class TicketsApi {
   final ApiClient api;
   final AuthController auth;
 
-  Future<Map<String, String>> _h() => memberAuthHeaders(auth);
+  /// [owner]: the member captured when the work started — an account switch
+  /// in between makes the call fail instead of writing with the new token.
+  Future<Map<String, String>> _h(String? owner) =>
+      memberAuthHeaders(auth, owner);
 
-  Future<List<TravelTicket>> list() async =>
-      TravelTicket.listFrom(await api.get('/tickets', headers: await _h()));
+  Future<List<TravelTicket>> list({String? owner}) async {
+    final o = owner ?? auth.userId;
+    return TravelTicket.listFrom(
+      await api.get('/tickets', headers: await _h(o)),
+    );
+  }
 
   /// PUT /api/tickets/:id — [file]: [keepFile], null (remove) or a new
   /// attachment.
@@ -32,7 +39,9 @@ class TicketsApi {
     TicketInput input, {
     required int revision,
     Object? file = keepFile,
+    String? owner,
   }) async {
+    final o = owner ?? auth.userId;
     final body = {
       ...input.toJson(),
       'revision': revision,
@@ -40,27 +49,34 @@ class TicketsApi {
         'file': file is TicketAttachment ? file.toJson() : null,
     };
     return TravelTicket.fromJson(
-      await api.put('/tickets/$id', body, headers: await _h()),
+      await api.put('/tickets/$id', body, headers: await _h(o)),
     );
   }
 
   /// 휴지통으로 이동 / 복원.
-  Future<void> archive(TravelTicket t, bool deleted) async => api.patch(
-    '/tickets/${t.id}/archive',
-    {'revision': t.revision, 'deleted': deleted},
-    headers: await _h(),
-  );
+  Future<void> archive(TravelTicket t, bool deleted, {String? owner}) async {
+    final o = owner ?? auth.userId;
+    await api.patch('/tickets/${t.id}/archive', {
+      'revision': t.revision,
+      'deleted': deleted,
+    }, headers: await _h(o));
+  }
 
   /// 영구 삭제 — the server accepts it only for a trashed ticket.
-  Future<void> purge(TravelTicket t) async => api.delete(
-    '/tickets/${t.id}',
-    body: {'revision': t.revision},
-    headers: await _h(),
-  );
+  Future<void> purge(TravelTicket t, {String? owner}) async {
+    final o = owner ?? auth.userId;
+    await api.delete(
+      '/tickets/${t.id}',
+      body: {'revision': t.revision},
+      headers: await _h(o),
+    );
+  }
 
   /// GET /api/tickets/:id/file — raw bytes.
-  Future<ApiBytes> file(String id) async =>
-      api.getBytes('/tickets/$id/file', headers: await _h());
+  Future<ApiBytes> file(String id, {String? owner}) async {
+    final o = owner ?? auth.userId;
+    return api.getBytes('/tickets/$id/file', headers: await _h(o));
+  }
 
   /// The flight lookup (public; the data.go.kr key stays on the server).
   Future<TransportResult<FlightInfo>> flights(

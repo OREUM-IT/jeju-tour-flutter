@@ -108,7 +108,8 @@ class _CertPageState extends ConsumerState<CertPage> {
       targetId = p.targetId!;
       _defaultRoute();
     }
-    if (p.route != null) route = p.route!;
+    // CertPage.tsx `if (prefill.route)` — an empty route is no route.
+    if (p.route?.isNotEmpty ?? false) route = p.route!;
   }
 
   void _onTargets() => _defaultRoute();
@@ -119,7 +120,7 @@ class _CertPageState extends ConsumerState<CertPage> {
     if (t != null &&
         t.routes.isNotEmpty &&
         !t.routes.contains(route) &&
-        widget.prefill?.route == null) {
+        (widget.prefill?.route ?? '').isEmpty) {
       route = t.routes.first;
     }
   }

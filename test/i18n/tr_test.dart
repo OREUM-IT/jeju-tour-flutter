@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jeju_tour_flutter/i18n/app_only_strings.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
@@ -288,7 +289,11 @@ void main() {
         final places = parseDictionary(
           await rootBundle.loadString('assets/i18n/places.en.json'),
         )!;
-        expect(en.length, {...places, ...ui}.length);
+        // The app-only keys (app_only_strings.dart) sit underneath.
+        expect(en.length, {...?appOnlyStrings['en'], ...places, ...ui}.length);
+        for (final e in appOnlyStrings['en']!.entries) {
+          expect(en[e.key], ui[e.key] ?? places[e.key] ?? e.value);
+        }
         for (final k in ui.keys.take(50)) {
           expect(en[k], ui[k]);
         }

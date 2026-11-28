@@ -125,6 +125,7 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
         PlaceSheetContext(
           source: 'food',
           date: ref.read(kstClockProvider).today,
+          tripDays: const [],
         ),
       );
 
