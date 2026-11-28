@@ -10,24 +10,18 @@
 ///     // The 지도 tab embeds buildExploreMapTab() from features/explore/entry.dart.
 /// ```
 ///
-/// STUB: until WP3 lands this hosts the pre-port 코스 빌더
-/// (lib/features/builder.dart) so nothing is lost.
+/// The web's CoursePage (client/features/course) — see course_page.dart.
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 
-import '../../app/legacy.dart';
 import '../../app/menus.dart';
-import '../builder.dart';
+import 'course_page.dart';
 
-class CourseEntry extends ConsumerWidget {
+class CourseEntry extends StatelessWidget {
   const CourseEntry({super.key, this.request});
   final CourseRequest? request;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => BuilderPage(
-    api: ref.watch(legacyApiProvider),
-    store: ref.watch(tripStoreProvider),
-  );
+  Widget build(BuildContext context) => CoursePage(request: request);
 }
