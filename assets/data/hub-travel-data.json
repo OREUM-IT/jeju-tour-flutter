@@ -1,0 +1,289 @@
+{
+  "sources": {
+    "markets": {
+      "title": "서귀포시 전통시장 정보",
+      "url": "https://jejudatahub.net/data/view/data/985"
+    },
+    "beaches": {
+      "title": "제주특별자치도 해수욕장 정보",
+      "url": "https://jejudatahub.net/data/view/data/784"
+    },
+    "offices": {
+      "title": "제주 관광 안내소 현황",
+      "url": "https://jejudatahub.net/data/view/data/1022"
+    }
+  },
+  "markets": [
+    {
+      "name": "서귀포 매일올레시장",
+      "address": "서귀동 277-1",
+      "opening": "매일",
+      "days": [],
+      "daily": true,
+      "parking": 532,
+      "toilets": 2,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "서귀포향토 오일시장",
+      "address": "동홍동 774-3",
+      "opening": "끝자리가 4,9일",
+      "days": [
+        4,
+        9
+      ],
+      "daily": false,
+      "parking": 760,
+      "toilets": 3,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "중문오일시장",
+      "address": "중문동 2123-1",
+      "opening": "끝자리가 3,8일",
+      "days": [
+        3,
+        8
+      ],
+      "daily": false,
+      "parking": 47,
+      "toilets": 1,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "대정오일시장",
+      "address": "하모리 1089-15",
+      "opening": "끝자리가 1,6일",
+      "days": [
+        1,
+        6
+      ],
+      "daily": false,
+      "parking": 245,
+      "toilets": 1,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "고성오일시장",
+      "address": "고성리 1180-34",
+      "opening": "끝자리가 4,9일",
+      "days": [
+        4,
+        9
+      ],
+      "daily": false,
+      "parking": 106,
+      "toilets": 1,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "성산오일시장",
+      "address": "성산리 181-6",
+      "opening": "끝자리가 1,6일",
+      "days": [
+        1,
+        6
+      ],
+      "daily": false,
+      "parking": null,
+      "toilets": 1,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "표선오일시장",
+      "address": "표선리 1001-1",
+      "opening": "끝자리가 2,7일",
+      "days": [
+        2,
+        7
+      ],
+      "daily": false,
+      "parking": 25,
+      "toilets": 1,
+      "asOf": "2021-11-24"
+    },
+    {
+      "name": "모슬포중앙시장",
+      "address": "하모리822-7",
+      "opening": "매일",
+      "days": [],
+      "daily": true,
+      "parking": 25,
+      "toilets": 1,
+      "asOf": "2021-11-24"
+    }
+  ],
+  "beaches": [
+    {
+      "name": "이호테우",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 0,
+      "parking": 125
+    },
+    {
+      "name": "삼양",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 1,
+      "parking": 186
+    },
+    {
+      "name": "협재",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 4,
+      "showers": 2,
+      "fountains": 0,
+      "parking": 800
+    },
+    {
+      "name": "금능",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 2,
+      "parking": 112
+    },
+    {
+      "name": "곽지",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 3,
+      "showers": 1,
+      "fountains": 4,
+      "parking": 287
+    },
+    {
+      "name": "김녕",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 3,
+      "showers": 1,
+      "fountains": 1,
+      "parking": 256
+    },
+    {
+      "name": "월정",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 1,
+      "parking": 314
+    },
+    {
+      "name": "중문색달",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 0,
+      "parking": 152
+    },
+    {
+      "name": "신양섭지",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 1,
+      "parking": 37
+    },
+    {
+      "name": "화순금모래",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 1,
+      "parking": 121
+    },
+    {
+      "name": "표선",
+      "year": 2023,
+      "asOf": "2023-12-31",
+      "toilets": 1,
+      "showers": 1,
+      "fountains": 1,
+      "parking": 100
+    }
+  ],
+  "offices": [
+    {
+      "name": "제주국제공항(국내선,국제선)",
+      "hours": "07:00～마지막항공편",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "제주항 연안여객터미널",
+      "hours": "10:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "제주항 국제여객터미널",
+      "hours": "06:00,11:30~19:30",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "성산항 여객터미널",
+      "hours": "08:00~17:30",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "제주관광정보센터",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "용두암관광안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "탑동 관광안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "시외버스터미널 안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "연동안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "천지연관광안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "정방폭포관광안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "제주월드컵경기장관광안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "주상절리방문객센터",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    },
+    {
+      "name": "천제연폭포 관광안내소",
+      "hours": "09:00～18:00",
+      "asOf": "2021-02-18"
+    }
+  ]
+}
