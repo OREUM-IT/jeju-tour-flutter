@@ -365,6 +365,7 @@ class _PlaceBody extends ConsumerWidget {
                     ColoredBox(
                       color: k.fill,
                       child: Image.network(
+                        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                         im.url,
                         fit: BoxFit.cover,
                         semanticLabel: im.name ?? name,

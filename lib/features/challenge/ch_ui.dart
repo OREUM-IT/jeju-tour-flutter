@@ -511,6 +511,7 @@ class ApiPhoto extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Image.network(
+          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
           url!,
           height: height,
           width: width ?? double.infinity,

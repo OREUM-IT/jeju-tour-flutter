@@ -63,6 +63,7 @@ Widget _photo(String src, double width) {
             Image.asset(src, fit: BoxFit.cover);
   if (path.startsWith('http')) {
     return Image.network(
+      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
       path,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -153,8 +154,13 @@ class _HeroSliderState extends State<HeroSlider>
     final ctx = _tabKeys[_i]?.currentContext;
     if (ctx == null || !_tabsScroll.hasClients) return;
     final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    Scrollable.ensureVisible(
-      ctx,
+    final target = ctx.findRenderObject();
+    if (target == null) return;
+    // Only the tab strip may move: Scrollable.ensureVisible would also scroll
+    // every ancestor (the page), pulling the reader back up to the hero each
+    // time the slide changes. The web scrolls the tab row horizontally only.
+    _tabsScroll.position.ensureVisible(
+      target,
       alignment: .5,
       duration: reduce ? Duration.zero : const Duration(milliseconds: 300),
     );

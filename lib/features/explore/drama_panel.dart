@@ -331,6 +331,7 @@ class _DramaPanelState extends State<DramaPanel> {
                     ),
                     if (thumb != null)
                       Image.network(
+                        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                         thumb,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),

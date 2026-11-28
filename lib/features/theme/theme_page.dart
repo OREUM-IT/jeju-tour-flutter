@@ -229,6 +229,7 @@ class ThemePoster extends StatelessWidget {
       if (src == null) return fallback();
       return src.startsWith('http')
           ? Image.network(
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               src,
               fit: fit,
               alignment: align,

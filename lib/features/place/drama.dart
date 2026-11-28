@@ -232,6 +232,8 @@ class _ClipPlayerState extends State<ClipPlayer> {
                       fit: StackFit.expand,
                       children: [
                         Image.network(
+                          webHtmlElementStrategy:
+                              WebHtmlElementStrategy.fallback,
                           clipThumb(c.id),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -420,6 +422,8 @@ class _ClipPlayerState extends State<ClipPlayer> {
                           ),
                         ),
                         child: Image.network(
+                          webHtmlElementStrategy:
+                              WebHtmlElementStrategy.fallback,
                           clipThumb(widget.clips[j].id),
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -500,6 +504,7 @@ class DramaSection extends StatelessWidget {
                       ),
                     ),
                     Image.network(
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                       d.img!,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),

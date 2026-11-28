@@ -496,6 +496,8 @@ class PosterTile extends StatelessWidget {
                         duration: const Duration(milliseconds: 300),
                         child: img.startsWith('http')
                             ? Image.network(
+                                webHtmlElementStrategy:
+                                    WebHtmlElementStrategy.fallback,
                                 img,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) =>
