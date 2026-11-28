@@ -36,16 +36,36 @@ Future<T?> showOreumModal<T>(
   required WidgetBuilder builder,
   ModalSize size = ModalSize.md,
   Widget? hero,
+  Widget? bottomBar,
+  bool barrierDismissible = true,
+  RouteSettings? routeSettings,
+}) => showOreumModalRoute<T>(
+  context,
+  size: size,
+  barrierDismissible: barrierDismissible,
+  routeSettings: routeSettings,
+  builder: (ctx, sheet) => OreumModalFrame(
+    title: title,
+    hero: hero,
+    sheet: sheet,
+    bottomBar: bottomBar,
+    child: Builder(builder: builder),
+  ),
+);
+
+/// The route half of [showOreumModal] — the bottom sheet below 640 px or the
+/// centred dialog from 640 — for screens that draw their own frame (the
+/// place sheet, whose action bar depends on its state). [builder] gets
+/// `sheet: true` for the bottom-sheet layout.
+Future<T?> showOreumModalRoute<T>(
+  BuildContext context, {
+  required Widget Function(BuildContext context, bool sheet) builder,
+  ModalSize size = ModalSize.md,
   bool barrierDismissible = true,
   RouteSettings? routeSettings,
 }) {
   final wide = MediaQuery.sizeOf(context).width >= Breakpoints.sm;
-  Widget body(BuildContext ctx) => OreumModalFrame(
-    title: title,
-    hero: hero,
-    sheet: !wide,
-    child: Builder(builder: builder),
-  );
+  Widget body(BuildContext ctx) => builder(ctx, !wide);
   if (!wide) {
     return showModalBottomSheet<T>(
       context: context,
@@ -102,7 +122,9 @@ Future<T?> showOreumModal<T>(
 }
 
 /// The modal's inner layout — scrollable body with the title row and the
-/// 40 px close button (or the hero layout).
+/// 40 px close button (or the hero layout). [bottomBar] stays pinned below
+/// the scrolling body behind a 1 px top line (the place sheet's 담기 ·
+/// 길찾기 bar).
 class OreumModalFrame extends StatelessWidget {
   const OreumModalFrame({
     super.key,
@@ -110,17 +132,44 @@ class OreumModalFrame extends StatelessWidget {
     required this.child,
     this.hero,
     this.sheet = false,
+    this.bottomBar,
   });
   final String title;
   final Widget child;
   final Widget? hero;
   final bool sheet;
+  final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context) {
+    final bar = bottomBar;
+    final body = _body(context);
+    if (bar == null) return body;
     final k = context.tokens;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.sm;
     final padH = wide ? 24.0 : 20.0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(child: body),
+        Container(
+          decoration: BoxDecoration(
+            color: k.surface,
+            border: Border(top: BorderSide(color: k.line)),
+          ),
+          padding: EdgeInsets.fromLTRB(padH, 12, padH, 16),
+          child: SafeArea(top: false, child: bar),
+        ),
+      ],
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    final k = context.tokens;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.sm;
+    final padH = wide ? 24.0 : 20.0;
+    final bottom = bottomBar == null ? 24.0 : 8.0;
     void close() => Navigator.of(context).maybePop();
     final closeLabel = context.t('닫기');
     if (hero != null) {
@@ -168,7 +217,7 @@ class OreumModalFrame extends StatelessWidget {
                       top: Radius.circular(24),
                     ),
                   ),
-                  padding: EdgeInsets.fromLTRB(padH, 20, padH, 24),
+                  padding: EdgeInsets.fromLTRB(padH, 20, padH, bottom),
                   child: child,
                 ),
               ),
@@ -183,7 +232,7 @@ class OreumModalFrame extends StatelessWidget {
       explicitChildNodes: true,
       label: title,
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(padH, wide ? 20 : 8, padH, 24),
+        padding: EdgeInsets.fromLTRB(padH, wide ? 20 : 8, padH, bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -309,6 +309,51 @@ class ApiClient {
     );
   }
 
+  /// Any status, unparsed: the status code (202 vs 200), the headers
+  /// (lower-case names; Retry-After) and the body bytes, for callers that
+  /// read the envelope themselves (the AI job flow, the hike-records store
+  /// with its `hints`). [body] is sent as JSON, [bytes] as is with
+  /// [contentType]. Only transport failures throw: [ApiException] with
+  /// [ApiFailure.timeout], [ApiFailure.cancelled] or [ApiFailure.network].
+  Future<ApiBytes> requestRaw(
+    String method,
+    String path, {
+    Object? body,
+    Uint8List? bytes,
+    String? contentType,
+    Map<String, Object?>? query,
+    Map<String, String>? headers,
+    Duration? timeout,
+    CancelToken? cancel,
+    ApiAuth auth = ApiAuth.auto,
+  }) async {
+    final h = <String, String>{'Accept': 'application/json', ...?headers};
+    var payload = bytes;
+    if (payload != null) {
+      if (contentType != null) h['Content-Type'] = contentType;
+    } else if (body != null) {
+      h.putIfAbsent('Content-Type', () => 'application/json; charset=utf-8');
+      payload = utf8.encode(body is String ? body : jsonEncode(body));
+    }
+    final response = await _send(
+      method,
+      path,
+      query: query,
+      headers: h,
+      bytes: payload,
+      timeout: timeout,
+      cancel: cancel,
+      auth: auth,
+    );
+    return ApiBytes(
+      response.bodyBytes,
+      status: response.statusCode,
+      headers: {
+        for (final e in response.headers.entries) e.key.toLowerCase(): e.value,
+      },
+    );
+  }
+
   /// Like [request], but returns the whole envelope for routes that put
   /// fields next to `data` (POST /member/profile/naver → `updated`). Errors
   /// follow the same envelope rules.

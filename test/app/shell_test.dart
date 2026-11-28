@@ -2,12 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/app/bottom_nav.dart';
 import 'package:jeju_tour_flutter/app/footer.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jeju_tour_flutter/app/header.dart';
+import 'package:jeju_tour_flutter/app/intents.dart';
+import 'package:jeju_tour_flutter/app/menus.dart';
 import 'package:jeju_tour_flutter/app/shell_state.dart';
+import 'package:jeju_tour_flutter/features/community/entry.dart';
 import 'package:jeju_tour_flutter/features/hike/entry.dart';
 import 'package:jeju_tour_flutter/features/theme/entry.dart';
 
 import 'app_harness.dart';
+
+/// Scrolls the page until the footer (the end of every page) is built.
+Future<void> scrollToFooter(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byType(AppFooter),
+    600,
+    scrollable: find.byType(Scrollable).first,
+    maxScrolls: 100,
+  );
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUp(() {
@@ -34,8 +49,7 @@ void main() {
         expect(find.text(label), findsWidgets, reason: label);
       }
       // The footer ends the page scroll.
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
-      await tester.pumpAndSettle();
+      await scrollToFooter(tester);
       expect(find.byType(AppFooter), findsOneWidget);
       expect(find.text('REPLAY'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -63,11 +77,13 @@ void main() {
       expect(find.byType(ThemeEntry), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 테마 › 한라산 › 등반 플래너 (the pre-port planner on the plan tab).
-      await tester.tap(find.text('등반 플래너').first);
+      // 테마 › 한라산 (the 한라산 poster calls goHike) on the planner tab.
+      ProviderScope.containerOf(
+        tester.element(find.byType(ThemeEntry)),
+      ).read(appIntentsProvider).goHike(HikeTab.plan);
       await tester.pumpAndSettle();
       expect(find.byType(HikeHubEntry), findsOneWidget);
-      expect(find.text('일정 조회'), findsWidgets);
+      expect(find.text('등반 플래너'), findsWidgets);
       expect(tester.takeException(), isNull);
 
       // Tab switch keeps the hub (one page for every tab).
@@ -88,16 +104,21 @@ void main() {
 
       await tester.tap(menu('커뮤니티'));
       await tester.pumpAndSettle();
-      expect(find.text('준비 중'), findsOneWidget);
+      expect(find.byType(CommunityEntry), findsOneWidget);
+      expect(find.text('함께 나누면, 더 좋은 제주'), findsOneWidget);
 
       await tester.tap(menu('홈'));
       await tester.pumpAndSettle();
-      expect(find.text('제주 날씨'), findsOneWidget);
+      expect(find.text('제주 날씨'), findsWidgets);
 
       // Footer link → 규제 확인 (outside the menu shell).
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('규제 확인'));
+      await scrollToFooter(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppFooter),
+          matching: find.text('규제 확인'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('규제 확인'), findsWidgets);
       expect(find.byType(AppHeader), findsOneWidget);

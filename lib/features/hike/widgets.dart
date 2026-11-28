@@ -8,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
-import '../../models/categories.dart' show BadgeTone;
 import '../../ui/pressable.dart';
 
 /// Opens an official external page (visithalla, booking sites, KMA …) in the
@@ -235,48 +234,3 @@ Future<void> hikeAlert(BuildContext context, String message) =>
         ],
       ),
     );
-
-/// Badge (ui.tsx Badge) whose text wraps instead of overflowing narrow
-/// cards (the kit's OreumBadge keeps one line).
-class HikeBadge extends StatelessWidget {
-  const HikeBadge(
-    this.text, {
-    super.key,
-    this.tone = BadgeTone.slate,
-    this.leading,
-  });
-  final String text;
-  final BadgeTone tone;
-  final Widget? leading;
-  @override
-  Widget build(BuildContext context) {
-    final c = context.tokens.badge(tone);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: c.bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (leading != null) ...[
-            IconTheme.merge(
-              data: IconThemeData(color: c.fg),
-              child: leading!,
-            ),
-            const SizedBox(width: 4),
-          ],
-          Flexible(
-            child: Text(
-              text,
-              style: OreumType.micro
-                  .weight(FontWeight.w500)
-                  .copyWith(color: c.fg),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

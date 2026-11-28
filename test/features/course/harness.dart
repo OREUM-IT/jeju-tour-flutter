@@ -11,7 +11,7 @@ import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/core/kst.dart';
 import 'package:jeju_tour_flutter/data/providers.dart';
 import 'package:jeju_tour_flutter/features/course/course_page.dart';
-import 'package:jeju_tour_flutter/features/course/engine/plans.dart';
+import 'package:jeju_tour_flutter/stores/saved_plans_store.dart';
 import 'package:jeju_tour_flutter/features/course/entry.dart';
 import 'package:jeju_tour_flutter/theme/app_theme.dart';
 import 'package:jeju_tour_flutter/theme/tokens.dart';

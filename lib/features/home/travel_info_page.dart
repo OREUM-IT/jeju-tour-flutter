@@ -49,15 +49,9 @@ class TravelInfoPage extends ConsumerWidget {
         ),
         const SizedBox(height: 24),
         switch (kind) {
-          TravelInfoKind.weather => Section(
-            title: context.t('오늘 제주 날씨'),
-            meta: dateLabel(today),
-            action: OreumTextButton(
-              onPressed: () => intents.goHike(HikeTab.weather),
-              label: context.t('실시간 기상 보기'),
-            ),
-            child: const HomeWeatherBoardEntry(),
-          ),
+          // WP7's board is the whole 「오늘 제주 날씨」 Section
+          // (TravelInfoPage.tsx:57 with HomeWeatherMap).
+          TravelInfoKind.weather => const HomeWeatherBoardEntry(),
           TravelInfoKind.exchange => ExchangeRates(key: ValueKey(today)),
           TravelInfoKind.duty => const DutyFree(),
           TravelInfoKind.tour => const CityTourSection(),
@@ -81,7 +75,9 @@ class CityTourSection extends ConsumerWidget {
         final tours = [
           for (final x in cityTours) (x, matchStops(x.stops, res.places)),
         ];
-        final dt = OreumType.caption.weight(FontWeight.w500).copyWith(color: k.fgSubtle);
+        final dt = OreumType.caption
+            .weight(FontWeight.w500)
+            .copyWith(color: k.fgSubtle);
         final dd = OreumType.caption.copyWith(color: k.fgMuted);
         return Section(
           title: t('제주 시티투어'),

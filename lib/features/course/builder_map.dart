@@ -20,7 +20,7 @@ import 'course_tab.dart' show roadRetry;
 import 'engine/road_display.dart';
 import 'engine/schedule.dart';
 import 'engine/stable_sort.dart';
-import 'fab_avoid.dart';
+import '../../ui/fab_avoid.dart';
 import 'widgets.dart';
 
 LatLng _ll(LatLon p) => LatLng(p.lat, p.lon);

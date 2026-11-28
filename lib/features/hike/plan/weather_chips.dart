@@ -67,12 +67,12 @@ class WeatherChips extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            HikeBadge(
+            OreumBadge(
               summitText.toString().trimRight(),
               tone: levelTone(s?.level),
               leading: const OreumIcon('mountain', size: 14),
             ),
-            HikeBadge(
+            OreumBadge(
               coastText.toString().trimRight(),
               tone: rainy
                   ? BadgeTone.blue
@@ -89,7 +89,7 @@ class WeatherChips extends StatelessWidget {
               ),
             ),
             if (cr?.sunrise != null)
-              HikeBadge(
+              OreumBadge(
                 '${cr!.sunrise} · ${cr.sunset ?? ''}',
                 leading: const OreumIcon('sun', size: 14),
               ),

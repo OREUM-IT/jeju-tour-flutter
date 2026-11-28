@@ -118,7 +118,7 @@ class ChallengeStepInfo extends StatelessWidget {
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (p != null) HikeBadge(peakName(p, t), tone: BadgeTone.green),
+          if (p != null) OreumBadge(peakName(p, t), tone: BadgeTone.green),
           Text(
             '${translatePublicText(t, asString(c['start']))} → ${translatePublicText(t, asString(c['end']))}',
             style: OreumType.caption.copyWith(color: k.fgMuted),

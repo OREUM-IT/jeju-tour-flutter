@@ -7,15 +7,16 @@ import '../../models/course_draft.dart';
 import '../../models/course_place.dart';
 import '../../models/json.dart';
 import '../../models/plan.dart';
+import '../course/entry.dart' show buildSchedule, noLegs;
 import 'community_model.dart';
 
 CommunityItinerary? _accept(CommunityItinerary v) =>
     itineraryOrNull(v.toJson());
 
 /// snapshotCourse — a saved course as a public itinerary. Dates are never
-/// invented. The web splits the days with the course schedule engine
-/// (buildSchedule, WP3); without it the stops are spread over the trip's
-/// days in course order (lodging closes its day).
+/// invented. The days are split with the course schedule engine
+/// (buildSchedule, without road legs) as on the web; if it fails, every
+/// stop goes on one day.
 CommunityItinerary? snapshotCourse(
   SavedPlan plan,
   List<CoursePlace> catalog, {
@@ -34,30 +35,24 @@ CommunityItinerary? snapshotCourse(
       ItineraryStop(p.name, placeCategory(p).label);
   final start = plan.draft.startDate;
   final end = plan.draft.endDate;
-  var count = 1;
-  if (start != null && end != null) {
-    try {
-      count = (Kst.daysBetween(start, end) + 1).clamp(1, 14);
-    } catch (_) {
-      count = 1;
-    }
-  }
-  final visits = ordered.where((p) => p.cat != CourseCat.stay).toList();
-  final stays = ordered.where((p) => p.cat == CourseCat.stay).toList();
-  final days = <ItineraryDay>[];
-  if (count > 1 && visits.isNotEmpty) {
-    final per = (visits.length / count).ceil();
-    for (var d = 0; d < count; d++) {
-      final chunk = visits.skip(d * per).take(per).map(named).toList();
-      if (d < count - 1 && stays.isNotEmpty) {
-        chunk.add(named(stays[d < stays.length ? d : stays.length - 1]));
-      }
-      final stops = chunk.take(24).toList();
+  var days = <ItineraryDay>[];
+  try {
+    final schedule = buildSchedule(
+      plan.draft,
+      ordered,
+      noLegs,
+      today ?? Kst.today(),
+    );
+    for (final day in schedule.days) {
+      final stops = [
+        for (final stop in day.stops) named(stop.place),
+        if (day.lodging != null) named(day.lodging!),
+      ].take(24).toList();
       if (stops.isEmpty) continue;
-      days.add(
-        ItineraryDay(d + 1, start != null ? Kst.addDays(start, d) : '', stops),
-      );
+      days.add(ItineraryDay(day.day, start != null ? day.date : '', stops));
     }
+  } catch (_) {
+    days = [];
   }
   if (days.isEmpty) {
     final stops = ordered.map(named).take(24).toList();

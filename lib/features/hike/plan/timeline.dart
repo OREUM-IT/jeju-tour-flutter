@@ -359,7 +359,7 @@ class _StepItemState extends State<StepItem> {
                       runSpacing: 6,
                       children: [
                         for (final a in s.alts)
-                          HikeBadge(
+                          OreumBadge(
                             '${t('대안')} · ${t(a.name)}${a.distKm != null ? ' (${js(a.distKm)}km)' : ''}${a.hours?.status == 'confirmed' ? ' · ${translatePublicText(t, a.hours!.today.replaceFirst(RegExp(r'^\S+ '), ''))}' : ''}',
                             tone: a.hours?.status == 'confirmed'
                                 ? BadgeTone.green

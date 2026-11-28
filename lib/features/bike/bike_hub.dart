@@ -802,7 +802,7 @@ class _SectionsTabState extends State<_SectionsTab> {
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: ChTextButton(
+                  child: OreumTextButton(
                     onPressed: widget.onRoute,
                     label: context.t('코스 그리기에서 구간 고도 그래프 보기'),
                   ),
@@ -894,7 +894,7 @@ class _SectionsTabState extends State<_SectionsTab> {
                             ),
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: ChTextButton(
+                            child: OreumTextButton(
                               onPressed: widget.onShowLinks,
                               label: context.t('지도에서 보기'),
                             ),
@@ -1347,7 +1347,7 @@ class StampTabState extends ConsumerState<_StampTab> {
                   '이 스탬프는 앱 안의 기록입니다. 공식 제주환상종주 인증은 인증센터 빨간 무인부스 도장(종이 인증수첩) 또는 자전거행복나눔 앱 사이버인증으로 하고, 완주 스티커는 용두암 관광안내소(064-728-3918)·제주공항 1층 GATE 1 종주인증센터에서 받습니다.',
                 ),
               ),
-              ChTextButton(
+              OreumTextButton(
                 onPressed: widget.onInfo,
                 label: context.t('공식 인증 방법 보기'),
               ),

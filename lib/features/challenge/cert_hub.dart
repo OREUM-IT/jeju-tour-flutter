@@ -27,6 +27,7 @@ import 'models.dart';
 import 'my_progress.dart';
 import 'nickname.dart';
 import 'weather.dart';
+import '../hike/entry.dart' show hikeRecordsProvider;
 
 /// 'single' is 1947-Peak 단독 인증 (정상석만) inside 단계 인증.
 enum HubTab { stage, single, weather, hall }
@@ -203,6 +204,7 @@ class CertHubState extends ConsumerState<CertHub> {
           )
         else
           Wrap(spacing: 8, runSpacing: 8, children: buttons),
+        const OfficialCerts(),
       ],
     );
     final mountain = ElevationMountain(
@@ -416,6 +418,65 @@ class CertHubState extends ConsumerState<CertHub> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// OfficialCerts (CertHub.tsx) — the member's uploaded 1947-Peak official
+/// certificates (내 탐방 기록 with a file), from the shared hike-records
+/// store. Nothing when signed out or when there is none.
+class OfficialCerts extends ConsumerStatefulWidget {
+  const OfficialCerts({super.key});
+  @override
+  ConsumerState<OfficialCerts> createState() => _OfficialCertsState();
+}
+
+class _OfficialCertsState extends ConsumerState<OfficialCerts> {
+  @override
+  void initState() {
+    super.initState();
+    // useHikeRecords: the first visit fetches the member's list.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(hikeRecordsProvider).ensureLoaded();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.tokens;
+    final certs = ref
+        .watch(hikeRecordsProvider)
+        .view()
+        .records
+        .where((r) => r.hasCert)
+        .toList();
+    if (certs.isEmpty) return const SizedBox.shrink();
+    final style = OreumType.caption.weight(FontWeight.w600);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        key: const ValueKey('official-certs'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: k.successWeak,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text:
+                    '🏅 ${context.t('1947-Peak 공식 등정인증서 {n}건', {'n': certs.length})} ',
+              ),
+              TextSpan(
+                text: '· ${certs.take(3).map((r) => r.hikeDate).join(' · ')}',
+                style: style.weight(FontWeight.w400).copyWith(color: k.fgMuted),
+              ),
+            ],
+          ),
+          style: style.copyWith(color: k.success),
+        ),
+      ),
     );
   }
 }

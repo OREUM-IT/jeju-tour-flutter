@@ -9,6 +9,9 @@
 ///     // through AppIntents.loadCourse.
 /// const AgentHistoryEntry({Key? key});
 ///     // 내 AI 추천 기록 panel, embedded by the WP9 account page.
+/// const QuestionnaireSummaryEntry({Key? key});
+///     // 검토한 설문 조건 (QuestionnaireSummary.tsx) below the course
+///     // builder's summary line; nothing while the session is empty.
 /// ```
 library;
 
@@ -23,9 +26,18 @@ import '../../stores/catalogue_merge.dart';
 import '../../ui/modal.dart';
 import 'data/transport.dart';
 import 'ui/agent_history_panel.dart';
+import 'ui/questionnaire_summary.dart';
 import 'ui/theme_quiz.dart';
 
 export 'ui/theme_quiz.dart' show ThemeQuiz;
+
+/// 검토한 설문 조건 — reads questionnaireSessionProvider (in memory only).
+class QuestionnaireSummaryEntry extends StatelessWidget {
+  const QuestionnaireSummaryEntry({super.key});
+
+  @override
+  Widget build(BuildContext context) => const QuestionnaireSummaryPanel();
+}
 
 /// 나의 제주 여행 테마 (ThemeQuiz.tsx in `<Modal size="md">`). Closing the
 /// modal disposes the quiz, which resets its answers and aborts AI work.

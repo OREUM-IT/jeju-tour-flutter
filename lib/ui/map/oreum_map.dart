@@ -65,7 +65,9 @@ abstract final class MapTiles {
   /// The tile layer.
   static TileLayer layer({bool satellite = false}) => TileLayer(
     urlTemplate: satellite && satelliteUrl.isNotEmpty ? satelliteUrl : url,
-    subdomains: satellite ? const [] : subdomains,
+    // The road template keeps its {s} subdomains when no satellite source
+    // is configured (else 'https://.basemaps.cartocdn.com').
+    subdomains: satellite && satelliteUrl.isNotEmpty ? const [] : subdomains,
     userAgentPackageName: userAgent,
     retinaMode: false,
     maxNativeZoom: 19,

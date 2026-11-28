@@ -3,9 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../i18n/i18n.dart';
-import '../../models/categories.dart' show BadgeTone;
-import '../../theme/tokens.dart';
-import '../../theme/typography.dart';
 import '../../models/kma.dart';
 import '../../ui/map/oreum_map.dart';
 import '../../ui/pressable.dart';
@@ -226,9 +223,9 @@ class _WeatherLiveMapState extends State<WeatherLiveMap> {
     return OreumMap(
       controller: _c,
       radius: 16,
-      // Satellite only when MAP_SATELLITE_URL is set; otherwise the road map
-      // with its subdomains (MapTiles.layer drops them for satellite).
-      satellite: MapTiles.satelliteUrl.isNotEmpty,
+      // MapTiles falls back to the road map (with its subdomains) until
+      // MAP_SATELLITE_URL is set.
+      satellite: true,
       semanticLabel: context.t('실시간 기상 위성 지도'),
       onTap: (p) => widget.onPick(p.latitude, p.longitude),
       layers: [
@@ -345,45 +342,4 @@ class _Toggle extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Badge (radius 8, micro medium, tone colours) whose text wraps — the
-/// shared OreumBadge keeps one line and overflows narrow phones with the
-/// long Korean notes of this page.
-class WxBadge extends StatelessWidget {
-  const WxBadge(
-    this.text, {
-    super.key,
-    this.tone = BadgeTone.slate,
-    this.leading,
-  });
-  final String text;
-  final BadgeTone tone;
-  final Widget? leading;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.tokens.badge(tone);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: c.bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 4)],
-          Flexible(
-            child: Text(
-              text,
-              style: OreumType.micro
-                  .weight(FontWeight.w500)
-                  .copyWith(color: c.fg),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

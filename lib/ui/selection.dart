@@ -9,6 +9,9 @@ import 'pressable.dart';
 /// 칩(필터) — min-height 40, radius 12, px 14, 15 px. On: primary-weak +
 /// semibold primary-strong; off: fill + medium fg-muted (hover line/fg).
 /// [count] follows in normal weight at 80% opacity ("성산·우도 18").
+/// [compactCount] draws the count one step smaller (13 px) and closer, the
+/// way CourseMapTab.tsx countOf() does so 「전체 · 첫 분류 · 더보기」 fit on
+/// one 390 px line; it also tightens the [leading] gap to 4 (gap-1).
 class OreumChip extends StatelessWidget {
   const OreumChip({
     super.key,
@@ -17,12 +20,14 @@ class OreumChip extends StatelessWidget {
     this.active = false,
     this.count,
     this.leading,
+    this.compactCount = false,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool active;
   final String? count;
   final Widget? leading;
+  final bool compactCount;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +36,7 @@ class OreumChip extends StatelessWidget {
       onTap: onPressed,
       toggled: active,
       focusInset: true,
+      semanticLabel: count == null || count!.isEmpty ? null : '$label $count',
       borderRadius: BorderRadius.circular(12),
       builder: (context, s) {
         final fg = active ? k.primaryStrong : (s.hovered ? k.fg : k.fgMuted);
@@ -49,18 +55,22 @@ class OreumChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 6)],
+              if (leading != null) ...[
+                leading!,
+                SizedBox(width: compactCount ? 4 : 6),
+              ],
               // No Flexible: chips usually sit in horizontal scrollers.
               Text(label, style: style, maxLines: 1, softWrap: false),
               if (count != null && count!.isNotEmpty) ...[
-                const SizedBox(width: 6),
+                SizedBox(width: compactCount ? 4 : 6),
                 Opacity(
                   opacity: .8,
                   child: Text(
                     count!,
-                    style: style
+                    style: (compactCount ? OreumType.caption : style)
                         .weight(FontWeight.w400)
                         .copyWith(
+                          color: fg,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                   ),
@@ -459,12 +469,20 @@ class ChipItem {
     required this.active,
     required this.onPressed,
     this.count,
+    this.leading,
+    this.compactCount = false,
   });
   final String key;
   final String label;
   final String? count;
   final bool active;
   final VoidCallback onPressed;
+
+  /// Glyph before the label (CatGlyph · star in CourseMapTab.tsx).
+  final Widget? leading;
+
+  /// See [OreumChip.compactCount].
+  final bool compactCount;
 }
 
 /// 더보기 칩 줄 (ChipsMore) — only the first [first] chips plus active /
@@ -490,21 +508,69 @@ class ChipsMore extends StatefulWidget {
 class _ChipsMoreState extends State<ChipsMore> {
   bool _open = false;
   late Set<String> _pinned = _activeNow();
+  final _strip = ScrollController();
+  final _stripBox = GlobalKey();
+  final _activeChip = GlobalKey();
 
   Set<String> _activeNow() =>
       widget.items.where((x) => x.active).map((x) => x.key).toSet();
+
+  static String _activeKey(List<ChipItem> items) =>
+      items.where((x) => x.active).map((x) => x.key).join('|');
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
 
   @override
   void didUpdateWidget(ChipsMore old) {
     super.didUpdateWidget(old);
     final add = _activeNow().difference(_pinned);
     if (add.isNotEmpty) _pinned = {..._pinned, ...add};
+    if (_activeKey(old.items) != _activeKey(widget.items)) _reveal();
   }
 
-  void _toggle() => setState(() {
-    if (_open) _pinned = _activeNow();
-    _open = !_open;
-  });
+  @override
+  void dispose() {
+    _strip.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() {
+      if (_open) _pinned = _activeNow();
+      _open = !_open;
+    });
+    _reveal();
+  }
+
+  /// tn.tsx: a chip chosen from outside (홈 테마 …) that sits past the
+  /// strip's right edge is brought into view by sliding the strip only.
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _open || !_strip.hasClients) return;
+      final on = _activeChip.currentContext?.findRenderObject();
+      final box = _stripBox.currentContext?.findRenderObject();
+      if (on is! RenderBox || box is! RenderBox) return;
+      if (!on.attached || !box.attached) return;
+      final left = on.localToGlobal(Offset.zero).dx;
+      final right = left + on.size.width;
+      final bl = box.localToGlobal(Offset.zero).dx;
+      final br = bl + box.size.width;
+      final pos = _strip.position;
+      double? to;
+      if (right > br - 24) {
+        to = pos.pixels + right - br + 32;
+      } else if (left < bl) {
+        to = pos.pixels - (bl - left + 8);
+      }
+      if (to != null) {
+        _strip.jumpTo(to.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -515,9 +581,12 @@ class _ChipsMoreState extends State<ChipsMore> {
       count: x.count,
       active: x.active,
       onPressed: x.onPressed,
+      leading: x.leading,
+      compactCount: x.compactCount,
     );
     final more = Pressable(
       onTap: _toggle,
+      toggled: _open,
       borderRadius: BorderRadius.circular(12),
       builder: (_, s) {
         final c = s.hovered ? k.fg : k.fgMuted;
@@ -561,6 +630,7 @@ class _ChipsMoreState extends State<ChipsMore> {
           items[i],
     ];
     final hidden = items.length - shown.length;
+    final firstActive = shown.indexWhere((x) => x.active);
     return Row(
       children: [
         Expanded(
@@ -571,13 +641,18 @@ class _ChipsMoreState extends State<ChipsMore> {
             ).createShader(r),
             blendMode: BlendMode.dstIn,
             child: SingleChildScrollView(
+              key: _stripBox,
+              controller: _strip,
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.all(1),
               child: Row(
                 children: [
                   for (var i = 0; i < shown.length; i++) ...[
                     if (i > 0) const SizedBox(width: 8),
-                    chip(shown[i]),
+                    if (i == firstActive)
+                      KeyedSubtree(key: _activeChip, child: chip(shown[i]))
+                    else
+                      chip(shown[i]),
                   ],
                 ],
               ),

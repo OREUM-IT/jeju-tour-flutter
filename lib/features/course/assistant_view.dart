@@ -21,7 +21,7 @@ import '../../ui/wx_credit_widget.dart';
 import 'course_ctx.dart';
 import 'engine/assistant.dart';
 import 'engine/schedule.dart';
-import 'fab_avoid.dart';
+import '../../ui/fab_avoid.dart';
 import 'widgets.dart';
 
 /// The conversation survives tab switches for this run.

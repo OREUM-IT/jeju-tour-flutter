@@ -9,7 +9,7 @@ import '../../models/course_place.dart';
 import '../../models/crowd.dart';
 import '../../models/weather.dart';
 import '../../stores/course_draft_store.dart';
-import 'engine/plans.dart';
+import '../../stores/saved_plans_store.dart';
 import 'engine/road_queue.dart';
 import 'engine/schedule.dart';
 
@@ -85,7 +85,7 @@ class CourseCtx {
   final Map<String, CoursePlace> byId;
   final CourseDraft draft;
   final CourseActions store;
-  final SavedPlans plans;
+  final SavedPlansStore plans;
   final Schedule? schedule;
   final WeatherData? weather;
   final String today;

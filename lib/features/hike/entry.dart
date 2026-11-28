@@ -18,6 +18,11 @@
 ///     // 탐방 예약 · 등정 인증서 records, embedded by the WP9 내 여행 page.
 /// ```
 ///
+/// Also exported for 저장한 등반 일정 보기 (SavedReview.tsx reuses the
+/// planner's pieces): [DayTimeline], [RouteMap], [ChallengePlanCard] and
+/// [planPlacements]; and the records store ([hikeRecordsProvider]) for the
+/// 0 to 1947 인증 hub's official certificates.
+///
 /// WP5: the hub (hike_hub.dart), the 등반 플래너 (plan/) and the 탐방 기록
 /// panel (records/).
 library;
@@ -27,6 +32,12 @@ import 'package:flutter/widgets.dart';
 import '../../app/menus.dart';
 import 'hike_hub.dart';
 import 'records/hike_record_panel.dart';
+
+export 'plan/route_map.dart' show ActiveDay, RouteMap;
+export 'plan/step_extras.dart' show ChallengePlanCard, planPlacements;
+export 'plan/timeline.dart' show DayTimeline;
+export 'records/records_store.dart'
+    show HikeRecord, HikeRecordsStore, HikeRecordsView, hikeRecordsProvider;
 
 class HikeHubEntry extends StatefulWidget {
   const HikeHubEntry({super.key, required this.tab, this.planKey = 0});

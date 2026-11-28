@@ -78,6 +78,16 @@ void main() {
       ),
       all,
     );
+    // 인기 100곳 모두 보기 → ?badge=pop (HomePage.tsx onPlaces('all','pop')).
+    final pop = CourseRequest(
+      tab: CourseTab.map,
+      allCats: true,
+      listBadge: ListBadge.pop,
+      nonce: 2,
+    );
+    final popQuery = Uri.parse(AppPaths.courseFor(pop)).queryParameters;
+    expect(popQuery['badge'], 'pop');
+    expect(CourseRequest.fromQuery(popQuery), pop);
   });
 
   test('web addresses for sharing', () {

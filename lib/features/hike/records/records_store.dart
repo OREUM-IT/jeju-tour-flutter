@@ -135,13 +135,22 @@ class HikeRecordsView {
 }
 
 class HikeRecordsStore extends ChangeNotifier {
+  /// [client] (tests) sends through its own [ApiClient] on the same base;
+  /// otherwise the app's client is used.
   HikeRecordsStore(
-    this._api,
+    ApiClient api,
     this._auth, {
     http.Client? client,
     DateTime Function()? clock,
-  }) : _http = client ?? http.Client(),
-       _ownsClient = client == null,
+  }) : _api = client == null
+           ? api
+           : ApiClient(
+               client: client,
+               baseUri: api.baseUri,
+               cookies: api.cookies,
+               defaultTimeout: api.defaultTimeout,
+             ),
+       _ownsClient = client != null,
        _now = clock ?? DateTime.now {
     _offAuth = _auth.onUserChanged((_, _) {
       if (_me != owner) _reset();
@@ -150,7 +159,6 @@ class HikeRecordsStore extends ChangeNotifier {
 
   final ApiClient _api;
   final AuthController _auth;
-  final http.Client _http;
   final bool _ownsClient;
   final DateTime Function() _now;
   late final VoidCallback _offAuth;
@@ -223,7 +231,9 @@ class HikeRecordsStore extends ChangeNotifier {
 
   // ── transport ────────────────────────────────────────────────────────
 
-  Future<http.Response> _send(
+  /// The raw answer (any status) through [ApiClient.requestRaw]: the
+  /// envelope carries `hints` next to `data`, and errors keep `code`.
+  Future<ApiBytes> _send(
     String method,
     String path, {
     Map<String, String> headers = const {},
@@ -231,35 +241,39 @@ class HikeRecordsStore extends ChangeNotifier {
     Uint8List? bytes,
   }) async {
     final h = {...await memberHeaders(_auth), ...headers};
-    final req = http.Request(method, _api.uri('/member/hike-records$path'));
-    req.headers.addAll(h);
-    if (json != null) req.bodyBytes = utf8.encode(jsonEncode(json));
-    if (bytes != null) req.bodyBytes = bytes;
     try {
-      final streamed = await _http.send(req).timeout(_api.defaultTimeout);
-      return await http.Response.fromStream(streamed);
-    } on TimeoutException {
-      throw const HikeApiError(ApiClient.timeoutMessage);
-    } on http.ClientException {
-      throw const HikeApiError(ApiClient.networkMessage);
+      return await _api.requestRaw(
+        method,
+        '/member/hike-records$path',
+        headers: h,
+        body: json,
+        bytes: bytes,
+        auth: ApiAuth.none,
+      );
+    } on ApiException catch (e) {
+      throw HikeApiError(switch (e.failure) {
+        ApiFailure.timeout => ApiClient.timeoutMessage,
+        ApiFailure.network => ApiClient.networkMessage,
+        _ => e.message,
+      });
     }
   }
 
   /// reply(): `{success, data, hints}` or a [HikeApiError].
-  static ({Object? data, CertHints? hints}) _reply(http.Response res) {
+  static ({Object? data, CertHints? hints}) _reply(ApiBytes res) {
     Object? j;
     try {
-      j = jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+      j = jsonDecode(utf8.decode(res.bytes, allowMalformed: true));
     } catch (_) {
-      j = {'success': false, 'message': 'HTTP ${res.statusCode}'};
+      j = {'success': false, 'message': 'HTTP ${res.status}'};
     }
     final m = asMap(j);
-    final ok = res.statusCode >= 200 && res.statusCode < 300;
+    final ok = res.status >= 200 && res.status < 300;
     if (!ok || m['success'] != true) {
       throw HikeApiError(
         asText(m['message']) ?? '요청을 처리하지 못했습니다.',
         code: m['code'] == null ? '' : '${m['code']}',
-        status: res.statusCode,
+        status: res.status,
       );
     }
     return (
@@ -444,11 +458,11 @@ class HikeRecordsStore extends ChangeNotifier {
   /// 본인 인증서 파일 (bytes + type) — opened through a temporary file.
   Future<({Uint8List bytes, String mime})> fetchCertificate(String id) async {
     final res = await _send('GET', '/$id/certificate');
-    if (res.statusCode < 200 || res.statusCode >= 300) {
+    if (res.status < 200 || res.status >= 300) {
       throw const HikeApiError('인증서 파일을 열지 못했습니다.');
     }
     return (
-      bytes: res.bodyBytes,
+      bytes: res.bytes,
       mime: (res.headers['content-type'] ?? 'application/octet-stream')
           .split(';')
           .first
@@ -459,17 +473,14 @@ class HikeRecordsStore extends ChangeNotifier {
   @override
   void dispose() {
     _offAuth();
-    if (_ownsClient) _http.close();
+    if (_ownsClient) _api.close();
     super.dispose();
   }
 }
 
-/// The HTTP client the records store uses (tests override it).
-final hikeRecordsHttpProvider = Provider<http.Client>((ref) {
-  final c = http.Client();
-  ref.onDispose(c.close);
-  return c;
-});
+/// A separate HTTP client for the records store (tests override it); null
+/// uses the app's [ApiClient].
+final hikeRecordsHttpProvider = Provider<http.Client?>((ref) => null);
 
 /// 내 탐방 기록 — one store per app.
 final hikeRecordsProvider = ChangeNotifierProvider<HikeRecordsStore>(

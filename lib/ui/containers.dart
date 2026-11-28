@@ -612,15 +612,25 @@ class OreumBadge extends StatelessWidget {
         color: c.bg,
         borderRadius: BorderRadius.circular(8),
       ),
+      // A loose Flexible: the label wraps inside a bounded parent (narrow
+      // cards at 360 px) and keeps its natural width in an unbounded Row.
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 4)],
-          Text(
-            text,
-            style: OreumType.micro
-                .weight(FontWeight.w500)
-                .copyWith(color: c.fg),
+          if (leading != null) ...[
+            IconTheme.merge(
+              data: IconThemeData(color: c.fg),
+              child: leading!,
+            ),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              style: OreumType.micro
+                  .weight(FontWeight.w500)
+                  .copyWith(color: c.fg),
+            ),
           ),
         ],
       ),

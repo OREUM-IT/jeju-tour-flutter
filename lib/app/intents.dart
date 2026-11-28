@@ -50,15 +50,21 @@ abstract class AppIntents {
   void goHike([HikeTab? tab]);
 
   /// OpenPlaces(cat | 'all', badge) — the course builder's 지도 tab on that
-  /// category / label.
-  void openPlaces({CourseCat? cat, bool allCats = false, CourseBadge? badge});
+  /// category / label ([listBadge] for 'pop' · 'marked').
+  void openPlaces({
+    CourseCat? cat,
+    bool allCats = false,
+    CourseBadge? badge,
+    ListBadge? listBadge,
+  });
 
-  /// The course builder on [tab] (map preset [cat]/[badge]).
+  /// The course builder on [tab] (map preset [cat]/[badge]/[listBadge]).
   void openCourse(
     CourseTab tab, {
     CourseCat? cat,
     bool allCats = false,
     CourseBadge? badge,
+    ListBadge? listBadge,
   });
 
   /// 추천 코스 · 설문 결과를 담기 — union into the draft, then 담은 장소.
@@ -87,6 +93,14 @@ abstract class AppIntents {
 
   /// 로그인 / 내 계정; [target] is where to return after signing in.
   void openAccount([AccountReturn? target]);
+
+  /// ThemePage onCreateRequestHandled (App.tsx setThemeCreateRequest(0)) —
+  /// the 테마 만들기 request after signing in was consumed.
+  void themeCreateHandled();
+
+  /// ThemePage changeQuiz(false) — drops `quiz` from the 테마 address
+  /// without a new history entry (history.replaceState).
+  void clearQuiz(BuildContext context);
 
   /// AccountPage onSignedIn — consumes the account return.
   void signedIn();
@@ -180,8 +194,18 @@ class ShellIntents implements AppIntents {
   void goHike([HikeTab? tab]) => go(tab?.view ?? AppView.hike);
 
   @override
-  void openPlaces({CourseCat? cat, bool allCats = false, CourseBadge? badge}) =>
-      openCourse(CourseTab.map, cat: cat, allCats: allCats, badge: badge);
+  void openPlaces({
+    CourseCat? cat,
+    bool allCats = false,
+    CourseBadge? badge,
+    ListBadge? listBadge,
+  }) => openCourse(
+    CourseTab.map,
+    cat: cat,
+    allCats: allCats,
+    badge: badge,
+    listBadge: listBadge,
+  );
 
   @override
   void openCourse(
@@ -189,6 +213,7 @@ class ShellIntents implements AppIntents {
     CourseCat? cat,
     bool allCats = false,
     CourseBadge? badge,
+    ListBadge? listBadge,
   }) {
     _leaving(AppView.course);
     _shell.bump((_) {});
@@ -199,6 +224,7 @@ class ShellIntents implements AppIntents {
           cat: cat,
           allCats: allCats,
           badge: badge,
+          listBadge: listBadge,
           nonce: _nonce(),
         ),
       ),
@@ -267,6 +293,24 @@ class ShellIntents implements AppIntents {
     // lib/auth openAccount(target): remember where to come back.
     if (target != null) _ref.read(accountReturnProvider).remember(target);
     go(AppView.account);
+  }
+
+  @override
+  void themeCreateHandled() => _shell.themeCreateRequest = 0;
+
+  @override
+  void clearQuiz(BuildContext context) {
+    final uri = _router.routerDelegate.currentConfiguration.uri;
+    if (uri.path != AppPaths.theme ||
+        !uri.queryParameters.containsKey('quiz')) {
+      return;
+    }
+    final rest = {...uri.queryParameters}..remove('quiz');
+    final next = Uri(
+      path: AppPaths.theme,
+      queryParameters: rest.isEmpty ? null : rest,
+    ).toString();
+    Router.neglect(context, () => _router.go(next));
   }
 
   @override

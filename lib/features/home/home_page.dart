@@ -29,7 +29,6 @@ import '../theme/themes.dart';
 import 'home_logic.dart';
 import 'home_parts.dart';
 import 'places_view.dart';
-import 'run_env.dart';
 
 /// 홈의 여행정보 — 사진 왼쪽, 이름, 화살표.
 const homeInfo = <(TravelInfoKind, String, String)>[
@@ -92,15 +91,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 bottom: 64 + (basket > 0 ? 80 : 0),
               ),
               children: [
-                pad0(
-                  screen.md,
-                  g,
-                  // Endless auto-advance would never let widget tests settle.
-                  TickerMode(
-                    enabled: !isFlutterTestRun,
-                    child: HeroSlider(slides: heroSlides(intents)),
-                  ),
-                ),
+                pad0(screen.md, g, HeroSlider(slides: heroSlides(intents))),
                 SizedBox(height: screen.md ? 40 : 32),
                 pad(_courseCta(context)),
                 gap,
@@ -327,9 +318,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     return Section(
       title: context.t('지금 인기 관광지'),
       desc: context.t('관광객 차량 도착 집계 순이에요. 「+」로 바로 코스에 담아요.'),
-      // 'pop' (인기) has no CourseBadge yet — opens every category instead.
+      // HomePage.tsx:181 onPlaces('all', 'pop').
       action: OreumTextButton(
-        onPressed: () => intents.openPlaces(allCats: true),
+        onPressed: () =>
+            intents.openPlaces(allCats: true, listBadge: ListBadge.pop),
         label: context.t('인기 100곳 모두 보기'),
       ),
       child: Column(

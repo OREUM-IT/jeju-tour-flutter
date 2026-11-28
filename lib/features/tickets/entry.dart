@@ -16,7 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/saved_products.dart';
 import '../../auth/auth_providers.dart';
-import '../trips/saved_plans_store.dart';
+import '../../app/saved_plans.dart';
 import '../trips/ticket_trips.dart';
 import 'ticket_wallet.dart';
 

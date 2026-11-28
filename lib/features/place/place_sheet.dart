@@ -29,7 +29,7 @@ import '../../ui/buttons.dart';
 import '../../ui/feedback.dart';
 import '../../ui/icons/cat_icons.dart';
 import '../../ui/icons/oreum_icons.dart';
-import '../../ui/modal.dart' show modalScrim;
+import '../../ui/modal.dart' show OreumModalFrame, showOreumModalRoute;
 import '../../ui/pressable.dart';
 import '../../ui/wx_credit_widget.dart';
 import '../rules/entry.dart' show PlaceRulesEntry;
@@ -51,58 +51,11 @@ Future<void> showPlaceSheet(
   BuildContext context,
   String placeId, {
   PlaceSheetContext? sheetContext,
-}) {
-  final wide = MediaQuery.sizeOf(context).width >= Breakpoints.sm;
-  final t = context.translator;
-  Widget body(BuildContext _) =>
-      PlaceSheet(placeId: placeId, sheetContext: sheetContext, sheet: !wide);
-  if (!wide) {
-    return showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: false,
-      barrierColor: modalScrim,
-      backgroundColor: context.tokens.surface,
-      elevation: 0,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .9,
-      ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      builder: body,
-    );
-  }
-  return showDialog<void>(
-    context: context,
-    useRootNavigator: true,
-    barrierColor: modalScrim,
-    barrierLabel: t('닫기'),
-    builder: (ctx) {
-      final k = ctx.tokens;
-      return Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        backgroundColor: k.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: k.line),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 512,
-            maxHeight: MediaQuery.sizeOf(ctx).height * .85,
-          ),
-          child: body(ctx),
-        ),
-      );
-    },
-  );
-}
+}) => showOreumModalRoute<void>(
+  context,
+  builder: (_, sheet) =>
+      PlaceSheet(placeId: placeId, sheetContext: sheetContext, sheet: sheet),
+);
 
 class PlaceSheet extends ConsumerStatefulWidget {
   const PlaceSheet({
@@ -197,6 +150,16 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
     required Widget? bar,
     required Widget child,
   }) {
+    if (hero != null) {
+      return OreumModalFrame(
+        title: title,
+        hero: hero,
+        sheet: widget.sheet,
+        bottomBar: bar,
+        child: child,
+      );
+    }
+    // No picture: the close button sits alone above the body (no title row).
     final k = context.tokens;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.sm;
     final padH = wide ? 24.0 : 20.0;
@@ -221,33 +184,22 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (hero != null)
-            Stack(
-              children: [
-                hero,
-                Positioned(right: 12, top: 12, child: closeBtn),
-              ],
-            )
-          else
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 12, 12, 0),
-                child: closeBtn,
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 12, 12, 0),
+              child: closeBtn,
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: k.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
               ),
             ),
-          Transform.translate(
-            offset: Offset(0, hero != null ? -24 : 0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: k.surface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-              ),
-              padding: EdgeInsets.fromLTRB(padH, 20, padH, bar == null ? 24 : 8),
-              child: child,
-            ),
+            padding: EdgeInsets.fromLTRB(padH, 20, padH, bar == null ? 24 : 8),
+            child: child,
           ),
         ],
       ),
@@ -340,7 +292,8 @@ class _PlaceBody extends ConsumerWidget {
     final spend = d?.row('spendtime');
     final parking = d?.row('parking'), parkingFee = d?.row('parkingfee');
     final card = d?.row('chkcreditcard');
-    final reserve = d?.row('reservation'), reserveUrl = d?.row('reservationurl');
+    final reserve = d?.row('reservation'),
+        reserveUrl = d?.row('reservationurl');
     final web = p.web ?? d?.homepage;
     final page = placePageUrl(p);
     final feeLabel = isFoodCafe ? t('이용요금') : t('입장료');
@@ -361,9 +314,7 @@ class _PlaceBody extends ConsumerWidget {
     final ferryIslands = p.located
         ? ferryIslandsOf(p.lat, p.lon, p.nameKo ?? p.name)
         : const <FerryIsland>[];
-    final liveIslands = ferryIslands
-        .where(liveFerryIslands.contains)
-        .toList();
+    final liveIslands = ferryIslands.where(liveFerryIslands.contains).toList();
     final crowdNow = crowd?.on(p.id, crowdDay);
     final todayOk = wToday?.isComplete ?? false;
     final tomorrowOk = wTomorrow?.isComplete ?? false;
@@ -371,10 +322,7 @@ class _PlaceBody extends ConsumerWidget {
       t(c.label),
       if (p.kind != null && p.kind!.isNotEmpty) t(p.kind!),
       if (p.popRank != null && p.popRank != 0) t('인기 {n}위', {'n': p.popRank}),
-      if (p.indoor && !isStay)
-        t('실내')
-      else if (p.nature)
-        t('야외'),
+      if (p.indoor && !isStay) t('실내') else if (p.nature) t('야외'),
       for (final b in p.badges) t(badgeLabel[b]!),
     ].where((s) => s.isNotEmpty).toList();
     final photos = d?.images ?? const <TourImage>[];
@@ -388,7 +336,11 @@ class _PlaceBody extends ConsumerWidget {
         color: open ? k.success : k.surface,
         borderRadius: BorderRadius.circular(999),
         boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1)),
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
         ],
       ),
       child: Text(
@@ -496,7 +448,10 @@ class _PlaceBody extends ConsumerWidget {
               : null,
         )
       else if (todayOk)
-        tile(t('오늘 날씨'), '${t(wxLabel(wToday!.code))} ${wToday.tmax!.round()}°'),
+        tile(
+          t('오늘 날씨'),
+          '${t(wxLabel(wToday!.code))} ${wToday.tmax!.round()}°',
+        ),
     ];
 
     // ── usage rows ──
@@ -522,9 +477,7 @@ class _PlaceBody extends ConsumerWidget {
         ? t.krw(useTime.value)
         : (p.hours != null ? translatePublicText(t.call, p.hours!) : '')
               .ifEmpty(
-                p.nature
-                    ? t('야외 — 일출 후 ~ 일몰 전 방문')
-                    : t('카카오맵 영업시간 미등록'),
+                p.nature ? t('야외 — 일출 후 ~ 일몰 전 방문') : t('카카오맵 영업시간 미등록'),
               );
     final rows = <Widget>[
       if (fee != null) row(feeLabel, Text(t.krw(fee.value), style: labelStyle)),
@@ -565,7 +518,8 @@ class _PlaceBody extends ConsumerWidget {
           ),
         ),
       if (rest != null) row(t('쉬는날'), Text(rest.value, style: labelStyle)),
-      if (spend != null) row(t('관람 소요시간'), Text(spend.value, style: labelStyle)),
+      if (spend != null)
+        row(t('관람 소요시간'), Text(spend.value, style: labelStyle)),
       if (parking != null || parkingFee != null)
         row(
           t('주차'),
@@ -827,10 +781,10 @@ class _PlaceBody extends ConsumerWidget {
         ),
         WxCredit(
           margin: const EdgeInsets.only(top: 4),
-          spec: specFromSrc([
-            todayOk ? wToday!.src : null,
-            tomorrowOk ? wTomorrow!.src : null,
-          ], show: const [WxShown.rain]),
+          spec: specFromSrc(
+            [todayOk ? wToday!.src : null, tomorrowOk ? wTomorrow!.src : null],
+            show: const [WxShown.rain],
+          ),
         ),
         if (ferryIslands.contains(FerryIsland.udo)) ...[
           const SizedBox(height: 24),
@@ -849,8 +803,11 @@ class _PlaceBody extends ConsumerWidget {
             chooseDate: true,
           ),
         ],
-        PlaceRulesEntry(placeId: p.id),
-        _gapBefore(CrowdSection(placeId: p.id, from: crowdDay, highlight: tripDays)),
+        // place-links.ts is pure over name · lat/lon · cat: pass the place.
+        PlaceRulesEntry.place(place: p),
+        _gapBefore(
+          CrowdSection(placeId: p.id, from: crowdDay, highlight: tripDays),
+        ),
         // ⑤ 더 알아보기
         const SizedBox(height: 24),
         Semantics(
@@ -877,7 +834,11 @@ class _PlaceBody extends ConsumerWidget {
                   ),
                 if (p.bf != null) BfSection(bf: p.bf!),
                 if (p.located)
-                  NearbyBus(key: ValueKey('bus-${p.id}'), lat: p.lat, lon: p.lon),
+                  NearbyBus(
+                    key: ValueKey('bus-${p.id}'),
+                    lat: p.lat,
+                    lon: p.lon,
+                  ),
                 PublicPlaceFacts(key: ValueKey('facts-${p.id}'), place: p),
                 HubPlaceFacts(place: p),
                 NaverPlaceSearch(key: ValueKey('naver-${p.id}'), place: p),
@@ -919,7 +880,13 @@ class _PlaceBody extends ConsumerWidget {
         ),
       ],
     );
-    return frame(context, title: localName, hero: hero, bar: bar, child: content);
+    return frame(
+      context,
+      title: localName,
+      hero: hero,
+      bar: bar,
+      child: content,
+    );
   }
 
   /// Draws [w] with a 24 px gap unless it renders nothing.
@@ -1025,7 +992,9 @@ class _PlaceBody extends ConsumerWidget {
             child: Text(l, style: OreumType.label.copyWith(color: k.fgSubtle)),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Align(alignment: Alignment.centerLeft, child: v)),
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: v),
+          ),
         ],
       ),
     );
@@ -1136,10 +1105,7 @@ class _RoundButton extends StatelessWidget {
                 ),
               if (label != null) ...[
                 const SizedBox(width: 6),
-                if (expand)
-                  Flexible(child: _text(fg))
-                else
-                  _text(fg),
+                if (expand) Flexible(child: _text(fg)) else _text(fg),
               ],
             ],
           ),

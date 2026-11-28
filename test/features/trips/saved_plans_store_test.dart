@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
-import 'package:jeju_tour_flutter/features/trips/saved_plans_store.dart';
+import 'package:jeju_tour_flutter/app/saved_plans.dart';
 import 'package:jeju_tour_flutter/models/course_draft.dart';
 import 'package:jeju_tour_flutter/models/json.dart';
 import 'package:shared_preferences/shared_preferences.dart';

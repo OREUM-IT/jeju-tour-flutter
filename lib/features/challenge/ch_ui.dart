@@ -10,7 +10,6 @@ import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../ui/containers.dart';
 import '../../ui/icons/oreum_icons.dart';
-import '../../ui/pressable.dart';
 import 'models.dart';
 
 const tabular = [FontFeature.tabularFigures()];
@@ -520,43 +519,6 @@ class ApiPhoto extends StatelessWidget {
               NoPhoto(context.t('사진 없음'), height: height),
         ),
       ),
-    );
-  }
-}
-
-/// 글자 링크 버튼 (TextButton) whose label wraps on narrow screens — the kit's
-/// OreumTextButton keeps one line.
-class ChTextButton extends StatelessWidget {
-  const ChTextButton({super.key, required this.onPressed, required this.label});
-  final VoidCallback? onPressed;
-  final String label;
-  @override
-  Widget build(BuildContext context) {
-    final k = context.tokens;
-    return Pressable(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
-      builder: (context, s) {
-        final color = s.hovered ? k.primaryStrong : k.textPrimary;
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  style: OreumType.label
-                      .weight(FontWeight.w600)
-                      .copyWith(color: color),
-                ),
-              ),
-              const SizedBox(width: 2),
-              OreumIcon('chevron-right', size: 16, color: color),
-            ],
-          ),
-        );
-      },
     );
   }
 }

@@ -9,11 +9,11 @@ import 'package:jeju_tour_flutter/auth/account_return.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/features/course/engine/assistant.dart';
 import 'package:jeju_tour_flutter/features/course/engine/live_transport.dart';
-import 'package:jeju_tour_flutter/features/course/engine/plans.dart';
 import 'package:jeju_tour_flutter/features/course/engine/transport_selection.dart';
 import 'package:jeju_tour_flutter/models/transport.dart';
 import 'package:jeju_tour_flutter/stores/course_draft_store.dart';
 import 'package:jeju_tour_flutter/stores/hub_places_store.dart';
+import 'package:jeju_tour_flutter/stores/saved_plans_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeSession extends ChangeNotifier implements MemberSession {
@@ -60,9 +60,9 @@ void main() {
       }),
     );
     final session = FakeSession('u1');
-    final plans = SavedPlans(
-      api: api,
-      session: session,
+    final plans = SavedPlansStore.session(
+      api,
+      session,
       hubPlaces: hub,
       clock: () => 1000,
     );
@@ -103,9 +103,9 @@ void main() {
 
   test('signed out: no plans and a save is refused', () async {
     final api = ApiClient(client: MockClient((r) async => ok([])));
-    final plans = SavedPlans(
-      api: api,
-      session: FakeSession(null),
+    final plans = SavedPlansStore.session(
+      api,
+      FakeSession(null),
       hubPlaces: hub,
     );
     await plans.refresh();
@@ -143,7 +143,7 @@ void main() {
       }),
     );
     final session = FakeSession('u1');
-    final plans = SavedPlans(api: api, session: session, hubPlaces: hub);
+    final plans = SavedPlansStore.session(api, session, hubPlaces: hub);
     await plans.refresh();
     expect(plans.plans.single.name, '옛 플랜');
     expect(plans.plans.single.cloud, isTrue);

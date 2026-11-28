@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/features/trips/entry.dart';
 import 'package:jeju_tour_flutter/features/trips/saved_page.dart';
+import 'package:jeju_tour_flutter/features/hike/entry.dart' show planPlacements;
 import 'package:jeju_tour_flutter/features/trips/saved_review.dart';
 import 'package:jeju_tour_flutter/models/course_draft.dart';
 import 'package:jeju_tour_flutter/models/plan.dart';

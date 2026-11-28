@@ -4,6 +4,8 @@
 /// /api/transit/arrivals).
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -470,9 +472,17 @@ class _BusGuideState extends ConsumerState<BusGuide> {
       );
       if (_openTt == i) {
         lines.add(
+          // Transit.tsx:225 — the stop name, the direction (alight stop or
+          // the timetable's terminus) and the time this leg reaches the
+          // stop.
           BusTimetableEntry(
             stopId: asStringOrNull(r['boardStop']),
             routeNo: asStringOrNull(tt['num']) ?? busNo,
+            dest: asText(r['alightStop']) ?? asText(asMap(tt['dir'])['to']),
+            at: (
+              date: widget.date,
+              min: widget.departMin + math.max(0, asInt(r['walkToStopMin'])),
+            ),
           ),
         );
       }

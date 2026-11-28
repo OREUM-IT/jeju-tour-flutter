@@ -117,7 +117,12 @@ class FakeIntents implements AppIntents {
   }
 
   @override
-  void openPlaces({CourseCat? cat, bool allCats = false, CourseBadge? badge}) {
+  void openPlaces({
+    CourseCat? cat,
+    bool allCats = false,
+    CourseBadge? badge,
+    ListBadge? listBadge,
+  }) {
     calls.add('openPlaces:${cat?.name ?? (allCats ? 'all' : '')}');
   }
 

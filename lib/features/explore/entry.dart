@@ -9,6 +9,7 @@
 ///   CourseCat? cat,          // preset category (null + allCats = 'all')
 ///   bool allCats = false,
 ///   CourseBadge? badge,      // preset label
+///   ListBadge? listBadge,    // or 인기 관광지 / 관심 (when badge is null)
 ///   int nonce = 0,           // changes on every openPlaces request
 /// });
 /// ```
@@ -30,19 +31,28 @@ import '../../models/course_place.dart';
 import 'map_tab.dart';
 
 export 'course_map.dart'
-    show CourseMap, MapCourse, MapCourseDay, MapCourseStop, MapLine, MapLineKind;
-export 'map_tab.dart' show exploreCourseOverlayProvider, exploreLegsStatusProvider;
+    show
+        CourseMap,
+        MapCourse,
+        MapCourseDay,
+        MapCourseStop,
+        MapLine,
+        MapLineKind;
+export 'map_tab.dart'
+    show exploreCourseOverlayProvider, exploreLegsStatusProvider;
 
 Widget buildExploreMapTab({
   Key? key,
   CourseCat? cat,
   bool allCats = false,
   CourseBadge? badge,
+  ListBadge? listBadge,
   int nonce = 0,
 }) => ExploreMapTab(
   key: key,
   cat: cat,
   allCats: allCats,
   badge: badge,
+  listBadge: listBadge,
   nonce: nonce,
 );

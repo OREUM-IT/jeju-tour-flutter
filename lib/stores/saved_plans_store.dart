@@ -1,7 +1,13 @@
-/// 코스 빌더 플랜 on the server (client/features/course/store.ts
+/// 저장한 코스 플랜 on the server (client/features/course/store.ts
 /// useSavedPlans): GET /api/course/plans, PUT /api/course/plans/:id,
 /// DELETE /api/course/plans/:id, plus the one-time import of plans kept on
-/// this device.
+/// this device. One store for the app ([savedPlansProvider] in
+/// lib/app/saved_plans.dart): the course builder saves and overwrites into
+/// it, 내 여행 · the account page · the community composer list it.
+///
+/// Refreshes and writes run through one serial queue so a late fetch cannot
+/// replace a successful save; every write checks that the member who
+/// started it is still signed in.
 ///
 /// Device leftovers that can be imported:
 /// - `oreum-course-plans` — the web's legacy device plans (same shape), sent
@@ -16,44 +22,25 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../app/legacy.dart';
-import '../../app/saved_products.dart';
-import '../../auth/auth_controller.dart';
-import '../../auth/auth_providers.dart';
-import '../../core/api/api_client.dart';
-import '../../core/store.dart';
-import '../../data/providers.dart';
-import '../../models/course_place.dart';
-import '../../models/json.dart';
-import '../../stores/charging_corrections.dart';
-import '../../stores/course_draft_store.dart';
-import '../../stores/hub_places_store.dart';
-import '../account/member_call.dart';
+import '../auth/auth_controller.dart';
+import '../auth/member_session.dart';
+import '../core/api/api_client.dart';
+import '../models/course_place.dart';
+import '../models/json.dart';
+import 'charging_corrections.dart';
+import 'course_draft_store.dart';
+import 'hub_places_store.dart';
+
+export '../auth/member_session.dart' show AuthMemberSession, MemberSession;
 
 /// The pre-port app's device list (TripStore) as far as the import needs it.
 abstract interface class LegacyTripItems {
   /// Kind-'plan' items: (id, title, plan JSON).
   List<({String id, String title, JsonMap plan})> plans();
   Future<void> remove(String id);
-}
-
-class TripStoreLegacyItems implements LegacyTripItems {
-  TripStoreLegacyItems(this.store);
-  final TripStore store;
-
-  @override
-  List<({String id, String title, JsonMap plan})> plans() => [
-    for (final i in store.items)
-      if (i.kind == 'plan' && i.data.isNotEmpty)
-        (id: i.id, title: i.title, plan: Map<String, dynamic>.from(i.data)),
-  ];
-
-  @override
-  Future<void> remove(String id) => store.remove(id);
 }
 
 /// legacyPlansStore parser (store.ts) — key `oreum-course-plans`.
@@ -90,29 +77,63 @@ SavedPlan parseServerPlan(
 }
 
 class SavedPlansStore extends ChangeNotifier {
+  /// The app store over the Supabase [AuthController].
   SavedPlansStore(
+    ApiClient api,
+    AuthController auth, {
+    SharedPreferences? prefs,
+    HubPlacesStore? hubPlaces,
+    CourseDraftStore? draft,
+    LegacyTripItems? legacyItems,
+    VoidCallback? onProductsImported,
+    String Function()? newId,
+    int Function()? clock,
+  }) : this.session(
+         api,
+         AuthMemberSession(auth),
+         prefs: prefs,
+         hubPlaces: hubPlaces,
+         draft: draft,
+         legacyItems: legacyItems,
+         onProductsImported: onProductsImported,
+         newId: newId,
+         clock: clock,
+       );
+
+  /// Over any [MemberSession] (tests).
+  SavedPlansStore.session(
     this._api,
-    this._auth, {
+    this._session, {
     SharedPreferences? prefs,
     this.hubPlaces,
     this.draft,
     this.legacyItems,
     this.onProductsImported,
-  }) : _prefs = prefs {
-    _auth.addListener(_authChanged);
-    _user = _auth.userId;
+    String Function()? newId,
+    int Function()? clock,
+  }) : _prefs = prefs,
+       _newId = newId ?? (() => const Uuid().v4()),
+       _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch) {
+    _session.addListener(_authChanged);
+    _user = _session.userId;
     _owner = _user;
-    if (_user != null) {
+    _wasLoading = _session.loading;
+    if (!_session.loading) {
       unawaited(refresh());
-    } else {
-      loading = false;
     }
   }
 
   static const legacyKey = 'oreum-course-plans';
 
+  static const syncError = '서버 저장소에 연결하지 못했습니다. 기존 코스는 유지됩니다. 다시 시도해 주세요.';
+  static const accountCheck = '로그인 계정을 확인해 주세요.';
+  static const accountChanged = '계정이 변경되었습니다.';
+  static const notFound = '저장된 코스를 찾을 수 없습니다.';
+
   final ApiClient _api;
-  final AuthController _auth;
+  final MemberSession _session;
+  final String Function() _newId;
+  final int Function() _clock;
   final SharedPreferences? _prefs;
   final HubPlacesStore? hubPlaces;
   final CourseDraftStore? draft;
@@ -124,7 +145,11 @@ class SavedPlansStore extends ChangeNotifier {
   String? _user;
   String? _owner;
   List<SavedPlan> _plans = const [];
-  bool loading = true;
+  bool _loading = true;
+  bool _wasLoading = true;
+
+  /// A fetch, write or import is running, or the session is still loading.
+  bool get loading => _loading || _session.loading;
 
   /// Korean key of the last refresh / import failure.
   String? error;
@@ -132,16 +157,22 @@ class SavedPlansStore extends ChangeNotifier {
 
   /// The signed-in member's plans (empty while another member's list shows).
   List<SavedPlan> get plans =>
-      _auth.userId != null && _owner == _auth.userId ? _plans : const [];
-  bool get signedIn => _auth.userId != null;
+      _session.userId != null && _owner == _session.userId ? _plans : const [];
+  bool get signedIn => _session.userId != null;
 
   void _notify() {
     if (!_disposed) notifyListeners();
   }
 
   void _authChanged() {
-    final id = _auth.userId;
-    if (id == _user) return;
+    final id = _session.userId;
+    final settled = _wasLoading && !_session.loading;
+    _wasLoading = _session.loading;
+    if (id == _user) {
+      // The session finished restoring: fetch now.
+      if (settled) unawaited(refresh());
+      return;
+    }
     _user = id;
     if (_owner != id) {
       _owner = id;
@@ -152,9 +183,21 @@ class SavedPlansStore extends ChangeNotifier {
     if (id != null) {
       unawaited(refresh());
     } else {
-      loading = false;
+      _loading = false;
       _notify();
     }
+  }
+
+  Future<Map<String, String>> _headers([String? owner]) {
+    final who = owner ?? _session.userId;
+    if (who == null) {
+      throw ApiException(
+        ApiClient.signInMessage,
+        status: 401,
+        failure: ApiFailure.unauthenticated,
+      );
+    }
+    return _session.headers(who);
   }
 
   // ── serial queue: a late fetch cannot replace a successful save ──────────
@@ -166,10 +209,10 @@ class SavedPlansStore extends ChangeNotifier {
   }
 
   Future<T> _memberSerial<T>(Future<T> Function() run) {
-    final owner = _auth.userId;
+    final owner = _session.userId;
     return _serial(() {
-      if (owner == null || _auth.userId != owner) {
-        throw StateError('로그인 계정을 확인해 주세요.');
+      if (owner == null || _session.userId != owner) {
+        throw StateError(accountCheck);
       }
       return run();
     });
@@ -179,11 +222,11 @@ class SavedPlansStore extends ChangeNotifier {
       hubPlaces?.parse(raw) ?? parseHubPlaces(raw);
 
   Future<void> _sync() async {
-    final owner = _auth.userId;
+    final owner = _session.userId;
     if (owner == null) return;
-    final headers = await memberAuthHeaders(_auth, owner);
+    final headers = await _headers(owner);
     final remote = await _api.get('/course/plans', headers: headers);
-    if (_auth.userId != owner) return;
+    if (_session.userId != owner) return;
     _owner = owner;
     _plans = [for (final p in asList(remote)) parseServerPlan(p, _hub)];
     _notify();
@@ -191,21 +234,21 @@ class SavedPlansStore extends ChangeNotifier {
 
   /// refresh — GET /api/course/plans.
   Future<void> refresh() async {
-    if (_auth.userId == null) {
-      loading = false;
+    if (_session.userId == null) {
+      _loading = false;
       error = null;
       _notify();
       return;
     }
-    loading = true;
+    _loading = true;
     _notify();
     try {
       await _serial(_sync);
       error = null;
     } catch (_) {
-      error = '서버 저장소에 연결하지 못했습니다. 기존 코스는 유지됩니다. 다시 시도해 주세요.';
+      error = syncError;
     } finally {
-      loading = false;
+      _loading = false;
       _notify();
     }
   }
@@ -224,7 +267,7 @@ class SavedPlansStore extends ChangeNotifier {
       list = list.map(ChargingCorrections.instance.refresh).toList();
     }
     final places = jsonDecode(serializeHubPlaces(list));
-    final headers = await memberAuthHeaders(_auth);
+    final headers = await _headers();
     await _api.put('/course/plans/${Uri.encodeComponent(plan.id)}', {
       ...plan.toJson(),
       'cloud': true,
@@ -237,16 +280,16 @@ class SavedPlansStore extends ChangeNotifier {
   Future<SavedPlan> save(CourseDraft d, String name) => _memberSerial(() async {
     final n = name.trim();
     final plan = SavedPlan(
-      id: const Uuid().v4(),
+      id: _newId(),
       name: n.length > maxPlanName ? n.substring(0, maxPlanName) : n,
-      savedAt: DateTime.now().millisecondsSinceEpoch,
+      savedAt: _clock(),
       draft: d.copyWith(name: n, planId: null),
       places: hubPlaces?.placesFor(d.placeIds) ?? const [],
       cloud: true,
     );
-    final owner = _auth.userId;
+    final owner = _session.userId;
     await _putPlan(plan);
-    if (_auth.userId != owner) throw StateError('계정이 변경되었습니다.');
+    if (_session.userId != owner) throw StateError(accountChanged);
     _plans = [plan, ..._plans];
     _notify();
     return plan;
@@ -259,31 +302,31 @@ class SavedPlansStore extends ChangeNotifier {
     for (final p in _plans) {
       if (p.id == id) old = p;
     }
-    if (old == null) throw StateError('저장된 코스를 찾을 수 없습니다.');
+    if (old == null) throw StateError(notFound);
     final plan = SavedPlan(
       id: old.id,
       name: old.name,
-      savedAt: DateTime.now().millisecondsSinceEpoch,
+      savedAt: _clock(),
       draft: d.copyWith(name: old.name, planId: null),
       places: hubPlaces?.placesFor(d.placeIds) ?? const [],
       cloud: true,
     );
-    final owner = _auth.userId;
+    final owner = _session.userId;
     await _putPlan(plan);
-    if (_auth.userId != owner) throw StateError('계정이 변경되었습니다.');
+    if (_session.userId != owner) throw StateError(accountChanged);
     _plans = [for (final p in _plans) p.id == id ? plan : p];
     _notify();
   });
 
   /// remove — DELETE (idempotent); clears draft.planId when it pointed here.
   Future<void> remove(String id) => _memberSerial(() async {
-    final owner = _auth.userId;
-    final headers = await memberAuthHeaders(_auth, owner);
+    final owner = _session.userId;
+    final headers = await _headers(owner);
     await _api.delete(
       '/course/plans/${Uri.encodeComponent(id)}',
       headers: headers,
     );
-    if (_auth.userId != owner) return;
+    if (_session.userId != owner) return;
     _plans = _plans.where((p) => p.id != id).toList();
     _notify();
   });
@@ -316,22 +359,22 @@ class SavedPlansStore extends ChangeNotifier {
   /// importLegacy — migrate:true PUTs, then the products; local entries are
   /// removed only once the server has them.
   Future<void> importLegacy() async {
-    loading = true;
+    _loading = true;
     _notify();
     var products = false;
     try {
       await _memberSerial(() async {
-        final owner = _auth.userId;
+        final owner = _session.userId;
         if (owner == null) throw StateError('로그인이 필요합니다.');
         final old = legacyPlans();
         for (final plan in old) {
-          if (_auth.userId != owner) throw StateError('계정이 변경되었습니다.');
+          if (_session.userId != owner) throw StateError(accountChanged);
           await _putPlan(plan, migrate: true);
         }
         final items = legacyItems?.plans() ?? const [];
         for (final item in items) {
-          if (_auth.userId != owner) throw StateError('계정이 변경되었습니다.');
-          final headers = await memberAuthHeaders(_auth, owner);
+          if (_session.userId != owner) throw StateError(accountChanged);
+          final headers = await _headers(owner);
           final title = item.title.length > 80
               ? item.title.substring(0, 80)
               : item.title;
@@ -343,7 +386,7 @@ class SavedPlansStore extends ChangeNotifier {
           await legacyItems!.remove(item.id);
           products = true;
         }
-        if (_auth.userId != owner) throw StateError('계정이 변경되었습니다.');
+        if (_session.userId != owner) throw StateError(accountChanged);
         await _sync();
         final ids = {for (final p in old) p.id};
         await _writeLegacy(
@@ -354,7 +397,7 @@ class SavedPlansStore extends ChangeNotifier {
     } catch (_) {
       error = '기존 코스를 가져오지 못했습니다. 다시 시도해 주세요.';
     } finally {
-      loading = false;
+      _loading = false;
       _notify();
       if (products) onProductsImported?.call();
     }
@@ -374,29 +417,7 @@ class SavedPlansStore extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _auth.removeListener(_authChanged);
+    _session.removeListener(_authChanged);
     super.dispose();
   }
 }
-
-final savedPlansProvider = ChangeNotifierProvider<SavedPlansStore>((ref) {
-  TripStore? trips;
-  try {
-    trips = ref.read(tripStoreProvider);
-  } catch (_) {
-    trips = null;
-  }
-  return SavedPlansStore(
-    ref.watch(apiClientProvider),
-    ref.read(authControllerProvider),
-    prefs: ref.watch(sharedPreferencesProvider),
-    hubPlaces: ref.read(hubPlacesStoreProvider),
-    draft: ref.read(courseDraftProvider),
-    legacyItems: trips == null ? null : TripStoreLegacyItems(trips),
-    onProductsImported: () {
-      try {
-        ref.read(savedProductsProvider).reload();
-      } catch (_) {}
-    },
-  );
-});

@@ -15,27 +15,21 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/intents.dart';
 import 'theme_page.dart';
 
-class ThemeEntry extends StatelessWidget {
+class ThemeEntry extends ConsumerWidget {
   const ThemeEntry({super.key, this.openQuiz = false, this.createRequest = 0});
   final bool openQuiz;
   final int createRequest;
 
-  /// The last 테마 만들기 request already handled. ShellState is read-only for
-  /// work packages and AppIntents has no reset (App.tsx
-  /// onCreateRequestHandled → setThemeCreateRequest(0)), so the slot keeps
-  /// the handled value; the shell resets the counter to 0 when leaving 테마.
-  static int handledCreateRequest = 0;
-
   @override
-  Widget build(BuildContext context) {
-    if (createRequest == 0) handledCreateRequest = 0;
-    return ThemePage(
-      openQuiz: openQuiz,
-      createRequest: createRequest == handledCreateRequest ? 0 : createRequest,
-      onCreateRequestHandled: () => handledCreateRequest = createRequest,
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => ThemePage(
+    openQuiz: openQuiz,
+    createRequest: createRequest,
+    onCreateRequestHandled: () =>
+        ref.read(appIntentsProvider).themeCreateHandled(),
+  );
 }

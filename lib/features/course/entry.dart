@@ -11,12 +11,17 @@
 /// ```
 ///
 /// The web's CoursePage (client/features/course) — see course_page.dart.
+///
+/// Also exported: the schedule engine (schedule.ts buildSchedule) for the
+/// community composer's course snapshot (itinerary.ts snapshotCourse).
 library;
 
 import 'package:flutter/widgets.dart';
 
 import '../../app/menus.dart';
 import 'course_page.dart';
+
+export 'engine/schedule.dart' show DayPlan, Schedule, buildSchedule, noLegs;
 
 class CourseEntry extends StatelessWidget {
   const CourseEntry({super.key, this.request});

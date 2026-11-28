@@ -1,9 +1,8 @@
 /// Raw HTTP for the questionnaire's member and AI calls.
 ///
-/// The foundation ApiClient returns only the envelope's `data` and drops the
-/// response status (202 vs 200) and headers (Retry-After), which the AI job
-/// flow needs, so this slot keeps a small transport of its own that resolves
-/// paths against the same API base.
+/// The AI job flow needs the response status (202 vs 200) and headers
+/// (Retry-After), so these calls go through [ApiClient.requestRaw] behind a
+/// small [RawTransport] interface that tests can fake.
 library;
 
 import 'dart:async';
@@ -11,7 +10,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../auth/auth_controller.dart';
 import '../../../auth/auth_providers.dart';
@@ -64,12 +62,12 @@ abstract class RawTransport {
   });
 }
 
-/// `package:http` implementation. Native requests carry no Origin header;
+/// [ApiClient.requestRaw] implementation (same base, timeout and cancel
+/// handling as every other call). Native requests carry no Origin header;
 /// the app never spoofs the web origin.
-class HttpRawTransport implements RawTransport {
-  HttpRawTransport(this._client, this._resolve);
-  final http.Client _client;
-  final Uri Function(String path) _resolve;
+class ApiRawTransport implements RawTransport {
+  ApiRawTransport(this._api);
+  final ApiClient _api;
 
   @override
   Future<RawResponse> send(
@@ -80,64 +78,32 @@ class HttpRawTransport implements RawTransport {
     Duration timeout = const Duration(seconds: 15),
     CancelToken? cancel,
   }) async {
-    if (cancel?.isCancelled ?? false) {
-      throw const TransportException(TransportFailure.cancelled);
-    }
-    final abort = Completer<void>();
-    var timedOut = false;
-    final timer = Timer(timeout, () {
-      timedOut = true;
-      if (!abort.isCompleted) abort.complete();
-    });
-    cancel?.whenCancelled.then((_) {
-      if (!abort.isCompleted) abort.complete();
-    });
-    final req = http.AbortableRequest(
-      method,
-      _resolve(path),
-      abortTrigger: abort.future,
-    );
-    req.headers.addAll({
-      'Accept': 'application/json',
-      'Cache-Control': 'no-store',
-      ...headers,
-    });
-    if (body != null) {
-      req.headers.putIfAbsent('Content-Type', () => 'application/json');
-      req.bodyBytes = utf8.encode(jsonEncode(body));
-    }
     try {
-      final sent = _client.send(req).then(http.Response.fromStream);
-      final res = await Future.any<http.Response>([
-        sent,
-        abort.future.then<http.Response>(
-          (_) => throw TransportException(
-            timedOut ? TransportFailure.timeout : TransportFailure.cancelled,
-          ),
-        ),
-      ]);
-      return RawResponse(res.statusCode, res.bodyBytes, headers: res.headers);
-    } on TransportException {
-      rethrow;
-    } on http.RequestAbortedException {
-      throw TransportException(
-        timedOut ? TransportFailure.timeout : TransportFailure.cancelled,
+      final res = await _api.requestRaw(
+        method,
+        path,
+        body: body,
+        headers: {'Cache-Control': 'no-store', ...headers},
+        timeout: timeout,
+        cancel: cancel,
+        auth: ApiAuth.none,
       );
+      return RawResponse(res.status, res.bytes, headers: res.headers);
+    } on ApiException catch (e) {
+      throw TransportException(switch (e.failure) {
+        ApiFailure.timeout => TransportFailure.timeout,
+        ApiFailure.cancelled => TransportFailure.cancelled,
+        _ => TransportFailure.network,
+      });
     } catch (_) {
       throw const TransportException(TransportFailure.network);
-    } finally {
-      timer.cancel();
-      if (!abort.isCompleted) abort.complete();
     }
   }
 }
 
-final questionnaireTransportProvider = Provider<RawTransport>((ref) {
-  final api = ref.watch(apiClientProvider);
-  final client = http.Client();
-  ref.onDispose(client.close);
-  return HttpRawTransport(client, api.uri);
-});
+final questionnaireTransportProvider = Provider<RawTransport>(
+  (ref) => ApiRawTransport(ref.watch(apiClientProvider)),
+);
 
 /// The signed-in member as the questionnaire sees it (auth.ts authState +
 /// memberHeaders + subscribeAuth). Tests provide a fake.

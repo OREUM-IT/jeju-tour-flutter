@@ -27,7 +27,8 @@ import '../../ui/icons/oreum_icons.dart';
 import '../../ui/inputs.dart';
 import '../../ui/bilingual.dart';
 import '../../ui/pressable.dart';
-import '../../ui/selection.dart' show RoundAdd;
+import '../../ui/fab_avoid.dart';
+import '../../ui/selection.dart' show ChipItem, ChipsMore, RoundAdd;
 import '../../ui/toast.dart';
 import '../place/catalogue.dart';
 import '../place/links.dart';
@@ -55,12 +56,14 @@ class ExploreMapTab extends ConsumerStatefulWidget {
     this.cat,
     this.allCats = false,
     this.badge,
+    this.listBadge,
     this.nonce = 0,
     this.mapHeight,
   });
   final CourseCat? cat;
   final bool allCats;
   final CourseBadge? badge;
+  final ListBadge? listBadge;
   final int nonce;
 
   /// Fixed map height (tests); otherwise 400 px, max 60% of the screen,
@@ -104,6 +107,7 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
     if (oldWidget.nonce != widget.nonce ||
         oldWidget.cat != widget.cat ||
         oldWidget.badge != widget.badge ||
+        oldWidget.listBadge != widget.listBadge ||
         oldWidget.allCats != widget.allCats) {
       setState(() {
         _applyPreset();
@@ -116,7 +120,12 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
   void _applyPreset() {
     _cat = widget.cat;
     _hubKind = null;
-    _badge = widget.badge == null ? null : BadgeFilter.of(widget.badge!);
+    _badge = switch ((widget.badge, widget.listBadge)) {
+      (final CourseBadge b, _) => BadgeFilter.of(b),
+      (_, ListBadge.pop) => BadgeFilter.pop,
+      (_, ListBadge.marked) => BadgeFilter.marked,
+      _ => null,
+    };
   }
 
   @override
@@ -169,7 +178,11 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
 
   Future<void> _open(String id) async {
     setState(() => _selected = id);
-    await showPlaceSheet(context, id, sheetContext: const PlaceSheetContext(source: 'map'));
+    await showPlaceSheet(
+      context,
+      id,
+      sheetContext: const PlaceSheetContext(source: 'map'),
+    );
     if (mounted && _selected == id) setState(() => _selected = null);
   }
 
@@ -241,7 +254,10 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
                 ),
               )
             : Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 40,
+                ),
                 decoration: BoxDecoration(
                   color: k.fillWeak,
                   borderRadius: BorderRadius.circular(16),
@@ -284,7 +300,10 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
     final pendingList = unlocated
         .where((r) => hubRecordCanLocate(r) && (hub.errors[r.id] ?? '').isEmpty)
         .toList();
-    _scheduleAutoLocate(pendingLocateKey(q, unlocated, hub.errors), pendingList);
+    _scheduleAutoLocate(
+      pendingLocateKey(q, unlocated, hub.errors),
+      pendingList,
+    );
     final counts = catCounts(places);
     final courseCount = draft.placeIds.length;
     final course = overlay ?? draftCourse(draft.placeIds, cat.byId);
@@ -302,25 +321,27 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
     final actions = PlaceActions(ref);
 
     final catItems = [
-      _Chip(
+      ChipItem(
         key: 'all',
+        compactCount: true,
         label: t('전체'),
         count: '${places.length}',
         active: _cat == null,
-        onTap: () => setState(() {
+        onPressed: () => setState(() {
           _cat = null;
           _hubKind = null;
           _reset();
         }),
       ),
       for (final c in cats)
-        _Chip(
+        ChipItem(
           key: c.key.name,
+          compactCount: true,
           label: t(c.label),
           leading: CatGlyph(c.key, size: 16),
           count: '${counts[c.key] ?? 0}',
           active: _cat == c.key,
-          onTap: () => setState(() {
+          onPressed: () => setState(() {
             _cat = c.key;
             _hubKind = null;
             _reset();
@@ -329,14 +350,19 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
     ];
     final badgeItems = [
       for (final b in badgeChips)
-        _Chip(
+        ChipItem(
           key: b.key.key,
+          compactCount: true,
           label: t(b.label),
           leading: b.key == BadgeFilter.marked
-              ? OreumIcon('star', size: 16, color: _badge == b.key ? k.primaryStrong : k.fgMuted)
+              ? OreumIcon(
+                  'star',
+                  size: 16,
+                  color: _badge == b.key ? k.primaryStrong : k.fgMuted,
+                )
               : null,
           active: _badge == b.key,
-          onTap: () => setState(() {
+          onPressed: () => setState(() {
             _badge = _badge == b.key ? null : b.key;
             _reset();
           }),
@@ -387,25 +413,34 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ChipsMore(
+              ChipsMore(
                 items: catItems,
                 first: 2,
                 moreLabel: t('더보기'),
                 lessLabel: t('접기'),
               ),
               const SizedBox(height: 8),
-              _ChipsMore(
+              ChipsMore(
                 items: badgeItems,
                 first: roomy ? 3 : 2,
                 moreLabel: t('더보기'),
                 lessLabel: t('접기'),
               ),
               if (_cat == CourseCat.leisure)
-                _note(caption, t('카트·승마·레일바이크·서핑·카약을 한눈에. 예약·탑승 조건과 당일 운영 여부는 방문 전에 확인하세요.')),
+                _note(
+                  caption,
+                  t('카트·승마·레일바이크·서핑·카약을 한눈에. 예약·탑승 조건과 당일 운영 여부는 방문 전에 확인하세요.'),
+                ),
               if (_cat == CourseCat.herit)
-                _note(caption, t('유적·민속·제주 역사 중심의 장소예요. 미술관과 테마 전시관은 예술·전시에서 찾아보세요.')),
+                _note(
+                  caption,
+                  t('유적·민속·제주 역사 중심의 장소예요. 미술관과 테마 전시관은 예술·전시에서 찾아보세요.'),
+                ),
               if (_cat == CourseCat.art)
-                _note(caption, t('미술관·미디어아트·테마 전시관을 모았어요. 관람형 전시는 직접 즐기는 레저·스포츠와 나누었어요.')),
+                _note(
+                  caption,
+                  t('미술관·미디어아트·테마 전시관을 모았어요. 관람형 전시는 직접 즐기는 레저·스포츠와 나누었어요.'),
+                ),
             ],
           ),
         ),
@@ -436,7 +471,9 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: _hubKind == e.key ? k.primary : k.primaryWeak,
+                            color: _hubKind == e.key
+                                ? k.primary
+                                : k.primaryWeak,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -514,25 +551,30 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    t('주소만 있는 숙박은 검색하거나 지도에서 보기를 누르면 위치를 확인합니다. 정상 영업이 확인되지 않는 숙박은 담을 수 없습니다.'),
+                    t(
+                      '주소만 있는 숙박은 검색하거나 지도에서 보기를 누르면 위치를 확인합니다. 정상 영업이 확인되지 않는 숙박은 담을 수 없습니다.',
+                    ),
                     style: caption,
                   ),
                 ),
             ],
           ),
         ),
-        // 지도 — 단 폭 전체, 모서리 없이
+        // 지도 — 단 폭 전체, 모서리 없이; the assistant FAB hides while it
+        // would cover the map (CourseMapTab.tsx:165 FAB_AVOID).
         const SizedBox(height: 12),
-        CourseMap(
-          height: mapH,
-          places: list,
-          selectedId: _selected,
-          onSelect: _open,
-          course: course,
-          showCourse: _showCourse,
-          fitCourseKey: _fitCourseKey,
-          fitAllKey: _fitAllKey,
-          fitResultsKey: f.fitKey,
+        FabAvoid(
+          child: CourseMap(
+            height: mapH,
+            places: list,
+            selectedId: _selected,
+            onSelect: _open,
+            course: course,
+            showCourse: _showCourse,
+            fitCourseKey: _fitCourseKey,
+            fitAllKey: _fitAllKey,
+            fitResultsKey: f.fitKey,
+          ),
         ),
         // 지도 아래 작은 조작 줄 + 접는 「지도 안내」
         Padding(
@@ -603,7 +645,9 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              t('도로 구간 {n}개를 불러오는 중이에요 — 받는 대로 거리·시간을 바꿔요', {'n': legs.pending}),
+                              t('도로 구간 {n}개를 불러오는 중이에요 — 받는 대로 거리·시간을 바꿔요', {
+                                'n': legs.pending,
+                              }),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: micro,
@@ -688,12 +732,23 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
                 ),
                 if (_guideOpen) ...[
                   if (routeShown) ...[
-                    Text(t('실선: 자동차 도로 · 회색 점선: 장소와 도로 사이 진입 연결 · 색 점선: 경로 미확인'), style: micro),
-                    Text(t('진입 연결선은 실제 보행로나 차량 진입로를 보장하지 않습니다. 대중교통 경로는 별도 확인이 필요합니다.'), style: micro),
+                    Text(
+                      t('실선: 자동차 도로 · 회색 점선: 장소와 도로 사이 진입 연결 · 색 점선: 경로 미확인'),
+                      style: micro,
+                    ),
+                    Text(
+                      t(
+                        '진입 연결선은 실제 보행로나 차량 진입로를 보장하지 않습니다. 대중교통 경로는 별도 확인이 필요합니다.',
+                      ),
+                      style: micro,
+                    ),
                   ],
                   if (pinLimited)
                     Text(
-                      t('가까운 장소는 숫자 묶음으로 표시합니다. 숫자를 누르거나 확대하면 개별 장소를 고를 수 있어요.', {'n': maxPins}),
+                      t(
+                        '가까운 장소는 숫자 묶음으로 표시합니다. 숫자를 누르거나 확대하면 개별 장소를 고를 수 있어요.',
+                        {'n': maxPins},
+                      ),
                       style: micro,
                     ),
                 ],
@@ -752,7 +807,9 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
               if (_aiError.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: InlineNotice('${t('AI 검색을 하지 못했어요')} · ${t(_aiError)}'),
+                  child: InlineNotice(
+                    '${t('AI 검색을 하지 못했어요')} · ${t(_aiError)}',
+                  ),
                 ),
               if (aiRes != null)
                 Padding(
@@ -816,7 +873,10 @@ class ExploreMapTabState extends ConsumerState<ExploreMapTab> {
               builder: (_, s) => Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: s.hovered || s.pressed ? k.line : k.fill,
                   borderRadius: BorderRadius.circular(16),
@@ -987,7 +1047,10 @@ class _AiCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      t('검색어와 바로 맞는 곳이 적어, 뜻이 비슷한 곳 {n}곳을 함께 보여 드려요. ‘뜻이 비슷한 곳’ 표시가 붙은 장소예요', {'n': semantic}),
+                      t(
+                        '검색어와 바로 맞는 곳이 적어, 뜻이 비슷한 곳 {n}곳을 함께 보여 드려요. ‘뜻이 비슷한 곳’ 표시가 붙은 장소예요',
+                        {'n': semantic},
+                      ),
                       style: OreumType.caption.copyWith(color: k.fg),
                     ),
                   ),
@@ -1025,7 +1088,8 @@ class _PlaceRow extends StatelessWidget {
     final t = context.translator;
     final p = place;
     final c = placeCategory(p);
-    final hasTags = (p.popRank != null && p.popRank != 0) || p.badges.isNotEmpty || marked;
+    final hasTags =
+        (p.popRank != null && p.popRank != 0) || p.badges.isNotEmpty || marked;
     Widget pill(String text, {Widget? leading}) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1047,7 +1111,8 @@ class _PlaceRow extends StatelessWidget {
     );
     final info = [
       t(c.label),
-      if (p.cat != CourseCat.stay) t('체류 {d}', {'d': durLabel(p.stay, t.locale)}),
+      if (p.cat != CourseCat.stay)
+        t('체류 {d}', {'d': durLabel(p.stay, t.locale)}),
       if (p.info != null && p.info!.isNotEmpty) p.info!,
     ].join(' · ');
     return Container(
@@ -1116,7 +1181,10 @@ class _PlaceRow extends StatelessWidget {
                           Container(
                             key: const ValueKey('semantic-badge'),
                             margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
@@ -1128,7 +1196,11 @@ class _PlaceRow extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  OreumIcon('sparkles', size: 12, color: k.primaryStrong),
+                                  OreumIcon(
+                                    'sparkles',
+                                    size: 12,
+                                    color: k.primaryStrong,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     t('뜻이 비슷한 곳'),
@@ -1148,13 +1220,19 @@ class _PlaceRow extends StatelessWidget {
                               children: [
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: OreumIcon('sparkles', size: 14, color: k.textPrimary),
+                                  child: OreumIcon(
+                                    'sparkles',
+                                    size: 14,
+                                    color: k.textPrimary,
+                                  ),
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     reason!,
-                                    style: OreumType.caption.copyWith(color: k.textPrimary),
+                                    style: OreumType.caption.copyWith(
+                                      color: k.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1175,11 +1253,17 @@ class _PlaceRow extends StatelessWidget {
                                 if (p.popRank != null && p.popRank != 0)
                                   pill(t('인기 {n}위', {'n': p.popRank})),
                                 for (final b in p.badges)
-                                  pill('${b == CourseBadge.bfj ? '♿ ' : ''}${t(badgeLabel[b]!)}'),
+                                  pill(
+                                    '${b == CourseBadge.bfj ? '♿ ' : ''}${t(badgeLabel[b]!)}',
+                                  ),
                                 if (marked)
                                   pill(
                                     t('관심'),
-                                    leading: Icon(Icons.star_rounded, size: 13, color: k.warning),
+                                    leading: Icon(
+                                      Icons.star_rounded,
+                                      size: 13,
+                                      color: k.warning,
+                                    ),
                                   ),
                               ],
                             ),
@@ -1224,20 +1308,21 @@ class _UnlocatedRow extends StatelessWidget {
     final k = context.tokens;
     final t = context.translator;
     final can = hubRecordCanLocate(r);
-    Widget button(String label, VoidCallback onTap, Color bg, Color fg) => Pressable(
-      onTap: can && !busy ? onTap : null,
-      borderRadius: BorderRadius.circular(12),
-      builder: (_, _) => Container(
-        constraints: const BoxConstraints(minHeight: 40),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
+    Widget button(String label, VoidCallback onTap, Color bg, Color fg) =>
+        Pressable(
+          onTap: can && !busy ? onTap : null,
           borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(label, style: OreumType.caption.copyWith(color: fg)),
-      ),
-    );
+          builder: (_, _) => Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(label, style: OreumType.caption.copyWith(color: fg)),
+          ),
+        );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: padH, vertical: 16),
       child: Wrap(
@@ -1262,11 +1347,13 @@ class _UnlocatedRow extends StatelessWidget {
                   style: OreumType.caption.copyWith(color: k.fgMuted),
                 ),
                 Text(
-                  t(can
-                      ? '주소 위치 확인 필요'
-                      : r.address.isEmpty
-                      ? '등록된 좌표와 주소가 없습니다'
-                      : '정상 영업 미확인'),
+                  t(
+                    can
+                        ? '주소 위치 확인 필요'
+                        : r.address.isEmpty
+                        ? '등록된 좌표와 주소가 없습니다'
+                        : '정상 영업 미확인',
+                  ),
                   style: OreumType.micro.copyWith(color: k.fgSubtle),
                 ),
                 if (error.isNotEmpty)
@@ -1289,248 +1376,6 @@ class _UnlocatedRow extends StatelessWidget {
           button(t('코스에 담기'), onAdd, k.fill, k.fg),
         ],
       ),
-    );
-  }
-}
-
-/// A chip with an optional leading glyph (the kit's ChipItem has none).
-class _Chip {
-  const _Chip({
-    required this.key,
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.count,
-    this.leading,
-  });
-  final String key;
-  final String label;
-  final String? count;
-  final bool active;
-  final VoidCallback onTap;
-  final Widget? leading;
-}
-
-/// ChipsMore (tn.tsx) with leading glyphs — the first [first] chips plus the
-/// active/pinned ones on one scrolling line with 더보기; open, all wrap.
-class _ChipsMore extends StatefulWidget {
-  const _ChipsMore({
-    required this.items,
-    required this.moreLabel,
-    required this.lessLabel,
-    this.first = 2,
-  });
-  final List<_Chip> items;
-  final int first;
-  final String moreLabel, lessLabel;
-  @override
-  State<_ChipsMore> createState() => _ChipsMoreState();
-}
-
-class _ChipsMoreState extends State<_ChipsMore> {
-  bool _open = false;
-  late Set<String> _pinned = _activeNow();
-
-  Set<String> _activeNow() =>
-      widget.items.where((x) => x.active).map((x) => x.key).toSet();
-
-  final _strip = ScrollController();
-  final _stripBox = GlobalKey();
-  final _activeChip = GlobalKey();
-
-  static String _activeKey(List<_Chip> items) =>
-      items.where((x) => x.active).map((x) => x.key).join('|');
-
-  @override
-  void initState() {
-    super.initState();
-    _reveal();
-  }
-
-  @override
-  void didUpdateWidget(_ChipsMore old) {
-    super.didUpdateWidget(old);
-    final add = _activeNow().difference(_pinned);
-    if (add.isNotEmpty) _pinned = {..._pinned, ...add};
-    if (_activeKey(old.items) != _activeKey(widget.items)) _reveal();
-  }
-
-  @override
-  void dispose() {
-    _strip.dispose();
-    super.dispose();
-  }
-
-  void _toggle() {
-    setState(() {
-      if (_open) _pinned = _activeNow();
-      _open = !_open;
-    });
-    _reveal();
-  }
-
-  /// tn.tsx: a chip chosen from outside (홈 테마 …) that sits past the
-  /// strip's right edge is brought into view by sliding the strip only.
-  void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _open || !_strip.hasClients) return;
-      final on = _activeChip.currentContext?.findRenderObject();
-      final box = _stripBox.currentContext?.findRenderObject();
-      if (on is! RenderBox || box is! RenderBox) return;
-      if (!on.attached || !box.attached) return;
-      final left = on.localToGlobal(Offset.zero).dx;
-      final right = left + on.size.width;
-      final bl = box.localToGlobal(Offset.zero).dx;
-      final br = bl + box.size.width;
-      final pos = _strip.position;
-      double? to;
-      if (right > br - 24) {
-        to = pos.pixels + right - br + 32;
-      } else if (left < bl) {
-        to = pos.pixels - (bl - left + 8);
-      }
-      if (to != null) {
-        _strip.jumpTo(to.clamp(pos.minScrollExtent, pos.maxScrollExtent));
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final k = context.tokens;
-    Widget chip(_Chip x) => OreumChipPlus(
-      key: ValueKey(x.key),
-      label: x.label,
-      count: x.count,
-      active: x.active,
-      leading: x.leading,
-      onPressed: x.onTap,
-    );
-    final more = Pressable(
-      onTap: _toggle,
-      toggled: _open,
-      borderRadius: BorderRadius.circular(12),
-      builder: (_, s) {
-        final c = s.hovered ? k.fg : k.fgMuted;
-        return Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _open ? widget.lessLabel : widget.moreLabel,
-                style: OreumType.label.weight(FontWeight.w500).copyWith(color: c),
-              ),
-              const SizedBox(width: 4),
-              OreumIcon(_open ? 'chevron-up' : 'chevron-down', size: 16, color: c),
-            ],
-          ),
-        );
-      },
-    );
-    if (_open) {
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [...widget.items.map(chip), more],
-      );
-    }
-    final items = widget.items;
-    final shown = [
-      for (var i = 0; i < items.length; i++)
-        if (i < widget.first || items[i].active || _pinned.contains(items[i].key))
-          items[i],
-    ];
-    final hidden = items.length - shown.length;
-    final firstActive = shown.indexWhere((x) => x.active);
-    return Row(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            key: _stripBox,
-            controller: _strip,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(1),
-            child: Row(
-              children: [
-                for (var i = 0; i < shown.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  if (i == firstActive)
-                    KeyedSubtree(key: _activeChip, child: chip(shown[i]))
-                  else
-                    chip(shown[i]),
-                ],
-              ],
-            ),
-          ),
-        ),
-        if (hidden > 0) ...[const SizedBox(width: 4), more],
-      ],
-    );
-  }
-}
-
-/// OreumChip with a leading glyph and the count one step smaller (13 px).
-class OreumChipPlus extends StatelessWidget {
-  const OreumChipPlus({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.active = false,
-    this.count,
-    this.leading,
-  });
-  final String label;
-  final VoidCallback onPressed;
-  final bool active;
-  final String? count;
-  final Widget? leading;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = context.tokens;
-    return Pressable(
-      onTap: onPressed,
-      toggled: active,
-      focusInset: true,
-      semanticLabel: count == null ? label : '$label $count',
-      borderRadius: BorderRadius.circular(12),
-      builder: (_, s) {
-        final fg = active ? k.primaryStrong : (s.hovered ? k.fg : k.fgMuted);
-        final bg = active ? k.primaryWeak : (s.hovered ? k.line : k.fill);
-        final style = OreumType.label
-            .weight(active ? FontWeight.w600 : FontWeight.w500)
-            .copyWith(color: fg);
-        return Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 4)],
-              Text(label, style: style, maxLines: 1, softWrap: false),
-              if (count != null) ...[
-                const SizedBox(width: 4),
-                Text(
-                  count!,
-                  style: OreumType.caption
-                      .weight(FontWeight.w400)
-                      .copyWith(
-                        color: fg.withValues(alpha: .8),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
     );
   }
 }

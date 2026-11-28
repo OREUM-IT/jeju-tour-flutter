@@ -1,7 +1,7 @@
 /// 저장한 등반 일정 보기 (client/features/misc/SavedReview.tsx). A saved
 /// product without its plan is regenerated with POST /api/plan (up to
-/// ~120 s). The day timeline and route map are compact local versions — the
-/// planner's DayTimeline / RouteMap (WP5) have no entry slot.
+/// ~120 s). The day timeline, route map and challenge card are the
+/// planner's own (features/hike/entry.dart), as on the web.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,53 +19,18 @@ import '../../theme/typography.dart';
 import '../../ui/buttons.dart';
 import '../../ui/containers.dart';
 import '../../ui/icons/oreum_icons.dart';
-import '../../ui/map/oreum_map.dart';
-import '../../ui/map/pins.dart';
 import '../../ui/page_scroll.dart';
 import '../../ui/pressable.dart';
 import '../../ui/selection.dart';
 import '../../ui/wx_credit_widget.dart';
 import '../account/form_kit.dart';
 import '../account/member_call.dart';
+import '../hike/entry.dart'
+    show ChallengePlanCard, DayTimeline, RouteMap, planPlacements;
 
 /// PACE / MOVE (i18n keys).
 const _pace = {'easy': '천천히', 'normal': '보통', 'fast': '빠르게'};
 const _move = {'rent': '렌터카', 'bus': '버스'};
-
-/// 0 to 1947 stages (challenge/peaks.ts PEAKS): id, peak, place, elevation.
-const peaks = [
-  ('zero', 'Zero-Peak', '올레길', '0m'),
-  ('p600', '600-Peak', '한라산둘레길', '600m'),
-  ('p1100', '1100-Peak', '어승생악·사라오름', '1,100m'),
-  ('p1700', '1700-Peak', '윗세오름', '1,700m'),
-  ('p1947', '1947-Peak', '백록담', '1,947m'),
-];
-
-/// planPlacements — stage id → day indexes.
-Map<String, List<({int day, int idx})>> planPlacements(Plan plan) {
-  final out = <String, List<({int day, int idx})>>{};
-  final ch = plan.challenge;
-  if (ch != null) {
-    final byDay = asMaps(ch['byDay']);
-    for (var i = 0; i < byDay.length; i++) {
-      for (final s in asMaps(byDay[i]['stages'])) {
-        final stage = asString(s['stage']);
-        if (stage.isEmpty) continue;
-        (out[stage] ??= []).add((day: asInt(byDay[i]['day']), idx: i));
-      }
-    }
-  } else {
-    final days = plan.days;
-    for (var i = 0; i < days.length; i++) {
-      for (final s in days[i].steps) {
-        final stage = asString(s.challenge?['stage']);
-        if (stage.isEmpty) continue;
-        (out[stage] ??= []).add((day: days[i].day, idx: i));
-      }
-    }
-  }
-  return out;
-}
 
 /// '{m}월 {d}일 ({w})'.
 String reviewDate(String iso, Translate t, AppLocale l) {
@@ -174,10 +139,7 @@ class _SavedReviewState extends ConsumerState<SavedReview> {
     final hubName = asString(plan?.hub['name']);
     final hub = hubName.isNotEmpty ? t(hubName) : t('제주');
     final summary = item.summary;
-    final placements = plan == null
-        ? const <String, List<({int day, int idx})>>{}
-        : planPlacements(plan);
-    final challengeCount = placements.length;
+    final challengeCount = plan == null ? 0 : planPlacements(plan).length;
     final transport = asString(item.request.raw['transport']);
     final pace = item.request.pace;
     final highlights = asStrings(summary['highlights']);
@@ -338,9 +300,9 @@ class _SavedReviewState extends ConsumerState<SavedReview> {
       );
       if (challengeCount > 0) {
         children.add(
-          _ChallengeCard(
+          ChallengePlanCard(
             plan: plan,
-            placements: placements,
+            review: true,
             onDay: (i) => setState(() {
               _active = i;
               _hl = null;
@@ -350,10 +312,12 @@ class _SavedReviewState extends ConsumerState<SavedReview> {
         );
       }
       final dayView = _active >= 0 && _active < days.length
-          ? _DayTimeline(
+          ? DayTimeline(
               day: days[_active],
               color: DayColors.plannerDay(_active),
-              highlight: _hl,
+              highlightStep: _hl,
+              onCertify: intents.goCertify,
+              transport: plan.request.transport,
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -439,12 +403,17 @@ class _SavedReviewState extends ConsumerState<SavedReview> {
               ],
             );
       final map = widget.showMap
-          ? SizedBox(
+          ? Container(
               height: 420,
-              child: _RouteMap(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: k.line),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: RouteMap(
                 plan: plan,
-                active: _active,
-                onStep: (di, si) => setState(() {
+                activeDay: _active >= 0 ? _active : null,
+                onSelectStep: (di, si) => setState(() {
                   _active = di;
                   _hl = si;
                 }),
@@ -493,352 +462,6 @@ class _SavedReviewState extends ConsumerState<SavedReview> {
           if (i > 0) const SizedBox(height: 32),
           children[i],
         ],
-      ],
-    );
-  }
-}
-
-class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard({
-    required this.plan,
-    required this.placements,
-    required this.onDay,
-    required this.onGo,
-  });
-  final Plan plan;
-  final Map<String, List<({int day, int idx})>> placements;
-  final ValueChanged<int> onDay;
-  final VoidCallback onGo;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = context.tokens;
-    final t = context.translator.fn;
-    final selected = asStrings(plan.challenge?['selected']);
-    final unplaced = asList(plan.challenge?['unplaced']);
-    return Container(
-      padding: EdgeInsets.all(context.screen.sm ? 20 : 16),
-      decoration: BoxDecoration(
-        color: k.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: k.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      text: t('0 to 1947 챌린지'),
-                      children: [
-                        TextSpan(
-                          text: '  ${t('{n}/5단계', {'n': placements.length})}',
-                          style: OreumType.label
-                              .weight(FontWeight.w600)
-                              .copyWith(color: k.textPrimary),
-                        ),
-                      ],
-                    ),
-                    style: OreumType.bodyLg
-                        .weight(FontWeight.w700)
-                        .copyWith(color: k.fg),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(t('이 일정에 들어 있는 단계입니다.'), style: UiText.desc(k)),
-                ],
-              ),
-              OreumButton(
-                size: ButtonSize.sm,
-                variant: ButtonVariant.secondary,
-                onPressed: onGo,
-                child: Text(t('챌린지 보기')),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ListCard(
-            children: [
-              for (final p in peaks)
-                () {
-                  final at = placements[p.$1];
-                  final sel = selected.contains(p.$1);
-                  return ListRow(
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: at != null
-                              ? k.primary
-                              : sel
-                              ? k.warningWeak
-                              : k.fill,
-                        ),
-                        child: OreumIcon(
-                          at != null
-                              ? 'check'
-                              : sel
-                              ? 'alert'
-                              : 'minus',
-                          size: 14,
-                          strokeWidth: at != null ? 3 : 2.4,
-                          color: at != null
-                              ? Colors.white
-                              : sel
-                              ? k.warning
-                              : k.fgDisabled,
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.$2,
-                              style: OreumType.label
-                                  .weight(FontWeight.w700)
-                                  .copyWith(
-                                    color: at != null ? k.primaryStrong : k.fg,
-                                  ),
-                            ),
-                            Text(
-                              '${t(p.$3)} (${p.$4})',
-                              style: OreumType.caption.copyWith(
-                                color: k.fgSubtle,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (at != null)
-                        Wrap(
-                          spacing: 4,
-                          children: [
-                            for (final a in at)
-                              OreumButton(
-                                size: ButtonSize.sm,
-                                variant: ButtonVariant.outline,
-                                trailingIcon: 'chevron-right',
-                                onPressed: () => onDay(a.idx),
-                                child: Text(t('{n}일차', {'n': a.day})),
-                              ),
-                          ],
-                        )
-                      else
-                        Text(
-                          sel ? t('불가') : '—',
-                          style: OreumType.caption
-                              .weight(FontWeight.w500)
-                              .copyWith(color: sel ? k.warning : k.fgDisabled),
-                        ),
-                    ],
-                  );
-                }(),
-            ],
-          ),
-          if (unplaced.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              t('일부 코스는 이 기간에 넣을 수 없습니다.'),
-              style: OreumType.caption.copyWith(color: k.warning),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// A compact day timeline: time, step title, description and tips.
-class _DayTimeline extends StatelessWidget {
-  const _DayTimeline({required this.day, required this.color, this.highlight});
-  final PlanDay day;
-  final Color color;
-  final int? highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = context.tokens;
-    final t = context.translator.fn;
-    final steps = day.steps;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: color,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          '${t('{n}일차', {'n': day.day})} · ${weekday(day.date, context.appLocale)}',
-                          style: UiText.sectionTitle(k),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    translatePublicText(t, day.title),
-                    style: UiText.body(k),
-                  ),
-                ],
-              ),
-            ),
-            OreumTag('${jsString(day.raw['km'])}km'),
-          ],
-        ),
-        const SizedBox(height: 20),
-        for (var i = 0; i < steps.length; i++)
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: highlight == i ? const EdgeInsets.all(8) : null,
-            decoration: highlight == i
-                ? BoxDecoration(
-                    color: k.primaryWeak,
-                    borderRadius: BorderRadius.circular(12),
-                  )
-                : null,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 52,
-                  child: Text(
-                    steps[i].time,
-                    style: OreumType.caption
-                        .weight(FontWeight.w600)
-                        .copyWith(color: k.fgMuted),
-                  ),
-                ),
-                Container(
-                  width: 8,
-                  height: 8,
-                  margin: const EdgeInsets.only(top: 5, right: 12),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: steps[i].place != null ? color : k.line,
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        translatePublicText(t, steps[i].title),
-                        style: OreumType.label
-                            .weight(FontWeight.w600)
-                            .copyWith(color: k.fg),
-                      ),
-                      if ((steps[i].desc ?? '').isNotEmpty)
-                        Text(
-                          translatePublicText(t, steps[i].desc!),
-                          style: OreumType.caption.copyWith(color: k.fgMuted),
-                        ),
-                      for (final tip in steps[i].tips)
-                        Text(
-                          '· ${translatePublicText(t, tip)}',
-                          style: OreumType.caption.copyWith(color: k.fgSubtle),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        WxCredit(spec: specFromPlanDay(day).summit, brief: true),
-      ],
-    );
-  }
-}
-
-/// The plan's route on the base map: the active day (or all days) as
-/// coloured lines with numbered stops.
-class _RouteMap extends StatelessWidget {
-  const _RouteMap({
-    required this.plan,
-    required this.active,
-    required this.onStep,
-  });
-  final Plan plan;
-  final int active;
-  final void Function(int day, int step) onStep;
-
-  @override
-  Widget build(BuildContext context) {
-    final days = plan.days;
-    final lines = <Polyline>[];
-    final markers = <Marker>[];
-    final fit = <LatLng>[];
-    for (var di = 0; di < days.length; di++) {
-      if (active >= 0 && di != active) continue;
-      final d = days[di];
-      final color = DayColors.plannerDay(di);
-      final road = d.roadLine.isNotEmpty ? d.roadLine : d.route;
-      final pts = [for (final p in road) LatLng(p.lat, p.lon)];
-      lines.addAll(casedLine(pts, color: color));
-      for (final l in d.lines) {
-        for (final pl in l.polylines) {
-          lines.addAll(
-            casedLine([for (final p in pl) LatLng(p.lat, p.lon)], color: color),
-          );
-        }
-      }
-      fit.addAll(pts);
-      var n = 0;
-      final steps = d.steps;
-      for (var si = 0; si < steps.length; si++) {
-        final pl = steps[si].place;
-        if (pl == null) continue;
-        final lat = asDouble(pl.raw['lat'], double.nan);
-        final lon = asDouble(pl.raw['lon'], double.nan);
-        if (!lat.isFinite || !lon.isFinite) continue;
-        n++;
-        final pos = LatLng(lat, lon);
-        fit.add(pos);
-        markers.add(
-          Marker(
-            point: pos,
-            width: 30,
-            height: 30,
-            child: GestureDetector(
-              onTap: () => onStep(di, si),
-              child: NumberPin(label: '$n', color: color),
-            ),
-          ),
-        );
-      }
-    }
-    return OreumMap(
-      key: ValueKey('route-$active'),
-      radius: 16,
-      initialFit: fit.isEmpty ? null : fit,
-      layers: [
-        PolylineLayer(polylines: lines),
-        MarkerLayer(markers: markers),
       ],
     );
   }

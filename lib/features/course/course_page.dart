@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/intents.dart';
 import '../../app/menus.dart';
-import '../../auth/auth_providers.dart';
+import '../../app/saved_plans.dart';
 import '../../core/api/api_exception.dart';
 import '../../data/providers.dart';
 import '../../i18n/i18n.dart';
@@ -19,17 +19,17 @@ import '../../theme/breakpoints.dart';
 import '../../theme/tokens.dart';
 import '../../ui/app_screen.dart';
 import '../../ui/buttons.dart';
+import '../../ui/fab_avoid.dart';
 import '../../ui/feedback.dart';
 import '../../ui/pressable.dart';
 import '../../ui/toast.dart';
 import '../explore/entry.dart' show buildExploreMapTab;
+import '../questionnaire/entry.dart' show QuestionnaireSummaryEntry;
 import 'assistant_view.dart';
 import 'course_ctx.dart';
 import 'course_tab.dart';
-import 'engine/plans.dart';
 import 'engine/road_queue.dart';
 import 'engine/schedule.dart';
-import 'fab_avoid.dart';
 import 'recommendations.dart';
 import 'widgets.dart';
 
@@ -52,11 +52,13 @@ class MapPreset {
     this.cat,
     this.allCats = true,
     this.badge,
+    this.listBadge,
     required this.nonce,
   });
   final CourseCat? cat;
   final bool allCats;
   final CourseBadge? badge;
+  final ListBadge? listBadge;
   final int nonce;
 }
 
@@ -64,7 +66,8 @@ class CoursePage extends ConsumerStatefulWidget {
   const CoursePage({super.key, this.request, this.legLoader, this.session});
   final CourseRequest? request;
 
-  /// Test hook (defaults to the Supabase session).
+  /// Test hook: a private plan store over this session (otherwise the
+  /// app's [savedPlansProvider], shared with 내 여행).
   final MemberSession? session;
 
   /// Test hook (defaults to GET /api/course/leg).
@@ -82,7 +85,8 @@ class CoursePageState extends ConsumerState<CoursePage> {
   final _fabKey = GlobalKey<AssistantFabState>();
   final _registry = FabAvoidRegistry();
   late final RoadLegs _legs;
-  late final SavedPlans _plans;
+  late final SavedPlansStore _plans;
+  late final bool _ownsPlans;
   String _roadKey = '';
 
   CourseTab get tab => _tab;
@@ -96,6 +100,7 @@ class CoursePageState extends ConsumerState<CoursePage> {
         cat: r.cat,
         allCats: r.cat == null,
         badge: r.badge,
+        listBadge: r.listBadge,
         nonce: r.nonce,
       );
     }
@@ -103,12 +108,15 @@ class CoursePageState extends ConsumerState<CoursePage> {
       loader: widget.legLoader ?? apiLegLoader(ref.read(apiClientProvider)),
     );
     _legs.addListener(_onLegs);
-    _plans = SavedPlans(
-      api: ref.read(apiClientProvider),
-      session:
-          widget.session ?? AuthMemberSession(ref.read(authControllerProvider)),
-      hubPlaces: ref.read(hubPlacesStoreProvider),
-    );
+    final hook = widget.session;
+    _ownsPlans = hook != null;
+    _plans = hook == null
+        ? ref.read(savedPlansProvider)
+        : SavedPlansStore.session(
+            ref.read(apiClientProvider),
+            hook,
+            hubPlaces: ref.read(hubPlacesStoreProvider),
+          );
     _plans.addListener(_onLegs);
     ref.read(placesRepositoryProvider).store.addListener(_onLegs);
     ref.read(weatherRepositoryProvider).store.addListener(_onLegs);
@@ -138,6 +146,7 @@ class CoursePageState extends ConsumerState<CoursePage> {
       cat: r.cat,
       allCats: r.cat == null,
       badge: r.badge,
+      listBadge: r.listBadge,
       nonce: r.nonce,
     );
     _toTop();
@@ -152,7 +161,7 @@ class CoursePageState extends ConsumerState<CoursePage> {
     _legs.removeListener(_onLegs);
     _legs.dispose();
     _plans.removeListener(_onLegs);
-    _plans.dispose();
+    if (_ownsPlans) _plans.dispose();
     try {
       ref.read(placesRepositoryProvider).store.removeListener(_onLegs);
       ref.read(weatherRepositoryProvider).store.removeListener(_onLegs);
@@ -296,7 +305,6 @@ class CoursePageState extends ConsumerState<CoursePage> {
             _tab == CourseTab.info);
     final w = MediaQuery.sizeOf(context).width;
     final desktop = Breakpoints.desktopMenu(w);
-    final h = MediaQuery.sizeOf(context).height;
 
     Widget content;
     if (res.initialLoading || (base == null && res.error == null)) {
@@ -335,14 +343,13 @@ class CoursePageState extends ConsumerState<CoursePage> {
       content = switch (_tab) {
         // Only WP4's own map box is a FabAvoid area (CourseMapTab.tsx:165),
         // registered under the FabAvoidScope below — not the whole tab.
-        CourseTab.map => SizedBox(
-          height: (h - 160).clamp(420.0, 1200.0),
-          child: buildExploreMapTab(
-            cat: _mapPreset?.cat,
-            allCats: _mapPreset?.allCats ?? true,
-            badge: _mapPreset?.badge,
-            nonce: _mapPreset?.nonce ?? 0,
-          ),
+        // The tab is a shrink-wrapped Column inside this page scroll.
+        CourseTab.map => buildExploreMapTab(
+          cat: _mapPreset?.cat,
+          allCats: _mapPreset?.allCats ?? true,
+          badge: _mapPreset?.badge,
+          listBadge: _mapPreset?.listBadge,
+          nonce: _mapPreset?.nonce ?? 0,
         ),
         CourseTab.course => CourseTabView(
           ctx: ctx,
@@ -379,6 +386,8 @@ class CoursePageState extends ConsumerState<CoursePage> {
           '${t('제주')} · ${t('지도 장소 {n}곳', {'n': places.isEmpty ? '…' : places.length})}'
           '${count > 0 ? ' · ${t('담은 장소 {n}곳', {'n': count})}' : ''}',
         ),
+        // CoursePage.tsx:141 — the reviewed questionnaire conditions.
+        const QuestionnaireSummaryEntry(),
         Pad(
           top: 16,
           bottom: 16,

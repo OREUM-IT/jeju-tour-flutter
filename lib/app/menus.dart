@@ -189,19 +189,23 @@ enum CourseTab {
 }
 
 /// CourseRequest — open the course builder on [tab] (and the map preset
-/// [cat]/[badge]); [nonce] changes on every request so the same tab can be
-/// re-requested. [cat] null with [allCats] true = 'all'.
+/// [cat]/[badge] or [listBadge]); [nonce] changes on every request so the
+/// same tab can be re-requested. [cat] null with [allCats] true = 'all'.
 class CourseRequest {
   const CourseRequest({
     required this.tab,
     this.cat,
     this.badge,
+    this.listBadge,
     this.allCats = false,
     required this.nonce,
   });
   final CourseTab tab;
   final CourseCat? cat;
   final CourseBadge? badge;
+
+  /// 인기 관광지 / 관심 (used when [badge] is null).
+  final ListBadge? listBadge;
   final bool allCats;
   final int nonce;
 
@@ -210,7 +214,10 @@ class CourseRequest {
     'tab': tab.name,
     if (cat != null) 'cat': cat!.name,
     if (cat == null && allCats) 'cat': 'all',
-    if (badge != null) 'badge': badge!.name,
+    if (badge != null)
+      'badge': badge!.name
+    else if (listBadge != null)
+      'badge': listBadge!.name,
     'n': '$nonce',
   };
 
@@ -225,10 +232,15 @@ class CourseRequest {
     for (final b in CourseBadge.values) {
       if (b.name == q['badge']) badge = b;
     }
+    ListBadge? listBadge;
+    for (final b in ListBadge.values) {
+      if (b.name == q['badge']) listBadge = b;
+    }
     return CourseRequest(
       tab: tab,
       cat: cat,
       badge: badge,
+      listBadge: listBadge,
       allCats: q['cat'] == 'all',
       nonce: int.tryParse(q['n'] ?? '') ?? 0,
     );
@@ -240,11 +252,12 @@ class CourseRequest {
       other.tab == tab &&
       other.cat == cat &&
       other.badge == badge &&
+      other.listBadge == listBadge &&
       other.allCats == allCats &&
       other.nonce == nonce;
 
   @override
-  int get hashCode => Object.hash(tab, cat, badge, allCats, nonce);
+  int get hashCode => Object.hash(tab, cat, badge, listBadge, allCats, nonce);
 }
 
 /// 인증 미리 채우기 (features/plan/Timeline.tsx CertPrefill); [at] is the

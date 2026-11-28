@@ -4,10 +4,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/intents.dart';
-import '../../app/locations.dart';
 import '../../app/menus.dart';
 import '../../i18n/i18n.dart';
 import '../../models/categories.dart';
@@ -92,18 +90,7 @@ class _ThemePageState extends ConsumerState<ThemePage> {
       _quizOpen = false;
     }
     if (!mounted) return;
-    final router = GoRouter.maybeOf(context);
-    if (router == null) return;
-    final uri = router.routerDelegate.currentConfiguration.uri;
-    if (uri.path == AppPaths.theme && uri.queryParameters.containsKey('quiz')) {
-      final rest = {...uri.queryParameters}..remove('quiz');
-      final next = Uri(
-        path: AppPaths.theme,
-        queryParameters: rest.isEmpty ? null : rest,
-      ).toString();
-      if (!mounted) return;
-      Router.neglect(context, () => router.go(next));
-    }
+    ref.read(appIntentsProvider).clearQuiz(context);
   }
 
   @override

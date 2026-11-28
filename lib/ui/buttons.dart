@@ -153,9 +153,11 @@ class OreumButton extends StatelessWidget {
                     OreumIcon(icon!, size: iconSize, color: c.fg),
                     const SizedBox(width: 6),
                   ],
-                  // Natural width unless block (buttons may sit in
-                  // horizontal scrollers, where Flexible cannot lay out).
-                  if (block) Flexible(child: child) else child,
+                  // A loose Flexible in a min-size Row keeps the natural
+                  // width in horizontal scrollers (unbounded: no flex) and
+                  // lets the label wrap or ellipsize when the button is
+                  // squeezed (the home basket bar at 360 px).
+                  Flexible(child: child),
                   if (trailingIcon != null) ...[
                     const SizedBox(width: 6),
                     OreumIcon(trailingIcon!, size: iconSize, color: c.fg),
@@ -192,14 +194,18 @@ class OreumTextButton extends StatelessWidget {
         final color = s.hovered ? k.primaryStrong : k.textPrimary;
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 40),
+          // A loose Flexible: a long label wraps at 360 px instead of
+          // overflowing, and keeps its natural width in an unbounded Row.
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                label,
-                style: OreumType.label
-                    .weight(FontWeight.w600)
-                    .copyWith(color: color),
+              Flexible(
+                child: Text(
+                  label,
+                  style: OreumType.label
+                      .weight(FontWeight.w600)
+                      .copyWith(color: color),
+                ),
               ),
               if (icon != null) ...[
                 const SizedBox(width: 2),

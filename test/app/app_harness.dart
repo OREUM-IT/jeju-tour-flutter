@@ -6,9 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jeju_tour_flutter/app/app.dart';
-import 'package:jeju_tour_flutter/app/legacy.dart';
 import 'package:jeju_tour_flutter/app/router.dart';
-import 'package:jeju_tour_flutter/core/api.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/data/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,14 +41,18 @@ Future<void> pumpApp(
   addTearDown(tester.view.resetDevicePixelRatio);
   SharedPreferences.setMockInitialValues(prefs);
   final preferences = await SharedPreferences.getInstance();
-  final legacy = OreumApi(client: mockHttp());
-  addTearDown(legacy.close);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
-        apiClientProvider.overrideWithValue(ApiClient(client: mockHttp())),
-        legacyApiProvider.overrideWithValue(legacy),
+        // An in-memory cookie jar: the community board's guest cookie must
+        // not wait on flutter_secure_storage under fake async.
+        apiClientProvider.overrideWithValue(
+          ApiClient(
+            client: mockHttp(),
+            cookies: CommunityCookieJar(storage: MemorySecretStorage()),
+          ),
+        ),
         initialLocationProvider.overrideWithValue(location),
       ],
       child: const OreumApp(listenAppLinks: false),

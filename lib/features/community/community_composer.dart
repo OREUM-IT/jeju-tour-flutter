@@ -20,7 +20,7 @@ import '../../ui/inputs.dart';
 import '../../ui/modal.dart';
 import '../../ui/pressable.dart';
 import '../account/form_kit.dart';
-import '../trips/saved_plans_store.dart';
+import '../../app/saved_plans.dart';
 import '../trips/ticket_trips.dart';
 import 'community_api.dart';
 import 'community_model.dart';

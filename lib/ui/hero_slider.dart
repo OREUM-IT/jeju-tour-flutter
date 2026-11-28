@@ -81,11 +81,25 @@ Widget _photo(String src, double width) {
 /// pause button. Swipe threshold min(50 px, 15% of width), 1/3 resistance at
 /// the ends. The active theme tab fills a 3 px primary bar over 3 s.
 class HeroSlider extends StatefulWidget {
-  const HeroSlider({super.key, required this.slides, this.height});
+  const HeroSlider({
+    super.key,
+    required this.slides,
+    this.height,
+    this.autoplay,
+  });
   final List<HeroSlide> slides;
 
   /// Overrides 400 / 460.
   final double? height;
+
+  /// Auto-advance and the moving photos; null follows [autoplayByDefault].
+  /// Off, the slider still changes on swipe, arrows and tabs.
+  final bool? autoplay;
+
+  /// App-wide default for [autoplay]. Widget tests turn it off
+  /// (test/flutter_test_config.dart) so the endless loop lets
+  /// pumpAndSettle finish.
+  static bool autoplayByDefault = true;
 
   static const interval = Duration(milliseconds: 3000);
 
@@ -107,7 +121,8 @@ class _HeroSliderState extends State<HeroSlider>
   final _tabKeys = <int, GlobalKey>{};
 
   int get _n => widget.slides.length;
-  bool get _stopped => _hover || _focusIn || _held || _dragging;
+  bool get _autoplay => widget.autoplay ?? HeroSlider.autoplayByDefault;
+  bool get _stopped => !_autoplay || _hover || _focusIn || _held || _dragging;
 
   void _onBar(AnimationStatus s) {
     if (s == AnimationStatus.completed && !_stopped && _n > 1) {
@@ -248,6 +263,7 @@ class _HeroSliderState extends State<HeroSlider>
                                         child: ExcludeSemantics(
                                           excluding: k != cur,
                                           child: _SlideView(
+                                            moving: _autoplay,
                                             slide: widget.slides[k],
                                             active: k == cur,
                                             showPhoto:
@@ -473,12 +489,14 @@ class _ThemeTab extends StatelessWidget {
 class _SlideView extends StatelessWidget {
   const _SlideView({
     required this.slide,
+    required this.moving,
     required this.active,
     required this.showPhoto,
     required this.md,
     required this.width,
   });
   final HeroSlide slide;
+  final bool moving;
   final bool active;
   final bool showPhoto;
   final bool md;
@@ -509,7 +527,11 @@ class _SlideView extends StatelessWidget {
           )
         else if (showPhoto)
           slide.images.isNotEmpty
-              ? _PhotoLoop(images: slide.images, active: active, width: width)
+              ? _PhotoLoop(
+                  images: slide.images,
+                  active: active && moving,
+                  width: width,
+                )
               : _photo(slide.image!, width),
         // 글자가 읽히도록 위 · 아래만 어둡게.
         DecoratedBox(

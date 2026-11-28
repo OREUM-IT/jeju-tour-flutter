@@ -17,6 +17,11 @@ enum CourseCat {
 /// 한국관광 100선 · 유네스코 · 열린관광지 · 무장애 여행지 · 드라마 촬영지.
 enum CourseBadge { k100, unesco, bf, bfj, drama }
 
+/// The 지도 tab's label filters that are not place data (PlaceBadge 'pop' ·
+/// 'marked' in CourseMapTab.tsx): 인기 관광지 (popRank) and 관심 (찜).
+/// `?badge=pop|marked` next to the [CourseBadge] names.
+enum ListBadge { pop, marked }
+
 /// Hub (공공자료) place kinds (src/shared/hub-types.ts HubApiKind).
 enum HubKind { oreum, camping, lodging, charging, fuel }
 

@@ -32,7 +32,7 @@ import '../account/form_kit.dart';
 import '../account/member_call.dart';
 import '../hike/entry.dart' show HikeRecordsSectionEntry;
 import '../tickets/ticket_wallet.dart';
-import 'saved_plans_store.dart';
+import '../../app/saved_plans.dart';
 import 'saved_review.dart';
 import 'ticket_trips.dart';
 

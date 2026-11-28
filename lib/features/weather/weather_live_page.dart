@@ -669,7 +669,7 @@ class _WeatherLivePageState extends ConsumerState<WeatherLivePage> {
                     ),
                   ),
                   if (d.fogPossible)
-                    WxBadge(
+                    OreumBadge(
                       d.inCloud ? t('구름 속 · 운무 가능') : t('운무 가능'),
                       tone: BadgeTone.amber,
                     ),
@@ -715,7 +715,7 @@ class _WeatherLivePageState extends ConsumerState<WeatherLivePage> {
                       ),
                     ),
                     if (diff != null && diff >= 1)
-                      WxBadge(
+                      OreumBadge(
                         t('격자 보정값과 {n}℃ 차이 — 실측을 우선하세요', {'n': fmt(diff, 1)}),
                         tone: BadgeTone.amber,
                       ),
@@ -919,7 +919,7 @@ class _WeatherLivePageState extends ConsumerState<WeatherLivePage> {
     } else if (w != null && w.status == 'ok') {
       items = w.jeju.isEmpty
           ? [
-              WxBadge(
+              OreumBadge(
                 t('제주 특보 없음'),
                 tone: BadgeTone.green,
                 leading: OreumIcon(
@@ -932,7 +932,7 @@ class _WeatherLivePageState extends ConsumerState<WeatherLivePage> {
             ]
           : [
               for (final x in w.jeju)
-                WxBadge(
+                OreumBadge(
                   '${x.region != null && x.region!.isNotEmpty ? '${t(x.region!)} ' : ''}${t(x.warning ?? '')} ${t(x.level ?? '')}',
                   tone: x.level == '경보' ? BadgeTone.red : BadgeTone.amber,
                 ),
@@ -1271,7 +1271,7 @@ class _TileGrid extends StatelessWidget {
                         ),
                         if (x.sub != null) ...[
                           const SizedBox(height: 6),
-                          WxBadge(x.sub!, tone: x.tone),
+                          OreumBadge(x.sub!, tone: x.tone),
                         ],
                       ],
                     ),

@@ -30,7 +30,7 @@ import '../../ui/buttons.dart';
 import '../../ui/containers.dart';
 import '../../ui/feedback.dart';
 import '../questionnaire/entry.dart' show AgentHistoryEntry;
-import '../trips/saved_plans_store.dart';
+import '../../app/saved_plans.dart';
 import 'form_kit.dart';
 import 'member_profile_form.dart';
 import 'profile_fields.dart';

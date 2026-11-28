@@ -9,7 +9,7 @@ import 'package:jeju_tour_flutter/auth/account_return.dart';
 import 'package:jeju_tour_flutter/core/kst.dart';
 import 'package:jeju_tour_flutter/features/course/assistant_view.dart';
 import 'package:jeju_tour_flutter/features/course/course_page.dart';
-import 'package:jeju_tour_flutter/features/course/engine/plans.dart';
+import 'package:jeju_tour_flutter/stores/saved_plans_store.dart';
 import 'package:jeju_tour_flutter/features/course/engine/road_queue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
