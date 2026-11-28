@@ -127,7 +127,10 @@ class DataPage extends ConsumerStatefulWidget {
 }
 
 class _DataPageState extends ConsumerState<DataPage> {
-  late Future<Meta> _meta = ref.read(metaRepositoryProvider).get();
+  // Started after this build: the fetch notifies the shell's meta banner.
+  late Future<Meta> _meta = Future.microtask(
+    () => ref.read(metaRepositoryProvider).get(),
+  );
   final _keys = {
     for (final id in [
       'data-sources',

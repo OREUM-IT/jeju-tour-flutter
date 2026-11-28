@@ -109,7 +109,11 @@ class PlanPageState extends ConsumerState<PlanPage> {
   @override
   void initState() {
     super.initState();
-    ref.read(metaRepositoryProvider).store.load();
+    // After this build: loading notifies the store's listeners (the shell's
+    // meta banner), which must not happen while widgets are building.
+    Future.microtask(() {
+      if (mounted) ref.read(metaRepositoryProvider).store.load();
+    });
     final stored = ReloadRequest.takeLoadedPlan();
     if (stored != null) {
       form = form.merge(stored.form);
