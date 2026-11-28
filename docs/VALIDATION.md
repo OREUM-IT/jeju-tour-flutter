@@ -1,6 +1,16 @@
 # 검증 기록
 
-2026-11-16 · Windows · Flutter 3.47.6 / Dart 3.13.5
+2026-11-28 · Windows · Flutter 3.47.6 / Dart 3.13.5 · 웹 소스 기준 이식 통합 후
+
+- `dart format --output=none --set-exit-if-changed lib test`: 변경 없음.
+- `flutter analyze`: 문제 없음.
+- `flutter test`: 746개 통과(화면 묶음별 위젯·논리 테스트와 웹 테스트 벡터, 앱 틀·주소·딥링크, 로그인·번역·저장소).
+- `flutter build web --release --no-web-resources-cdn --no-wasm-dry-run`: 성공. WASM 빌드는 검증하지 않았습니다.
+- 수행하지 않음: 실제 브라우저·기기에서의 종합 동작, 로그인한 회원의 쓰기(플랜 저장·인증서 올리기·커뮤니티 글), 챌린지 인증 제출, Android/iOS 빌드·서명.
+
+## 2026-11-16 · 이식 전 Flutter 화면
+
+Windows · Flutter 3.47.6 / Dart 3.13.5
 
 - `flutter analyze`: 문제 없음.
 - `flutter test`: 14개 통과. 한글 API 입출력·오류·시간 초과, 일정 생성 조건, 좌표 검증, 코스 순서·영업시간·날짜 경계, 저장·삭제·복구, 잘못된 저장 JSON, 사진 처리·EXIF 미조작, 폭 360/1280의 기본 화면·이용안내를 확인했습니다.
