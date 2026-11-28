@@ -48,7 +48,7 @@ class AppShell extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SafeArea(bottom: false, child: AppHeader(view: view)),
-            const _MetaErrorBanner(),
+            _MetaErrorBanner(view: view),
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,
@@ -66,14 +66,18 @@ class AppShell extends ConsumerWidget {
   static Widget _footer(BuildContext context) => const AppFooter();
 }
 
-/// 「서버 메타데이터를 불러오지 못했습니다: …」 once hike/data asked for /meta.
+/// 「서버 메타데이터를 불러오지 못했습니다: …」 once hike/data asked for /meta
+/// — also when the app was opened straight on a hike tab or 데이터 출처 (a
+/// deep link does not pass through AppIntents, which sets metaEnabled).
 class _MetaErrorBanner extends ConsumerWidget {
-  const _MetaErrorBanner();
+  const _MetaErrorBanner({required this.view});
+  final AppView view;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(shellStateProvider.select((s) => s.metaEnabled));
-    if (!enabled) return const SizedBox.shrink();
+    final asked = ref.watch(shellStateProvider.select((s) => s.metaEnabled));
+    final here = view == AppView.hike || view.isHikeTab || view == AppView.data;
+    if (!asked && !here) return const SizedBox.shrink();
     final store = ref.watch(metaRepositoryProvider).store;
     return ValueListenableBuilder<MemoState<Meta>>(
       valueListenable: store,
