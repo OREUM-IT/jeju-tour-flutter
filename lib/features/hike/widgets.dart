@@ -73,22 +73,64 @@ class HikeLink extends StatelessWidget {
   }
 }
 
-/// An inline [TextSpan] link for running text.
-TextSpan linkSpan(
-  String text,
-  VoidCallback onTap, {
-  required Color color,
-  TextStyle? style,
-}) => TextSpan(
-  text: text,
-  style: (style ?? const TextStyle()).copyWith(
-    color: color,
-    fontWeight: FontWeight.w600,
-    decoration: TextDecoration.underline,
-    decorationColor: color,
-  ),
-  recognizer: TapGestureRecognizer()..onTap = onTap,
-);
+/// Builds an inline link [TextSpan] for running text; the recognizer it
+/// attaches is owned (and disposed) by the enclosing [HikeLinkedText].
+typedef HikeLinkSpan =
+    TextSpan Function(
+      String text,
+      VoidCallback onTap, {
+      required Color color,
+      TextStyle? style,
+    });
+
+/// `Text.rich` with inline links (the web's <a>/<button> in running text).
+/// It keeps one [TapGestureRecognizer] per link across rebuilds and disposes
+/// them with the widget, as a TextSpan recognizer's owner must.
+class HikeLinkedText extends StatefulWidget {
+  const HikeLinkedText(this.builder, {super.key});
+  final InlineSpan Function(BuildContext context, HikeLinkSpan link) builder;
+
+  @override
+  State<HikeLinkedText> createState() => _HikeLinkedTextState();
+}
+
+class _HikeLinkedTextState extends State<HikeLinkedText> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void dispose() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var i = 0;
+    TextSpan link(
+      String text,
+      VoidCallback onTap, {
+      required Color color,
+      TextStyle? style,
+    }) {
+      if (i == _recognizers.length) _recognizers.add(TapGestureRecognizer());
+      final r = _recognizers[i++]..onTap = onTap;
+      return TextSpan(
+        text: text,
+        style: (style ?? const TextStyle()).copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+          decoration: TextDecoration.underline,
+          decorationColor: color,
+        ),
+        recognizer: r,
+      );
+    }
+
+    return Text.rich(widget.builder(context, link));
+  }
+}
 
 /// 바로가기 단추 — rounded-xl min-h-9 px-3 caption semibold (primary or
 /// surface + ring), with ' ↗'.

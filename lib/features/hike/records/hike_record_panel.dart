@@ -45,7 +45,9 @@ String _kb(int? n) => n == null || n == 0
 /// A shown message — Korean key + vars, translated at draw time.
 typedef _Msg = ({String key, Map<String, Object?>? vars});
 
-String _errText(Object e) => e is HikeApiError ? e.message : '$e';
+/// HikeApiError's Korean key; anything else (FileSystemException,
+/// PlatformException …) the generic key, so t() can translate it.
+String _errText(Object e) => e is HikeApiError ? e.message : '요청을 처리하지 못했습니다.';
 
 /// Network-back events (the web's `online`); tests replace it.
 Stream<void> Function() hikeOnlineEvents = () => Connectivity()
@@ -205,15 +207,15 @@ class _HikeRecordPanelState extends ConsumerState<HikeRecordPanel>
         ],
       ),
       if (!v.signedIn)
-        Text.rich(
-          TextSpan(
+        HikeLinkedText(
+          (_, link) => TextSpan(
             style: _cap(k),
             children: [
               TextSpan(
                 text:
                     '${t('로그인하면 예약번호를 저장하고, 탐방 당일 입산 QR과 공식 등정인증서 신청을 바로 열 수 있어요.')} ',
               ),
-              linkSpan(
+              link(
                 t('로그인'),
                 () => ref.read(appIntentsProvider).openAccount(),
                 color: k.primaryStrong,
@@ -236,15 +238,15 @@ class _HikeRecordPanelState extends ConsumerState<HikeRecordPanel>
         _LoadError(error: v.error),
       if (canCreate)
         past
-            ? Text.rich(
-                TextSpan(
+            ? HikeLinkedText(
+                (_, link) => TextSpan(
                   style: _cap(k),
                   children: [
                     TextSpan(
                       text:
                           '${t('지난 탐방이에요. 다녀왔다면 기록해 두고 받은 등정인증서를 올릴 수 있어요.')} ',
                     ),
-                    linkSpan(
+                    link(
                       t('기록하기'),
                       () => setState(() => _editing = true),
                       color: k.primaryStrong,
@@ -606,12 +608,12 @@ class _CertGuideState extends State<_CertGuide> {
             ],
           ),
           const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(
+          HikeLinkedText(
+            (_, link) => TextSpan(
               style: _micro(k),
               children: [
                 TextSpan(text: '${t('신청·다운로드는 한라산탐방예약시스템에서 해요.')} '),
-                linkSpan(
+                link(
                   t('발급 안내 공지'),
                   () => hikeOpenUrl(certNoticeUrl),
                   color: k.primaryStrong,
@@ -765,11 +767,15 @@ class _CertRecordState extends ConsumerState<_CertRecord> {
     });
   }
 
+  /// The viewer (a new tab on the web) is opened synchronously in the tap,
+  /// before the fetch, and closed again if the fetch fails.
   Future<void> _open() async {
+    final viewer = openCertificateViewer();
     try {
       final f = await ref.read(hikeRecordsProvider).fetchCertificate(rec.id);
-      await openCertificateFile(f.bytes, f.mime, 'hike-cert-${rec.id}');
+      await viewer.show(f.bytes, f.mime, 'hike-cert-${rec.id}');
     } catch (e) {
+      viewer.close();
       if (mounted) setState(() => _err = _errText(e));
     }
   }

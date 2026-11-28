@@ -69,8 +69,8 @@ class HoursLine extends StatelessWidget {
         .copyWith(color: color);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Text.rich(
-        TextSpan(
+      child: HikeLinkedText(
+        (_, link) => TextSpan(
           style: style,
           children: [
             TextSpan(
@@ -79,7 +79,7 @@ class HoursLine extends StatelessWidget {
             ),
             if (hours.url != null) ...[
               const TextSpan(text: '  '),
-              linkSpan(t('지도'), () => hikeOpenUrl(hours.url!), color: color),
+              link(t('지도'), () => hikeOpenUrl(hours.url!), color: color),
             ],
           ],
         ),

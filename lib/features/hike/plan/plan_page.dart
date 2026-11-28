@@ -3,6 +3,8 @@
 /// not scroll on its own).
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,6 +35,7 @@ import 'ai_explain.dart';
 import 'plan_form.dart';
 import 'plan_form_state.dart';
 import 'route_map.dart';
+import 'sticky_row.dart';
 import 'step_extras.dart';
 import 'timeline.dart';
 
@@ -483,32 +486,46 @@ class PlanPageState extends ConsumerState<PlanPage> {
   Widget _result(BuildContext context, Plan p, Meta? meta) {
     final k = context.tokens;
     final screen = context.screen;
+    final padding = EdgeInsets.all(screen.sm ? 20 : 16);
+    final formEl = PlanForm(
+      form: form,
+      onChanged: _setForm,
+      meta: meta,
+      onSubmit: generate,
+      loading: loading,
+    );
+    final decoration = BoxDecoration(
+      color: k.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: k.line),
+    );
     final aside = Container(
-      padding: EdgeInsets.all(screen.sm ? 20 : 16),
-      decoration: BoxDecoration(
-        color: k.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: k.line),
-      ),
-      child: PlanForm(
-        form: form,
-        onChanged: _setForm,
-        meta: meta,
-        onSubmit: generate,
-        loading: loading,
-      ),
+      padding: padding,
+      decoration: decoration,
+      child: formEl,
     );
     final main = _main(context, p);
     return Padding(
       padding: const EdgeInsets.only(top: 32),
       child: screen.lg
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 300, child: aside),
-                const SizedBox(width: 32),
-                Expanded(child: main),
-              ],
+          // lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-104px)]
+          // lg:overflow-y-auto — pinned 16 px under the viewport's top, at
+          // most the viewport less 32 px tall, scrolling on its own.
+          ? StickyRow(
+              key: const ValueKey('plan-aside-row'),
+              sideWidth: 300,
+              gap: 32,
+              top: 16,
+              side: (context, vpH) => Container(
+                key: const ValueKey('plan-aside'),
+                constraints: BoxConstraints(
+                  maxHeight: math.max(240.0, vpH - 32),
+                ),
+                clipBehavior: Clip.antiAlias,
+                decoration: decoration,
+                child: SingleChildScrollView(padding: padding, child: formEl),
+              ),
+              main: main,
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -594,11 +611,9 @@ class PlanPageState extends ConsumerState<PlanPage> {
             }),
           );
     final xl = screen.xl;
-    final mapHeight = xl
-        ? (MediaQuery.sizeOf(context).height - 128).clamp(320.0, 2000.0)
-        : 420.0;
-    final map = Container(
-      height: mapHeight,
+    Widget map(double height) => Container(
+      key: const ValueKey('plan-map'),
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: k.line),
@@ -690,18 +705,22 @@ class PlanPageState extends ConsumerState<PlanPage> {
         ),
         const SizedBox(height: 24),
         if (xl)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: timeline),
-              const SizedBox(width: 24),
-              SizedBox(width: 420, child: map),
-            ],
+          // xl:sticky xl:top-[92px] xl:h-[calc(100vh-8rem)] — the map stays
+          // beside the selected step (4 px lower than the aside, as on the
+          // web).
+          StickyRow(
+            key: const ValueKey('plan-map-row'),
+            sideFirst: false,
+            sideWidth: 420,
+            gap: 24,
+            top: 20,
+            side: (context, vpH) => map(math.max(320.0, vpH - 56)),
+            main: timeline,
           )
         else ...[
           timeline,
           const SizedBox(height: 24),
-          map,
+          map(420),
         ],
       ],
     );

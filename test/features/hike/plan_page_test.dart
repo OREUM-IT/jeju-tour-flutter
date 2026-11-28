@@ -126,6 +126,8 @@ void main() {
     });
 
     // Back to the form, challenge mode keeps the 5 stages.
+    await tester.ensureVisible(find.text('일정 조회 화면'));
+    await settle(tester);
     await tester.tap(find.text('일정 조회 화면'));
     await settle(tester);
     await tester.ensureVisible(find.text('0 to 1947 챌린지 참여').first);

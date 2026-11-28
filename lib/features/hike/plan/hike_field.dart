@@ -62,11 +62,6 @@ class HikeField extends StatelessWidget {
         : s == 'notopen'
         ? k.warning
         : k.danger;
-    InlineSpan link() => linkSpan(
-      t('예약시스템'),
-      () => hikeOpenUrl(resvStatusUrl),
-      color: k.textPrimary,
-    );
 
     final rows = <Widget>[
       Container(
@@ -91,8 +86,8 @@ class HikeField extends StatelessWidget {
       rows.add(
         _Row(
           icon: 'calendar',
-          child: Text.rich(
-            TextSpan(
+          child: HikeLinkedText(
+            (_, link) => TextSpan(
               style: cap,
               children: [
                 TextSpan(
@@ -123,7 +118,11 @@ class HikeField extends StatelessWidget {
                       ' · ${t('조회 {hm}', {'hm': kstHM(asString(r['checkedAt']))})} · ',
                   style: subtle,
                 ),
-                link(),
+                link(
+                  t('예약시스템'),
+                  () => hikeOpenUrl(resvStatusUrl),
+                  color: k.textPrimary,
+                ),
               ],
             ),
           ),
@@ -135,8 +134,8 @@ class HikeField extends StatelessWidget {
         _Row(
           icon: 'calendar',
           tooltip: translatePublicText(t, asString(re['error'])),
-          child: Text.rich(
-            TextSpan(
+          child: HikeLinkedText(
+            (_, link) => TextSpan(
               style: cap,
               children: [
                 TextSpan(
@@ -151,7 +150,11 @@ class HikeField extends StatelessWidget {
                   ),
                 ),
                 TextSpan(text: ' · ${t('예약시스템에서 직접 확인하세요')} · ', style: subtle),
-                link(),
+                link(
+                  t('예약시스템'),
+                  () => hikeOpenUrl(resvStatusUrl),
+                  color: k.textPrimary,
+                ),
               ],
             ),
           ),
