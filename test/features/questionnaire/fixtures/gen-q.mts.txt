@@ -1,0 +1,141 @@
+// Golden vectors for the Flutter questionnaire port (WP2): runs the web's
+// src/shared/trip-questionnaire.ts, theme-assignment.ts, questionnaire-draft.ts
+// and agent-place-reasons.ts over fixed + seeded random answer sets.
+import { writeFileSync } from 'node:fs';
+import {
+  CORE_QUESTIONS, PREFERENCE_QUESTIONS, REVIEW_QUESTION, getActiveAnswers, questionIssues, requiredConditionTexts,
+  summary, toThemeAnswers, toTripPatch, tripPatchWarnings, updateAnswer, visibleQuestions, formatQText,
+} from './q/trip-questionnaire.ts';
+import { FOLLOWUP_QUESTIONS, RESULT_QUESTIONS } from './q/trip-questionnaire-followups.ts';
+import { assignTheme, rankThemePlaces, placeThemeWeights } from './q/theme-assignment.ts';
+import { parseQuestionnaireAnswers, restoreQuestionnaireStep } from './q/questionnaire-draft.ts';
+import { placeSurveyNotes } from './q/agent-place-reasons.ts';
+
+let seed = 20261127;
+const rnd = (): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
+const all = [...CORE_QUESTIONS, ...PREFERENCE_QUESTIONS, ...FOLLOWUP_QUESTIONS, ...RESULT_QUESTIONS, REVIEW_QUESTION];
+const numbers = ['', '0', '1', '2', '3', '4', '25', '30000', '29000', '50000', '25000', '100000', '1.5', 'abc', '-1', '90', '30', '2', '1e3', ' 5 ', '0x10', '25.5'];
+const dates = ['2027-05-11', '2027-05-13', '2027-05-24', '2027-05-25', '2027-02-30', '2027-05-10', '2027-05-12', 'bad', ''];
+const times = ['20:00', '02:00', '09:00', '24:00', '18:30', '9:00', ''];
+const texts = ['', '땅콩', '  ', '메모', '반드시 계단 없는 출입구', 'x'.repeat(101), '', '땅콩', '메모', 'a', 'b', '둘째 날', 'x'.repeat(301)];
+
+function randomAnswers(density: number): Record<string, string | string[]> {
+  const a: Record<string, string | string[]> = {};
+  for (const q of all) for (const f of q.fields) {
+    if (rnd() > density) continue;
+    if (f.type === 'single') a[f.id] = rnd() < .05 ? 'bogus' : rnd() < .05 ? '' : pick(f.options!.map(o => o.value));
+    else if (f.type === 'multi') {
+      const opts = f.options!.map(o => o.value);
+      const n = Math.floor(rnd() * 4);
+      const s = new Set<string>(); for (let i = 0; i < n; i++) s.add(pick(opts));
+      a[f.id] = [...s];
+    } else if (f.type === 'number') a[f.id] = pick(numbers);
+    else if (f.type === 'date') a[f.id] = pick(dates);
+    else if (f.type === 'time') a[f.id] = pick(times);
+    else a[f.id] = pick(texts);
+  }
+  return a;
+}
+
+const plain = {
+  q01_mode: 'dates', q01_start: '2027-05-11', q01_end: '2027-05-13', q02_companions: ['solo'], q03_start: 'airport', q04_mode: 'car',
+  q05_budget: 'unknown', q06_pace: 'relaxed', q07_themes: ['coast', 'cafe'], q08_items: ['none'], q09_mode: 'unknown', q10_rain: 'both',
+};
+const fixed: Record<string, string | string[]>[] = [
+  {}, plain,
+  { ...plain, q01_end: '2027-05-10' }, { ...plain, q01_start: '2027-02-30' }, { ...plain, q01_end: '2027-05-25' }, { ...plain, q01_end: '2027-05-24' },
+  { ...plain, q02_companions: ['adults', 'children'], q02_total: '3', q02_adults: '2', q02_children: '2' },
+  { ...plain, q02_companions: ['adults'], q02_total: '1', q02_adults: '1', q02_children: '0' },
+  { ...plain, q02_companions: ['adults', 'pet'], q02_total: '3', q02_adults: '2', q02_children: '1' },
+  { ...plain, q02_companions: ['solo', 'adults'] },
+  { ...plain, q05_budget: 'under30k', q05_kind: 'must', q05_cap: '50000' },
+  { ...plain, q05_budget: 'custom', q05_custom: '29000', q05_kind: 'must', q05_cap: '30000' },
+  { ...plain, q05_budget: '30to50k', q05_kind: 'must', q05_cap: '50000' },
+  { ...plain, q09_mode: 'known', q09_start: '20:00', q09_end: '02:00', q09_overnight: 'no' },
+  { ...plain, q09_mode: 'known', q09_start: '20:00', q09_end: '02:00', q09_overnight: 'yes', q09_next_date: '2027-05-11' },
+  { ...plain, q04_mode: 'taxi', f02_status: 'limits' },
+  { ...plain, q04_mode: 'taxi', f02_status: 'limits', f02_taxi_cost: '0', f02_taxi_scope: 'group', f02_taxi_kind: 'must', f02_travel_minutes: '30', f02_travel_kind: 'must' },
+  { ...plain, q05_shared: 'yes', f06_cap: '100000', f06_scope: 'group', f06_period: 'date', f06_date: '2027-06-01' },
+  { ...plain, q05_budget: 'under30k', q05_kind: 'must', q05_cap: '30000', f06_cap: '25000', f06_scope: 'person', f06_period: 'day' },
+  { ...plain, q05_budget: 'under30k', q05_kind: 'must', q05_cap: '30000', f06_cap: '25000', f06_scope: 'person', f06_period: 'day', f06_confirmation: 'use_f06' },
+  { ...plain, q05_shared: 'yes', f06_cap: '100000', f06_scope: 'group', f06_period: 'trip', f06_shared_cost: '10000', f06_shared_period: '여행 전체', f06_shared_inclusion: 'included' },
+  { ...plain, q05_shared: 'yes', q05_kind: 'must', f06_shared_cost: '10000' },
+  { ...plain, q07_themes: ['outdoor', 'coast'], f09_options: ['halla', 'olle'], f09_experience1: '한라산 정상', f09_experience1_kind: 'must', f10_duration_kind: 'known', f10_duration: '30', f10_duration_unit: 'hours', f10_max_km: '10', f10_limit_kind: 'must', f10_limit_scope: 'other', f10_limit_other: '둘째 날' },
+  { ...plain, q07_themes: ['outdoor'], f09_options: ['leisure'], f10_max_minutes: '90', f10_limit_kind: 'must', f10_limit_scope: 'activity' },
+  { ...plain, q08_items: ['food', 'walk', 'access'], q08_avoid1: '바다', q08_avoid1_kind: 'must', q08_needs: '유모차', f05_options: ['exclude_ingredient', 'vegetarian'], f05_ingredients: '땅콩', f05_vegetarian: '비건', f05_must: '견과류', f03_features: ['step_free'], f03_required: '경사로', f03_walk_minutes: '20', f03_walk_kind: 'must', f03_walk_scope: 'segment' },
+  { ...plain, q06_walk_minutes: '30', q06_walk_km: '2', q06_walk_kind: 'must', review_required: '반드시 계단 없는 출입구' },
+  { ...plain, q02_companions: ['pet', 'solo'], f01_status: ['pet'], f01_supports: ['pet_allowed'] },
+  { ...plain, q07_themes: ['unknown'], f04_comparison1: 'nature' },
+  { ...plain, pref_c: 'unknown', pref_n: 'none', pref_i: '.75' },
+  { ...plain, pref_c: '1', pref_n: '.25', pref_i: '0', q06_pace: 'active' },
+  { ...plain, q04_mode: 'bus' }, { ...plain, q04_mode: 'bike', q09_mode: 'known', q09_start: '09:00', q09_end: '18:30', q09_overnight: 'no' },
+  { ...plain, q08_items: ['food'], f05_options: ['exclude_restaurants'] },
+  { ...plain, q07_themes: ['coast', 'nature', 'outdoor'], q06_pace: 'active', pref_c: '0', pref_n: '.5', pref_i: '0' },
+  { ...plain, q01_mode: 'duration', q01_days: '1.5' }, { ...plain, q01_mode: 'duration', q01_days: '366' },
+  { ...plain, q03_start: 'other', q03_other: 'z'.repeat(101) },
+  { ...plain, q09_mode: 'known', q09_start: '24:00', q09_end: '9:00', q09_overnight: 'no' },
+];
+const cases: Record<string, string | string[]>[] = [...fixed];
+for (let i = 0; i < 160; i++) cases.push({ ...(rnd() < .5 ? plain : {}), ...randomAnswers(pick([.15, .3, .6, .9])) });
+
+const ctxs = [{}, { stage: 'result', candidateCount: 4, hasPopularity: true, similarCandidates: true }, { stage: 'result', candidateCount: 0 }];
+const out = cases.map(answers => {
+  const vis = visibleQuestions(answers).map(q => q.id);
+  const issues = Object.fromEntries([...visibleQuestions(answers), REVIEW_QUESTION].map(q => [q.id, questionIssues(q, answers).map(formatQText)]));
+  const theme = toThemeAnswers(answers);
+  let assignment: unknown = null;
+  try { const r = assignTheme(theme); assignment = { status: r.status, coverage: r.coverage, margin: r.margin, ranked: r.ranked.map(x => [x.id, x.score]), primary: r.primaryCategory, secondary: r.secondaryCategory }; } catch (e) { assignment = 'throws'; }
+  const parsed = parseQuestionnaireAnswers(answers);
+  return {
+    answers,
+    visible: ctxs.map(c => visibleQuestions(answers, c as never).map(q => q.id)),
+    active: Object.keys(getActiveAnswers(answers)),
+    issues,
+    summary: summary(answers).map(g => ({ id: g.id, items: g.items.map(i => [i.label, i.joiner, i.parts.map(p => (p.app ? '1' : '0') + p.text)]) })),
+    required: requiredConditionTexts(answers).map(formatQText),
+    requiredTexts: requiredConditionTexts(answers),
+    patch: toTripPatch(answers), patchOwn: toTripPatch(answers, { wide: 'own' }),
+    warnings: tripPatchWarnings(answers), warningsOwn: tripPatchWarnings(answers, { wide: 'own' }),
+    theme, assignment,
+    parsed: parsed === null ? null : Object.keys(parsed).length,
+    restore: ['Q01', 'Q05', 'F01', 'F05', 'F09', 'F10', 'PREF-C01', 'preferences', 'review', 'result', 'bogus', 'F07'].map(c => restoreQuestionnaireStep(c, answers)),
+  };
+});
+
+// updateAnswer sequences
+const updates: unknown[] = [];
+const multi = all.flatMap(q => q.fields).filter(f => f.type === 'multi');
+for (let i = 0; i < 300; i++) {
+  const f = pick(multi);
+  let a: Record<string, string | string[]> = {};
+  const steps: unknown[] = [];
+  for (let k = 0; k < 6; k++) {
+    const v: string | string[] = rnd() < .2 ? [...new Set([pick(f.options!.map(o => o.value)), pick(f.options!.map(o => o.value))])] : pick(f.options!.map(o => o.value));
+    a = updateAnswer(a, f.id, v);
+    steps.push({ v, result: a[f.id] ?? null });
+  }
+  updates.push({ field: f.id, steps });
+}
+
+// places
+const cats = ['herit', 'art', 'heal', 'activity', 'leisure', 'sea', 'food', 'cafe', 'stay', 'hike'];
+const kinds = [null, '올레', '하영올레', '오름', '재래시장', '자전거 인증센터', 'marketplace'];
+const names = ['장소', '제주 시장', '문화거리', '시험오름', '한라산 성판악 탐방로', '동문야시장', '카페'];
+const places = Array.from({ length: 50 }, (_, i) => ({
+  id: `p${String(i).padStart(3, '0')}`, name: pick(names) + i, nameKo: rnd() < .3 ? pick(names) : undefined, cat: pick(cats), kind: pick(kinds), zone: pick(['JC', 'E', 'W', 'S']),
+  lat: rnd() < .05 ? NaN : 33.4, lon: 126.5, stay: 60, hours: null, open: null, close: null, indoor: false, nature: false, pop: null,
+  popRank: rnd() < .4 ? null : pick([0, 1, 2, 3, 10, 50, -1]), phone: null, web: null, kid: null, nid: null,
+  badges: [...new Set([pick(['k100', 'unesco', 'bf', 'bfj', 'drama']), pick(['k100', 'drama'])])].slice(0, Math.floor(rnd() * 3)), auto: rnd() < .85,
+}));
+const placeCases = cases.slice(0, 40).map(answers => {
+  const theme = toThemeAnswers(answers);
+  return {
+    answers,
+    rank: rankThemePlaces(theme, places as never, 6).map(p => p.id),
+    notes: placeSurveyNotes(places as never, answers).map(n => ({ placeId: n.placeId, match: n.match, badges: n.badges, popRank: n.popRank, zone: n.zone })),
+  };
+});
+const weights = places.map(p => placeThemeWeights(p as never));
+writeFileSync(process.argv[2], JSON.stringify({ cases: out, updates, places: places.map(p => ({ ...p, lat: Number.isFinite(p.lat) ? p.lat : null })), placeCases, weights }));
+console.log('cases', out.length, 'updates', updates.length);
