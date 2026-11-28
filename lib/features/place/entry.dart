@@ -11,50 +11,67 @@
 /// const BusTimetableEntry({Key? key, String? stopId, String? routeNo});
 ///     // 버스 시간표, used by WP3/WP5.
 /// ```
+///
+/// WP4 additions (optional, backwards compatible): UdoFerryCardEntry
+/// `chooseDate`; BusTimetableEntry `dest` (route sub-title, picks the
+/// direction) and `at` (fixed date + minutes, may pass midnight; null =
+/// now, counted on the server clock). [stopId] is the stop NAME the
+/// timetable columns are matched with (GET /api/bus/timetable?stop=).
 library;
 
 import 'package:flutter/material.dart';
 
-import '../../app/entry_placeholder.dart';
 import '../../app/menus.dart';
-import '../../i18n/i18n.dart';
-import '../../ui/modal.dart';
+import 'bus_timetable.dart';
+import 'ferry.dart';
+import 'place_sheet.dart';
+
+export 'bus_timetable.dart' show BusTimetable;
+export 'ferry.dart' show IslandFerryCard, UdoFerryCard;
+export 'nearby_bus.dart' show NearbyBus;
 
 Future<void> openPlaceSheet(
   BuildContext context,
   String placeId, [
   PlaceSheetContext? ctx,
-]) => showOreumModal<void>(
-  context,
-  title: context.t('장소 정보'),
-  size: ModalSize.lg,
-  builder: (_) => const EntryPlaceholder(
-    title: '장소 정보',
-    package: 'WP4',
-    icon: 'map-pin',
-    embedded: true,
-  ),
-);
+]) => showPlaceSheet(context, placeId, sheetContext: ctx);
 
 class UdoFerryCardEntry extends StatelessWidget {
-  const UdoFerryCardEntry({super.key, required this.date, this.driving});
+  const UdoFerryCardEntry({
+    super.key,
+    required this.date,
+    this.driving,
+    this.chooseDate = false,
+  });
   final String date;
+
+  /// Rental car — the published timetable does not depend on it (the web
+  /// card notes vehicle carriage in the day advice); kept for the signature.
   final bool? driving;
+  final bool chooseDate;
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) =>
+      UdoFerryCard(date: date, chooseDate: chooseDate);
 }
 
 class BusTimetableEntry extends StatelessWidget {
-  const BusTimetableEntry({super.key, this.stopId, this.routeNo});
+  const BusTimetableEntry({
+    super.key,
+    this.stopId,
+    this.routeNo,
+    this.dest,
+    this.at,
+  });
   final String? stopId;
   final String? routeNo;
+  final String? dest;
+  final ({String date, int min})? at;
 
   @override
-  Widget build(BuildContext context) => const EntryPlaceholder(
-    title: '버스 시간표',
-    package: 'WP4',
-    icon: 'bus',
-    embedded: true,
-  );
+  Widget build(BuildContext context) {
+    final no = routeNo;
+    if (no == null || no.trim().isEmpty) return const SizedBox.shrink();
+    return BusTimetable(no: no.trim(), stop: stopId, dest: dest, at: at);
+  }
 }
