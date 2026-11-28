@@ -1,0 +1,339 @@
+[
+  {
+    "id": "transport-jejuair",
+    "kind": "flight",
+    "title": "제주항공 제주 노선 항공권",
+    "provider": "제주항공",
+    "url": "https://www.jejuair.net/ko/main/base/index.do",
+    "action": "book",
+    "summary": "공식 항공권 검색에서 제주 출도착 일정과 운임을 확인해요.",
+    "check": "결제 전 위탁수하물 포함 여부와 변경·취소 조건을 확인하세요.",
+    "tags": [
+      "제주국제공항",
+      "제주공항"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.jejuair.net/ko/main/base/index.do"
+  },
+  {
+    "id": "transport-seaworld-mainland",
+    "kind": "ferry",
+    "title": "목포·진도–제주 여객선",
+    "provider": "씨월드고속훼리",
+    "url": "https://www.seaferry.co.kr/bbs/content.php?co_id=p201",
+    "action": "book",
+    "summary": "공식 예매에서 항로·선박·이용일에 맞는 승선권을 선택해요.",
+    "check": "선박별 출발 터미널과 차량 동반 시 선적 마감시간을 확인하세요.",
+    "tags": [
+      "제주항",
+      "제주연안여객터미널",
+      "제주항연안여객터미널",
+      "제주항국제여객터미널",
+      "목포항",
+      "진도항"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.seaferry.co.kr/bbs/content.php?co_id=p201"
+  },
+  {
+    "id": "transport-gapado-unjin",
+    "kind": "ferry",
+    "title": "운진항–가파도 정기여객선 안내",
+    "provider": "아름다운섬나라 · 비짓제주 안내",
+    "url": "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000007473",
+    "action": "guide",
+    "summary": "공식 관광안내에서 운진항 배편과 선사 문의처를 확인해요.",
+    "check": "신분증을 준비하고 입도편과 당일 귀항편의 운항 여부를 선사에 확인하세요.",
+    "tags": [
+      "가파도",
+      "운진항"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000007473"
+  },
+  {
+    "id": "transport-marado-unjin",
+    "kind": "ferry",
+    "title": "운진항–마라도 정기여객선 안내",
+    "provider": "아름다운섬나라 · 비짓제주 안내",
+    "url": "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000007473",
+    "action": "guide",
+    "summary": "공식 관광안내에서 운진항 출발 마라도 배편과 문의처를 확인해요.",
+    "check": "늦은 입도편은 편도만 운행할 수 있으니 돌아오는 배편을 먼저 확인하세요.",
+    "tags": [
+      "마라도",
+      "운진항"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000007473"
+  },
+  {
+    "id": "transport-udo-seongsan",
+    "kind": "ferry",
+    "title": "성산–우도 도항선 안내",
+    "provider": "제주특별자치도 · 우도 도항선 안내",
+    "url": "https://www.jeju.go.kr/dorip/udo.htm",
+    "action": "guide",
+    "summary": "도청 게시 시간표와 도항선 매표소 문의처를 확인해요.",
+    "check": "당일 귀항편과 이용 항구를 확인하고 차량 동반 시 반입 조건을 따로 문의하세요.",
+    "tags": [
+      "우도",
+      "성산항",
+      "성산포항",
+      "천진항",
+      "하우목동항",
+      "우도봉",
+      "서빈백사",
+      "하고수동해변",
+      "검멀레해변"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.jeju.go.kr/dorip/udo.htm"
+  },
+  {
+    "id": "transport-jeju-city-tour",
+    "kind": "activity",
+    "title": "제주시티투어 순환형 이용권 안내",
+    "provider": "제주시티투어",
+    "url": "https://www.jejucitybus.com/coast/information",
+    "action": "guide",
+    "summary": "순환형 버스는 정류장에서 탑승 후 결제하고 티켓을 받아요.",
+    "check": "이용일의 휴차 여부와 최신 노선·시간표, 1일권과 1회권 차이를 확인하세요.",
+    "tags": [
+      "제주국제공항",
+      "제주공항",
+      "동문시장",
+      "관덕정",
+      "용두암",
+      "용연구름다리",
+      "도두봉",
+      "무지개해안도로",
+      "이호테우해수욕장",
+      "삼성혈",
+      "제주민속자연사박물관",
+      "사라봉"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.jejucitybus.com/coast/information"
+  },
+  {
+    "id": "culture-arte-jeju",
+    "kind": "exhibition",
+    "title": "아르떼뮤지엄 제주",
+    "provider": "아르떼뮤지엄코리아·디스트릭트코리아",
+    "url": "https://booking.naver.com/booking/5/bizes/412803",
+    "action": "book",
+    "summary": "애월에서 빛과 소리로 만나는 몰입형 미디어아트",
+    "check": "카페 포함 여부를 고르고, 도민·증빙 할인은 현장 구매 조건을 확인하세요.",
+    "tags": [
+      "아르떼뮤지엄",
+      "아르떼뮤지엄 제주"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://kr.artemuseum.com/JEJU"
+  },
+  {
+    "id": "culture-bunker-des-lumieres",
+    "kind": "exhibition",
+    "title": "빛의벙커",
+    "provider": "티모넷",
+    "url": "https://booking.naver.com/booking/5/bizes/193887",
+    "action": "book",
+    "summary": "성산의 옛 벙커에서 감상하는 몰입형 예술 전시",
+    "check": "전시 교체 휴관과 입장 마감, 온라인 할인권의 현장 증빙 조건을 확인하세요.",
+    "tags": [
+      "빛의벙커",
+      "빛의 벙커"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://deslumieres.co.kr/bunker/visit/exibition"
+  },
+  {
+    "id": "culture-arario-jeju",
+    "kind": "exhibition",
+    "title": "아라리오뮤지엄 제주",
+    "provider": "아라리오",
+    "url": "https://www.arario.com/bbs/content.php?co_id=business02",
+    "action": "guide",
+    "summary": "탑동시네마와 동문모텔에서 만나는 현대미술",
+    "check": "관마다 위치가 다르므로 방문관·휴관일·입장권 포함 범위를 확인하세요.",
+    "tags": [
+      "아라리오뮤지엄",
+      "아라리오뮤지엄 제주",
+      "탑동시네마",
+      "동문모텔"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.arario.com/bbs/content.php?co_id=location"
+  },
+  {
+    "id": "culture-jeju-nanta",
+    "kind": "show",
+    "title": "제주난타",
+    "provider": "피엠씨프러덕션",
+    "url": "https://www.nanta.co.kr/kr/show/reserve.php?id=3",
+    "action": "book",
+    "summary": "날짜와 좌석을 골라 관람하는 제주난타 공연",
+    "check": "12개월 이상 관람 가능하며, 회차·좌석과 공연 24시간 전 취소 마감을 확인하세요.",
+    "tags": [
+      "제주난타",
+      "제주 난타",
+      "제주난타극장",
+      "호텔난타",
+      "선돌목동길"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.nanta.co.kr/kr/show/detail.php?id=3"
+  },
+  {
+    "id": "culture-aquaplanet-jeju",
+    "kind": "activity",
+    "title": "아쿠아플라넷 제주",
+    "provider": "아쿠아플라넷",
+    "url": "https://www.aquaplanet.co.kr/jeju/information/use_price.do",
+    "action": "guide",
+    "summary": "성산에서 수족관과 공연을 함께 살펴보는 실내 관람",
+    "check": "선택권의 공연·전시 포함 범위와 사용 시작 시점, 유효기간을 확인하세요.",
+    "tags": [
+      "아쿠아플라넷",
+      "아쿠아플라넷 제주",
+      "섭지코지"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.aquaplanet.co.kr/jeju/information/use_price.do"
+  },
+  {
+    "id": "culture-bonte-museum",
+    "kind": "exhibition",
+    "title": "본태박물관",
+    "provider": "본태박물관",
+    "url": "https://www.bontemuseum.com/visitor-information",
+    "action": "guide",
+    "summary": "안덕에서 전통 공예와 현대미술, 건축을 함께 감상",
+    "check": "입장권 포함 전시와 매표소 교환 절차를 확인하고, 도슨트 예약은 별도로 살펴보세요.",
+    "tags": [
+      "본태박물관",
+      "본태"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.bontemuseum.com/visitor-information"
+  },
+  {
+    "id": "culture-jeju-aerospace-museum",
+    "kind": "exhibition",
+    "title": "제주항공우주박물관",
+    "provider": "제주국제자유도시개발센터(JDC)",
+    "url": "https://www.jdc-jam.com/visit/info.do",
+    "action": "guide",
+    "summary": "안덕에서 항공·우주 전시와 테마관을 둘러보는 박물관",
+    "check": "셋째 월요일 휴관을 확인하고, 테마시설은 별도 이용권·연령·당일 선착순 조건을 살펴보세요.",
+    "tags": [
+      "제주항공우주박물관",
+      "항공우주박물관"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.jdc-jam.com/visit/info.do"
+  },
+  {
+    "id": "experiences-981-park",
+    "kind": "activity",
+    "title": "9.81파크 제주",
+    "provider": "모노리스제주파크",
+    "url": "https://www.981park.com/ticket",
+    "action": "guide",
+    "summary": "공식 앱에서 레이싱과 액티비티 유료 이용권을 확인해요.",
+    "check": "선택 차량의 나이·키·보호자 동승 조건과 이용 시간을 확인하세요.",
+    "tags": [
+      "9.81파크",
+      "9.81 파크",
+      "981파크"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.981park.com/ticket"
+  },
+  {
+    "id": "experiences-shinhwa-themepark",
+    "kind": "activity",
+    "title": "신화테마파크",
+    "provider": "제주신화월드",
+    "url": "https://www.shinhwaworld.com/themepark.jhtml?lang=kr",
+    "action": "guide",
+    "summary": "입장은 무료이며 놀이기구 이용권은 별도로 구매해요.",
+    "check": "탑승할 놀이기구의 키 제한과 보유한 투숙객 교환권을 먼저 확인하세요.",
+    "tags": [
+      "신화테마파크",
+      "신화월드",
+      "제주신화월드"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.shinhwaworld.com/content-problemkr.htm?lang=kr"
+  },
+  {
+    "id": "experiences-jeju-tourpass",
+    "kind": "pass",
+    "title": "제주투어패스",
+    "provider": "엘에스컴퍼니 · 투어패스몰",
+    "url": "https://www.tourpassmall.com/national-tour-pass/jeju",
+    "action": "guide",
+    "summary": "여러 제주 여행지를 모바일 바코드로 이용하는 유료 관광패스예요.",
+    "check": "선택한 패스의 사용처·유효시간·별도 예약 조건을 확인하세요.",
+    "tags": [
+      "제주투어패스",
+      "카멜리아힐",
+      "포도뮤지엄",
+      "나우카페"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://www.tourpassmall.com/national-tour-pass/jeju"
+  },
+  {
+    "id": "experiences-hallasan",
+    "kind": "reservation",
+    "title": "한라산 백록담 탐방예약",
+    "provider": "제주특별자치도 한라산국립공원관리소",
+    "url": "https://visithalla.jeju.go.kr/main/main.do?language=ko_KR",
+    "action": "book",
+    "summary": "성판악·관음사로 백록담에 오르려면 무료 탐방예약이 필요해요.",
+    "check": "예약 구간·시간과 당일 통제를 확인하고 본인 QR과 신분증을 준비하세요.",
+    "tags": [
+      "한라산",
+      "백록담",
+      "성판악",
+      "관음사"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://visithalla.jeju.go.kr/contents/contents.do?id=49&language=ko_KR"
+  },
+  {
+    "id": "experiences-geomunoreum",
+    "kind": "reservation",
+    "title": "거문오름 탐방예약",
+    "provider": "제주특별자치도 세계유산본부 · 제주세계자연유산센터",
+    "url": "https://m.visitjeju.net/kr/detail/view?contentsid=CONT_000000000500034",
+    "action": "guide",
+    "summary": "사전예약 후 현장 매표가 필요한 유료 자연유산 탐방이에요.",
+    "check": "예약 확정과 휴무일을 확인하고 출발 10분 전 매표·접수를 마치세요.",
+    "tags": [
+      "거문오름",
+      "제주세계자연유산센터"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://m.visitjeju.net/kr/detail/view?contentsid=CONT_000000000500034"
+  },
+  {
+    "id": "experiences-seogwipo-healing-forest",
+    "kind": "reservation",
+    "title": "서귀포 치유의 숲",
+    "provider": "서귀포시 · 서귀포 E-Ticket",
+    "url": "https://eticket.seogwipo.go.kr/contents?bmcode=heel",
+    "action": "book",
+    "summary": "유료 자율탐방과 산림치유 프로그램을 구분해 예약해요.",
+    "check": "선택 프로그램의 날짜·시간·취소 조건과 운동화 착용 여부를 확인하세요.",
+    "tags": [
+      "서귀포 치유의 숲",
+      "서귀포치유의숲"
+    ],
+    "verifiedOn": "2026-11-18",
+    "sourceUrl": "https://eticket.seogwipo.go.kr/contents?bmcode=heel"
+  }
+]

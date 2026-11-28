@@ -1,0 +1,240 @@
+[
+ {
+  "file": "markets-jeju.csv",
+  "source": "csv-markets",
+  "rows": 23,
+  "records": 23,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "beaches-2026.csv",
+  "source": "csv-beaches",
+  "rows": 12,
+  "records": 12,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "parking-jeju.csv",
+  "source": "csv-parking",
+  "rows": 1657,
+  "records": 1651,
+  "usage": "주변 시설·안전 안내와 검색"
+ },
+ {
+  "file": "bus-routes-jeju-city.csv",
+  "source": "csv-bus-routes-jeju-city",
+  "rows": 65,
+  "records": 0,
+  "usage": "기존 버스 검색·노선·주변 정류장 안내"
+ },
+ {
+  "file": "bus-routes-seogwipo-city.csv",
+  "source": "csv-bus-routes-seogwipo-city",
+  "rows": 28,
+  "records": 0,
+  "usage": "기존 버스 검색·노선·주변 정류장 안내"
+ },
+ {
+  "file": "bus-routes-eupmyeon.csv",
+  "source": "csv-bus-routes-eupmyeon",
+  "rows": 26,
+  "records": 0,
+  "usage": "기존 버스 검색·노선·주변 정류장 안내"
+ },
+ {
+  "file": "bus-stops.csv",
+  "source": "csv-bus-stops",
+  "rows": 4352,
+  "records": 0,
+  "usage": "기존 버스 검색·노선·주변 정류장 안내"
+ },
+ {
+  "file": "festivals-jeju.csv",
+  "source": "csv-festivals",
+  "rows": 50,
+  "records": 50,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "restaurants-tamnaneunjeon-merchants.csv",
+  "source": "csv-restaurants-tamnaneunjeon",
+  "rows": 48081,
+  "records": 47918,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "restaurants-model-designated.csv",
+  "source": "csv-restaurants-model",
+  "rows": 420,
+  "records": 420,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "visitjeju-restaurants.csv",
+  "source": "csv-visitjeju-restaurants",
+  "rows": 2884,
+  "records": 2783,
+  "usage": "장소 상세 영업시간·편의시설·날짜별 행사 검색"
+ },
+ {
+  "file": "visitjeju-attractions.csv",
+  "source": "csv-visitjeju-attractions",
+  "rows": 1772,
+  "records": 906,
+  "usage": "장소 상세 영업시간·편의시설·날짜별 행사 검색"
+ },
+ {
+  "file": "visitjeju-lodging.csv",
+  "source": "csv-visitjeju-lodging",
+  "rows": 1424,
+  "records": 558,
+  "usage": "장소 상세 영업시간·편의시설·날짜별 행사 검색"
+ },
+ {
+  "file": "visitjeju-contents.csv",
+  "source": "csv-visitjeju-contents",
+  "rows": 8090,
+  "records": 6084,
+  "usage": "이름·분류가 유일한 상세 자료 위치 연결 및 기존 장소 교차 확인"
+ },
+ {
+  "file": "oreum-list.csv",
+  "source": "csv-oreum-list",
+  "rows": 368,
+  "records": 368,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "oreum-summary-2021.csv",
+  "source": "csv-oreum-summary",
+  "rows": 90,
+  "records": 90,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "bus-night-routes.csv",
+  "source": "csv-bus-night-routes",
+  "rows": 14,
+  "records": 0,
+  "usage": "기존 버스 검색·노선·주변 정류장 안내"
+ },
+ {
+  "file": "visitjeju-festivals.csv",
+  "source": "csv-visitjeju-festivals",
+  "rows": 792,
+  "records": 772,
+  "usage": "장소 상세 영업시간·편의시설·날짜별 행사 검색"
+ },
+ {
+  "file": "performances-jeju.csv",
+  "source": "csv-performances",
+  "rows": 436,
+  "records": 435,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "beach-opening-2026.csv",
+  "source": "csv-beach-opening",
+  "rows": 283,
+  "records": 12,
+  "usage": "해수욕장 개장 기간 조회 (자료 연도 한정)"
+ },
+ {
+  "file": "tourist-info-centers-jeju.csv",
+  "source": "csv-info-centers",
+  "rows": 25,
+  "records": 25,
+  "usage": "주변 시설·안전 안내와 검색"
+ },
+ {
+  "file": "museums-jeju.csv",
+  "source": "csv-museums",
+  "rows": 76,
+  "records": 76,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "flights-cju.csv",
+  "source": "csv-flights",
+  "rows": 6259,
+  "records": 5949,
+  "usage": "항공편 과거 시간표 검색 (현재 예약·이동 시간 계산 제외)"
+ },
+ {
+  "file": "hallasan-visitors-2024.csv",
+  "source": "csv-hallasan-visitors",
+  "rows": 12,
+  "records": 12,
+  "usage": "월별 한라산 탐방·예약 실적 조회 (실시간 잔여석 아님)"
+ },
+ {
+  "file": "hallasan-reservations.csv",
+  "source": "csv-hallasan-reservations",
+  "rows": 53,
+  "records": 53,
+  "usage": "월별 한라산 탐방·예약 실적 조회 (실시간 잔여석 아님)"
+ },
+ {
+  "file": "good-price-shops-mois-jeju.csv",
+  "source": "csv-good-price-mois",
+  "rows": 432,
+  "records": 432,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "good-price-shops-jeju.csv",
+  "source": "csv-good-price-jeju",
+  "rows": 397,
+  "records": 397,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "tourist-spots-jeju.csv",
+  "source": "csv-tourist-spots",
+  "rows": 1046,
+  "records": 1046,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "tourist-spot-images.csv",
+  "source": "csv-tourist-spot-images",
+  "rows": 3608,
+  "records": 3608,
+  "usage": "사진 원본 검색·외부 링크 (가용성 미확인, 대표 사진 자동 지정 안 함)"
+ },
+ {
+  "file": "accessible-tourist-spots-2022.csv",
+  "source": "csv-accessible-spots",
+  "rows": 107,
+  "records": 107,
+  "usage": "장소 검색·상세 정보"
+ },
+ {
+  "file": "nursing-rooms.csv",
+  "source": "csv-nursing-rooms",
+  "rows": 85,
+  "records": 85,
+  "usage": "주변 시설·안전 안내와 검색"
+ },
+ {
+  "file": "icing-zones-jeju.csv",
+  "source": "csv-icing-zones",
+  "rows": 13,
+  "records": 13,
+  "usage": "주변 시설·안전 안내와 검색"
+ },
+ {
+  "file": "ferry-operations-jeju.csv",
+  "source": "csv-ferry-operations",
+  "rows": 91617,
+  "records": 351,
+  "usage": "항로별 월별 운항·이용 통계 조회 (현재 운항 판단 제외)"
+ },
+ {
+  "file": "ferry-usage-jeju.csv",
+  "source": "csv-ferry-usage",
+  "rows": 1180,
+  "records": 651,
+  "usage": "항로별 월별 운항·이용 통계 조회 (현재 운항 판단 제외)"
+ }
+]

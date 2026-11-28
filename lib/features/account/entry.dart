@@ -17,14 +17,17 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../../app/entry_placeholder.dart';
 import '../../auth/account_return.dart';
+import '../../ui/page_scroll.dart';
+import 'account_page.dart';
 
 class AccountEntry extends StatelessWidget {
   const AccountEntry({super.key, this.returnTo});
   final AccountReturn? returnTo;
 
   @override
-  Widget build(BuildContext context) =>
-      const EntryPlaceholder(title: '내 계정', package: 'WP9', icon: 'user');
+  Widget build(BuildContext context) => PageScroll(
+    padding: EdgeInsets.zero,
+    children: [AccountPage(returnTo: returnTo)],
+  );
 }
