@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP2 (맞춤 여행 설문 · AI 장소 후보 · 기록). Owned by WP2:
-/// replace this file only.
+/// Feature entry — 맞춤 여행 설문 · AI 장소 후보 · 기록 (built as WP2).
 ///
 /// Fixed signatures (keep them):
 ///

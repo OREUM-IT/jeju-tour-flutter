@@ -10,12 +10,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jeju_tour_flutter/app/app.dart';
 import 'package:jeju_tour_flutter/app/intents.dart';
-import 'package:jeju_tour_flutter/app/legacy.dart';
 import 'package:jeju_tour_flutter/app/menus.dart';
 import 'package:jeju_tour_flutter/app/router.dart';
 import 'package:jeju_tour_flutter/auth/account_return.dart';
 import 'package:jeju_tour_flutter/auth/auth_providers.dart';
-import 'package:jeju_tour_flutter/core/api.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/core/kst.dart';
 import 'package:jeju_tour_flutter/data/providers.dart';
@@ -85,8 +83,6 @@ void main() {
         asyncStorage: _MemoryPkce(),
         autoRefreshToken: false,
       );
-      final legacy = OreumApi(client: courseHttp());
-      addTearDown(legacy.close);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -94,7 +90,6 @@ void main() {
             apiClientProvider.overrideWithValue(
               ApiClient(client: courseHttp(respond: _plans)),
             ),
-            legacyApiProvider.overrideWithValue(legacy),
             initialLocationProvider.overrideWithValue('/home'),
             goTrueClientProvider.overrideWithValue(auth),
           ],

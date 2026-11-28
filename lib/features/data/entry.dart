@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP9 (데이터 출처). Owned by WP9: replace this file only.
+/// Feature entry — 데이터 출처 (built as WP9).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///

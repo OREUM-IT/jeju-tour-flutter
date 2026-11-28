@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP3 (코스 만들기). Owned by WP3: replace this file only.
+/// Feature entry — 코스 만들기 (built as WP3).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///

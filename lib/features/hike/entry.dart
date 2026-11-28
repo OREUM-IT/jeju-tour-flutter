@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP5 (한라산 허브 · 등반 플래너 · 탐방 기록). Owned by WP5:
-/// replace this file only.
+/// Feature entry — 한라산 허브 · 등반 플래너 · 탐방 기록 (built as WP5).
 ///
 /// Fixed signatures (keep them):
 ///

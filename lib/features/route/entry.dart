@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP6 (코스 그리기). Owned by WP6: replace this file only.
+/// Feature entry — 코스 그리기 (built as WP6).
 ///
 /// Fixed signature (keep it):
 ///

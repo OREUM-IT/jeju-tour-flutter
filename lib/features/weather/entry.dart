@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP7 (실시간 기상 · 홈 제주 날씨). Owned by WP7: replace this
-/// file only.
+/// Feature entry — 실시간 기상 · 홈 제주 날씨 (built as WP7).
 ///
 /// Fixed signatures (keep them):
 ///

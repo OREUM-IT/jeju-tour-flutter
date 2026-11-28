@@ -11,7 +11,7 @@
 /// intents.openPlaceSheet(context, place.id);
 /// ```
 ///
-/// Read-only for work packages.
+/// Add a method here (and to [ShellIntents]) for a new cross-feature hop.
 library;
 
 import 'package:flutter/widgets.dart';

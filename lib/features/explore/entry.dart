@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP4 (코스 빌더의 지도 · 장소 탭). Owned by WP4: replace this
-/// file only.
+/// Feature entry — 코스 빌더의 지도 · 장소 탭 (built as WP4).
 ///
 /// Fixed signature (keep it):
 ///

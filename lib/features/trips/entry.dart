@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP9 (내 여행 · SavedReview). Owned by WP9: replace this file
-/// only.
+/// Feature entry — 내 여행 · SavedReview (built as WP9).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///
@@ -14,9 +13,10 @@
 ///     // 인증 = goCertify, 코스 = openCourse.
 /// ```
 ///
-/// The pre-port device list (lib/features/saved.dart, TripStore
-/// 'oreum.flutter.saved.v1') is no longer shown: its 등반 일정 are offered
-/// for import into the member's account on the 코스 빌더 플랜 section.
+/// The pre-port app's device list ('oreum.flutter.saved.v1',
+/// lib/stores/legacy_trips.dart) is no longer shown: its 등반 일정 are
+/// offered for import into the member's account on the 코스 빌더 플랜
+/// section.
 library;
 
 import 'package:flutter/material.dart';

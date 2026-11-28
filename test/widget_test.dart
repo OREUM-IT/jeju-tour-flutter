@@ -11,7 +11,7 @@ void main() {
     ShellState.welcomeHandled = true;
   });
 
-  // The pre-port planner stays reachable at 테마 › 한라산 › 등반 플래너.
+  // The 등반 플래너 deep link (/theme/hike/plan) and the guide over it.
   for (final width in [360.0, 1280.0]) {
     testWidgets('Planner loads without overflow at width $width', (
       tester,

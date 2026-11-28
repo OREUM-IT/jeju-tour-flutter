@@ -36,7 +36,8 @@ import 'hub_places_store.dart';
 
 export '../auth/member_session.dart' show AuthMemberSession, MemberSession;
 
-/// The pre-port app's device list (TripStore) as far as the import needs it.
+/// The pre-port app's device list (LegacyTripList) as far as the import
+/// needs it.
 abstract interface class LegacyTripItems {
   /// Kind-'plan' items: (id, title, plan JSON).
   List<({String id, String title, JsonMap plan})> plans();

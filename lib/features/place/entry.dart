@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP4 (장소 시트 · 우도 도항선 · 버스 시간표). Owned by WP4:
-/// replace this file only.
+/// Feature entry — 장소 시트 · 우도 도항선 · 버스 시간표 (built as WP4).
 ///
 /// Fixed signatures (keep them):
 ///

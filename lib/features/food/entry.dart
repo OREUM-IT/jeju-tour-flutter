@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP1 (맛집 기행 · 취향 상담). Owned by WP1: replace this file only.
+/// Feature entry — 맛집 기행 · 취향 상담 (built as WP1).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///

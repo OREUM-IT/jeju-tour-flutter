@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP1 (홈 · 여행정보). Owned by WP1: replace this file only.
+/// Feature entry — 홈 · 여행정보 (built as WP1).
 ///
 /// Fixed signatures (the router builds these; keep them):
 ///

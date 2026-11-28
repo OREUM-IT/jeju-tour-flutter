@@ -2,7 +2,7 @@
 /// (client/components/Guide.tsx View · MENUS · HIKE_MENUS · FOOTER_VIEWS ·
 /// menuOf, client/features/home/travel-info.ts, CourseRequest, CertPrefill).
 ///
-/// Read-only for work packages: import these types in entry files.
+/// Shared by the router, AppIntents and the feature entries.
 library;
 
 import '../models/course_place.dart';

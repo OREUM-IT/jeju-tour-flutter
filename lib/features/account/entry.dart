@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP9 (로그인 · 회원가입 · 내 계정). Owned by WP9: replace this
-/// file only.
+/// Feature entry — 로그인 · 회원가입 · 내 계정 (built as WP9).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///

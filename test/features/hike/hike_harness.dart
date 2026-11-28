@@ -8,12 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jeju_tour_flutter/app/app.dart';
-import 'package:jeju_tour_flutter/app/legacy.dart';
 import 'package:jeju_tour_flutter/app/router.dart';
 import 'package:jeju_tour_flutter/app/shell_state.dart';
 import 'package:jeju_tour_flutter/auth/auth_providers.dart';
 import 'package:jeju_tour_flutter/auth/supabase_bootstrap.dart';
-import 'package:jeju_tour_flutter/core/api.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/core/kst.dart';
 import 'package:jeju_tour_flutter/data/providers.dart';
@@ -157,8 +155,6 @@ Future<({Seen seen, Seen records})> pumpHike(
     if (custom != null) return custom;
     return okJson(<Object>[]);
   });
-  final legacy = OreumApi(client: client);
-  addTearDown(legacy.close);
   final overrides = [
     sharedPreferencesProvider.overrideWithValue(prefs),
     apiClientProvider.overrideWithValue(
@@ -168,7 +164,6 @@ Future<({Seen seen, Seen records})> pumpHike(
         cookies: CommunityCookieJar(storage: MemorySecretStorage()),
       ),
     ),
-    legacyApiProvider.overrideWithValue(legacy),
     initialLocationProvider.overrideWithValue(location),
     goTrueClientProvider.overrideWithValue(auth),
     hikeRecordsHttpProvider.overrideWithValue(recClient),

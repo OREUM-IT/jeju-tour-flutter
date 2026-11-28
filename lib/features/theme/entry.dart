@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP1 (테마 · 나만의 테마). Owned by WP1: replace this file only.
+/// Feature entry — 테마 · 나만의 테마 (built as WP1).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///

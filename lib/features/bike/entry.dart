@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP6 (제주환상자전거길). Owned by WP6: replace this file only.
+/// Feature entry — 제주환상자전거길 (built as WP6).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///

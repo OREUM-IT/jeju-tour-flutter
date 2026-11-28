@@ -10,11 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jeju_tour_flutter/app/intents.dart';
-import 'package:jeju_tour_flutter/app/legacy.dart';
 import 'package:jeju_tour_flutter/auth/auth_controller.dart';
 import 'package:jeju_tour_flutter/auth/auth_providers.dart';
 import 'package:jeju_tour_flutter/auth/social_auth_service.dart';
-import 'package:jeju_tour_flutter/core/api.dart';
 import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/data/providers.dart';
 import 'package:jeju_tour_flutter/theme/app_theme.dart';
@@ -239,14 +237,11 @@ Future<Harness> pumpWp9(
   // authControllerProvider normally hooks the Bearer (overridden here).
   api.bearer = a.accessToken;
   final intents = FakeIntents();
-  final legacy = OreumApi(client: b.client());
-  addTearDown(legacy.close);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
         apiClientProvider.overrideWithValue(api),
-        legacyApiProvider.overrideWithValue(legacy),
         authControllerProvider.overrideWith((ref) => a),
         appIntentsProvider.overrideWithValue(intents),
         socialAuthProvider.overrideWith(

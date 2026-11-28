@@ -1,5 +1,4 @@
-/// ENTRY SLOT — WP6 (0 to 1947 챌린지 · 단계 인증 · 명예의 전당). Owned by WP6:
-/// replace this file only.
+/// Feature entry — 0 to 1947 챌린지 · 단계 인증 · 명예의 전당 (built as WP6).
 ///
 /// Fixed signature (keep it):
 ///

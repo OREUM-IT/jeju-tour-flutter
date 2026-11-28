@@ -1,8 +1,8 @@
 /// In-memory shell state the web keeps in App.tsx `useState` — remount
 /// counters, one-shot hand-offs between features and the start-up overlays.
 ///
-/// Read-only for work packages: watch [shellStateProvider] for the values,
-/// change them only through AppIntents (lib/app/intents.dart).
+/// Features watch [shellStateProvider] for the values and change them only
+/// through AppIntents (lib/app/intents.dart).
 library;
 
 import 'package:flutter/foundation.dart';

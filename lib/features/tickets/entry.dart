@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP9 (승차권 · 예약 보관함). Owned by WP9: replace this file only.
+/// Feature entry — 승차권 · 예약 보관함 (built as WP9).
 ///
 /// Fixed signature (keep it):
 ///

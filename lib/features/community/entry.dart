@@ -1,4 +1,4 @@
-/// ENTRY SLOT — WP9 (커뮤니티). Owned by WP9: replace this file only.
+/// Feature entry — 커뮤니티 (built as WP9).
 ///
 /// Fixed signature (the router builds it; keep it):
 ///
