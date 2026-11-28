@@ -152,7 +152,11 @@ List<Polyline> legPolylines(List<MapLine> lines, Color color) => [
     if (l.path.length >= 2)
       ...switch (l.kind) {
         MapLineKind.road => casedLine(l.path, color: color),
-        MapLineKind.access => casedLine(l.path, color: accessLegColor, road: false),
+        MapLineKind.access => casedLine(
+          l.path,
+          color: accessLegColor,
+          road: false,
+        ),
         MapLineKind.straight => casedLine(l.path, color: color, road: false),
       },
 ];
@@ -308,7 +312,12 @@ class CourseMapState extends State<CourseMap> {
       widget.selectedId,
       bounds: v == null
           ? null
-          : MapBounds(north: v.north, south: v.south, east: v.east, west: v.west),
+          : MapBounds(
+              north: v.north,
+              south: v.south,
+              east: v.east,
+              west: v.west,
+            ),
     );
     final markers = <ZMarker>[];
     for (final g in clusters) {
@@ -450,7 +459,10 @@ class CourseMapState extends State<CourseMap> {
                 alignment: Alignment.topCenter,
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 18),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: k.surface,
                     borderRadius: BorderRadius.circular(8),
@@ -497,7 +509,11 @@ class _HubLabel extends StatelessWidget {
       color: const Color(0xFF111111),
       borderRadius: BorderRadius.circular(6),
       boxShadow: const [
-        BoxShadow(color: Color(0x4D000000), blurRadius: 3, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x4D000000),
+          blurRadius: 3,
+          offset: Offset(0, 1),
+        ),
       ],
     ),
     child: Text(
@@ -567,7 +583,10 @@ class _ClusterChooser extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 40),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     alignment: Alignment.center,
-                    child: Text(t('닫기'), style: OreumType.label.copyWith(color: k.fg)),
+                    child: Text(
+                      t('닫기'),
+                      style: OreumType.label.copyWith(color: k.fg),
+                    ),
                   ),
                 ),
               ],

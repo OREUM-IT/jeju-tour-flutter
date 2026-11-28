@@ -132,12 +132,30 @@ void main() {
 
   group('island ferry', () {
     test('D+0..1 automatic, D+2..6 button only, otherwise out of range', () {
-      expect(ferryLookupMode('2026-11-24', '2026-11-24'), (auto: true, inRange: true));
-      expect(ferryLookupMode('2026-11-24', '2026-11-25'), (auto: true, inRange: true));
-      expect(ferryLookupMode('2026-11-24', '2026-11-26'), (auto: false, inRange: true));
-      expect(ferryLookupMode('2026-11-24', '2026-11-30'), (auto: false, inRange: true));
-      expect(ferryLookupMode('2026-11-24', '2026-12-01'), (auto: false, inRange: false));
-      expect(ferryLookupMode('2026-11-24', '2026-11-23'), (auto: false, inRange: false));
+      expect(ferryLookupMode('2026-11-24', '2026-11-24'), (
+        auto: true,
+        inRange: true,
+      ));
+      expect(ferryLookupMode('2026-11-24', '2026-11-25'), (
+        auto: true,
+        inRange: true,
+      ));
+      expect(ferryLookupMode('2026-11-24', '2026-11-26'), (
+        auto: false,
+        inRange: true,
+      ));
+      expect(ferryLookupMode('2026-11-24', '2026-11-30'), (
+        auto: false,
+        inRange: true,
+      ));
+      expect(ferryLookupMode('2026-11-24', '2026-12-01'), (
+        auto: false,
+        inRange: false,
+      ));
+      expect(ferryLookupMode('2026-11-24', '2026-11-23'), (
+        auto: false,
+        inRange: false,
+      ));
     });
 
     test('a blocked sailing whose time another boat sails is folded', () {
@@ -167,25 +185,28 @@ void main() {
     expect(splitSentences(''), isEmpty);
   });
 
-  test('media: one source at a time; stopAll stops speech, audio and video', () async {
-    final speech = FakeSpeech();
-    final media = PlaceMedia(speech: speech, audio: FakeAudio.new);
-    await media.playAudio(0, 'https://a/1.mp3');
-    await media.playAudio(1, 'https://a/2.mp3');
-    final p0 = media.player(0) as FakeAudio;
-    expect(p0.pauses, greaterThan(0));
-    var videoStops = 0;
-    media.registerVideo(Object(), () => videoStops++);
-    await media.toggleRead(2, '첫 문장. 둘째 문장.', 'ko-KR');
-    expect(media.reading, isNull);
-    expect(speech.spoken.single, ['첫 문장.', '둘째 문장.']);
-    final before = speech.stops;
-    await media.stopAll();
-    expect(speech.stops, greaterThan(before));
-    expect(videoStops, greaterThan(0));
-    expect((media.player(1) as FakeAudio).pauses, greaterThan(0));
-    media.dispose();
-  });
+  test(
+    'media: one source at a time; stopAll stops speech, audio and video',
+    () async {
+      final speech = FakeSpeech();
+      final media = PlaceMedia(speech: speech, audio: FakeAudio.new);
+      await media.playAudio(0, 'https://a/1.mp3');
+      await media.playAudio(1, 'https://a/2.mp3');
+      final p0 = media.player(0) as FakeAudio;
+      expect(p0.pauses, greaterThan(0));
+      var videoStops = 0;
+      media.registerVideo(Object(), () => videoStops++);
+      await media.toggleRead(2, '첫 문장. 둘째 문장.', 'ko-KR');
+      expect(media.reading, isNull);
+      expect(speech.spoken.single, ['첫 문장.', '둘째 문장.']);
+      final before = speech.stops;
+      await media.stopAll();
+      expect(speech.stops, greaterThan(before));
+      expect(videoStops, greaterThan(0));
+      expect((media.player(1) as FakeAudio).pauses, greaterThan(0));
+      media.dispose();
+    },
+  );
 
   test('media: dispose stops video, speech and audio synchronously', () {
     final speech = FakeSpeech();
@@ -220,20 +241,21 @@ void main() {
         ('주차가능수', '12'),
       ]),
     ]);
-    expect(s.map((f) => f.label), [
-      '메뉴·가격 1',
-      '평일 영업시간',
-      '주차 규모',
-      '장애인 화장실',
-    ]);
+    expect(s.map((f) => f.label), ['메뉴·가격 1', '평일 영업시간', '주차 규모', '장애인 화장실']);
     expect(s[0].value, '국수 · 9,000원');
     expect(s[2].value, '12대');
     expect(s[3].value, '있음');
   });
 
   test('market and beach facts by exact name/alias only', () {
-    CoursePlace pl(String name, CourseCat cat) =>
-        CoursePlace(id: 'x', name: name, lat: 33, lon: 126, cat: cat, zone: 'S');
+    CoursePlace pl(String name, CourseCat cat) => CoursePlace(
+      id: 'x',
+      name: name,
+      lat: 33,
+      lon: 126,
+      cat: cat,
+      zone: 'S',
+    );
     expect(marketFor(pl('중문 오일시장', CourseCat.food))?.name, '중문오일시장');
     expect(marketFor(pl('중문오일시장', CourseCat.cafe)), isNull);
     expect(marketFor(pl('중문오일시장 국수', CourseCat.food)), isNull);
@@ -253,11 +275,15 @@ void main() {
     expect(dramaDesc(d, AppLocale.ja, (k, [v]) => k), 'Desc');
     expect(dramaDesc(d, AppLocale.ja, (k, [v]) => '説明'), '説明');
     expect(
-      workTitle({
-        'works': [
-          {'key': 'w1', 'ko': '폭싹 속았수다', 'en': 'When Life', 'year': 2025},
-        ],
-      }, 'w1', AppLocale.en),
+      workTitle(
+        {
+          'works': [
+            {'key': 'w1', 'ko': '폭싹 속았수다', 'en': 'When Life', 'year': 2025},
+          ],
+        },
+        'w1',
+        AppLocale.en,
+      ),
       'When Life (2025)',
     );
     expect(

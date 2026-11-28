@@ -8,10 +8,9 @@ import '../../models/json.dart';
 class PlaceSearchIntent {
   const PlaceSearchIntent(this.raw);
   final JsonMap raw;
-  List<CourseCat> get cats => asList(raw['cats'])
-      .map((c) => enumByName(CourseCat.values, c))
-      .whereType<CourseCat>()
-      .toList();
+  List<CourseCat> get cats => asList(
+    raw['cats'],
+  ).map((c) => enumByName(CourseCat.values, c)).whereType<CourseCat>().toList();
   List<String> get zones => asStrings(raw['zones']);
   bool? get indoor => asBoolOrNull(raw['indoor']);
   bool get nature => asBool(raw['nature']);

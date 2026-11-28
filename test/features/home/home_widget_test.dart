@@ -12,7 +12,9 @@ import 'harness.dart';
 
 void main() {
   for (final width in [360.0, 768.0, 1280.0]) {
-    testWidgets('home renders the web sections in order at $width px', (tester) async {
+    testWidgets('home renders the web sections in order at $width px', (
+      tester,
+    ) async {
       await pumpWp1(tester, width: width);
       expect(find.byType(HomeEntry), findsOneWidget);
       expectClean(tester);
@@ -32,7 +34,9 @@ void main() {
     });
   }
 
-  testWidgets('a zone chip refilters the popular list and shows counts', (tester) async {
+  testWidgets('a zone chip refilters the popular list and shows counts', (
+    tester,
+  ) async {
     await pumpWp1(tester, width: 1280, height: 2600);
     // Zone chips carry the popRank counts.
     expect(find.text('100'), findsWidgets);
@@ -111,7 +115,12 @@ void main() {
   for (final width in [360.0, 1280.0]) {
     for (final kind in ['exchange', 'duty', 'tour', 'weather']) {
       testWidgets('travel info $kind at $width px', (tester) async {
-        await pumpWp1(tester, width: width, height: 1400, location: '/home/info/$kind');
+        await pumpWp1(
+          tester,
+          width: width,
+          height: 1400,
+          location: '/home/info/$kind',
+        );
         expect(find.byType(TravelInfoEntry), findsOneWidget);
         expectClean(tester);
         switch (kind) {
@@ -142,13 +151,22 @@ void main() {
     }
   }
 
-  testWidgets('the display currency re-annotates won amounts app-wide', (tester) async {
-    await pumpWp1(tester, width: 1280, height: 1600, location: '/home/info/exchange');
+  testWidgets('the display currency re-annotates won amounts app-wide', (
+    tester,
+  ) async {
+    await pumpWp1(
+      tester,
+      width: 1280,
+      height: 1600,
+      location: '/home/info/exchange',
+    );
     final i18n = I18nScope.of(tester.element(find.byType(TravelInfoEntry)));
     // Rates arrive through ensure(); the fixture has USD 1346.6.
     expect(i18n.t('12,000원'), '12,000원', reason: 'Korean + auto shows none');
     i18n.currency.setPref('USD');
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await settle(tester);
     expect(i18n.t('12,000원'), startsWith('12,000원 (≈'));
     expect(i18n.t('12,000원'), contains(r'US$'));

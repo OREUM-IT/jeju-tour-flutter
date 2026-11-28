@@ -25,8 +25,9 @@ class FoodEntry extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final intents = ref.read(appIntentsProvider);
     return FoodTourPage(
-      onBack: () =>
-          back == BackTarget.theme ? intents.go(AppView.theme) : intents.goHome(),
+      onBack: () => back == BackTarget.theme
+          ? intents.go(AppView.theme)
+          : intents.goHome(),
     );
   }
 }

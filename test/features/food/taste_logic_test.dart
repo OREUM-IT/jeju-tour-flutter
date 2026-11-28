@@ -22,8 +22,16 @@ void main() {
       final m = tasteRequestMessages(turns);
       expect(m, hasLength(16));
       expect(m.last, {'role': 'user', 'text': 'last'});
-      expect(m.any((x) => x['text'] == '실패'), isFalse, reason: 'errors are dropped');
-      expect(m.any((x) => x['text'] == ''), isFalse, reason: 'empty texts are dropped');
+      expect(
+        m.any((x) => x['text'] == '실패'),
+        isFalse,
+        reason: 'errors are dropped',
+      );
+      expect(
+        m.any((x) => x['text'] == ''),
+        isFalse,
+        reason: 'empty texts are dropped',
+      );
       final assistant = m.firstWhere((x) => x['role'] == 'assistant');
       expect((assistant['text'] as String).length, TasteLimits.assistantChars);
       expect(assistant['ids'], ['JEJU-001']);
@@ -55,9 +63,16 @@ void main() {
   group('reply formatting', () {
     test('only card URLs become links; others stay text', () {
       const card = 'https://youtu.be/abc';
-      final parts = inlineParts('영상 $card 또는 https://evil.example/x **꼭** 보세요', {card});
-      expect(parts.where((p) => p.kind == InlineKind.link).map((p) => p.text), [card]);
-      expect(parts.where((p) => p.kind == InlineKind.bold).map((p) => p.text), ['꼭']);
+      final parts = inlineParts(
+        '영상 $card 또는 https://evil.example/x **꼭** 보세요',
+        {card},
+      );
+      expect(parts.where((p) => p.kind == InlineKind.link).map((p) => p.text), [
+        card,
+      ]);
+      expect(parts.where((p) => p.kind == InlineKind.bold).map((p) => p.text), [
+        '꼭',
+      ]);
       expect(
         parts.where((p) => p.kind == InlineKind.text).map((p) => p.text).join(),
         contains('https://evil.example/x'),
@@ -65,12 +80,19 @@ void main() {
     });
 
     test('card links come from video and Naver URLs', () {
-      const c = TasteChatCard(id: 'a', name: 'n', videoUrl: 'https://v', naverUrl: '');
+      const c = TasteChatCard(
+        id: 'a',
+        name: 'n',
+        videoUrl: 'https://v',
+        naverUrl: '',
+      );
       expect(cardLinks([c]), {'https://v'});
     });
 
     test('tables, rules and headings', () {
-      final blocks = replyBlocks('# 추천\n소개 글\n| 이름 | 메뉴 |\n|---|:--|\n| 자매국수 | 고기국수 |\n끝');
+      final blocks = replyBlocks(
+        '# 추천\n소개 글\n| 이름 | 메뉴 |\n|---|:--|\n| 자매국수 | 고기국수 |\n끝',
+      );
       expect(blocks, hasLength(3));
       expect(blocks[0].lines, ['# 추천', '소개 글']);
       expect(blocks[1].table, [

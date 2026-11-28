@@ -23,7 +23,9 @@ const hubId = 'hub-oreum-0123456789abcdef01234567';
 Map<String, Object?> placesData() {
   final fx =
       jsonDecode(
-            File('test/features/explore/fixtures/places.json').readAsStringSync(),
+            File(
+              'test/features/explore/fixtures/places.json',
+            ).readAsStringSync(),
           )
           as Map<String, dynamic>;
   return {
@@ -35,11 +37,20 @@ Map<String, Object?> placesData() {
   };
 }
 
-Map<String, Object?> catalogue(List<Object?> places, [List<Object?> unlocated = const []]) => {
+Map<String, Object?> catalogue(
+  List<Object?> places, [
+  List<Object?> unlocated = const [],
+]) => {
   'configured': true,
   'status': 'ok',
   'complete': true,
-  'source': {'id': 's', 'title': '제주데이터허브', 'url': 'https://jejudatahub.net', 'rows': 1, 'retrieved': '2026-11-24'},
+  'source': {
+    'id': 's',
+    'title': '제주데이터허브',
+    'url': 'https://jejudatahub.net',
+    'rows': 1,
+    'retrieved': '2026-11-24',
+  },
   'fetchedAt': '2026-11-24T00:00:00Z',
   'places': places,
   'unlocated': unlocated,
@@ -71,23 +82,20 @@ FakeApi fakeApi() => FakeApi({
   '/course/catalogue/camping': catalogue([]),
   '/course/catalogue/charging': catalogue([]),
   '/course/catalogue/fuel': catalogue([]),
-  '/course/catalogue/lodging': catalogue(
-    [],
-    [
-      {
-        'id': 'hub-lodging-0123456789abcdef01234567',
-        'kind': 'lodging',
-        'name': '바다민박',
-        'source': 's',
-        'address': '제주시 조천읍 1',
-        'asOf': '2026-11-01',
-        'apiKind': 'lodging',
-        'facts': [
-          {'label': '자료상 영업 상태', 'value': '영업/정상'},
-        ],
-      },
-    ],
-  ),
+  '/course/catalogue/lodging': catalogue([], [
+    {
+      'id': 'hub-lodging-0123456789abcdef01234567',
+      'kind': 'lodging',
+      'name': '바다민박',
+      'source': 's',
+      'address': '제주시 조천읍 1',
+      'asOf': '2026-11-01',
+      'apiKind': 'lodging',
+      'facts': [
+        {'label': '자료상 영업 상태', 'value': '영업/정상'},
+      ],
+    },
+  ]),
   '/course/search': {
     'q': '바다',
     'engine': 'gemini',
@@ -148,7 +156,8 @@ Future<(FakeApi, ProviderContainer)> pumpTab(
     api: api,
     preferences: prefs,
     overrides: [
-      if (hubStore != null) hubPlacesStoreProvider.overrideWith((ref) => hubStore(prefs)),
+      if (hubStore != null)
+        hubPlacesStoreProvider.overrideWith((ref) => hubStore(prefs)),
     ],
     child: SingleChildScrollView(child: buildExploreMapTab()),
   );
@@ -182,7 +191,11 @@ void main() {
       expect(find.textContaining('촬영지 '), findsWidgets);
       // List paging: 10 rows, then +60.
       final more = find.textContaining('더 보기(남은');
-      await tester.scrollUntilVisible(more, 400, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        more,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(more);
       await tester.pump(const Duration(milliseconds: 300));
       expectNoOverflow(tester);
@@ -190,39 +203,49 @@ void main() {
     });
   }
 
-  testWidgets('Enter does not run the AI search; the button does; editing clears it', (
+  testWidgets(
+    'Enter does not run the AI search; the button does; editing clears it',
+    (tester) async {
+      final (api, _) = await pumpTab(tester);
+      await tester.enterText(find.byType(TextField).first, '바다');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(api.count('/course/search'), 0);
+      await tester.tap(find.text('AI 검색'));
+      await settle(tester, rounds: 3);
+      expect(api.count('/course/search'), 1);
+      final body = jsonDecode(api.requests.last.body) as Map<String, dynamic>;
+      expect(body, {'q': '바다', 'locale': 'ko'});
+      expect(find.textContaining('검색 결과 · '), findsOneWidget);
+      expect(find.text('바다가 보이는 곳'), findsOneWidget);
+      expect(find.text('뜻이 비슷한 곳'), findsOneWidget);
+      expectNoOverflow(tester);
+      await tester.enterText(find.byType(TextField).first, '바다 ');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('검색 결과 · '), findsNothing);
+      expect(find.text('바다가 보이는 곳'), findsNothing);
+      await unpump(tester);
+    },
+  );
+
+  testWidgets('a Hub place is retained before its id enters the draft', (
     tester,
   ) async {
-    final (api, _) = await pumpTab(tester);
-    await tester.enterText(find.byType(TextField).first, '바다');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(api.count('/course/search'), 0);
-    await tester.tap(find.text('AI 검색'));
-    await settle(tester, rounds: 3);
-    expect(api.count('/course/search'), 1);
-    final body = jsonDecode(api.requests.last.body) as Map<String, dynamic>;
-    expect(body, {'q': '바다', 'locale': 'ko'});
-    expect(find.textContaining('검색 결과 · '), findsOneWidget);
-    expect(find.text('바다가 보이는 곳'), findsOneWidget);
-    expect(find.text('뜻이 비슷한 곳'), findsOneWidget);
-    expectNoOverflow(tester);
-    await tester.enterText(find.byType(TextField).first, '바다 ');
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('검색 결과 · '), findsNothing);
-    expect(find.text('바다가 보이는 곳'), findsNothing);
-    await unpump(tester);
-  });
-
-  testWidgets('a Hub place is retained before its id enters the draft', (tester) async {
-    final (_, container) = await pumpTab(tester, hubStore: RecordingHubStore.new);
+    final (_, container) = await pumpTab(
+      tester,
+      hubStore: RecordingHubStore.new,
+    );
     final draft = container.read(courseDraftProvider);
     final store = container.read(hubPlacesStoreProvider) as RecordingHubStore;
     store.inDraft = draft.has;
     await tester.enterText(find.byType(TextField).first, '테스트오름');
     await tester.pump(const Duration(milliseconds: 300));
     final add = find.bySemanticsLabel('테스트오름 코스에 담기');
-    await tester.scrollUntilVisible(add, 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      add,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(add);
     await settle(tester, rounds: 2);
     expect(draft.has(hubId), isTrue);
@@ -233,20 +256,28 @@ void main() {
     await unpump(tester);
   });
 
-  testWidgets('a storage failure shows the message and does not add the place', (
-    tester,
-  ) async {
-    final (_, container) = await pumpTab(tester, hubStore: FailingHubStore.new);
-    final draft = container.read(courseDraftProvider);
-    await tester.enterText(find.byType(TextField).first, '테스트오름');
-    await tester.pump(const Duration(milliseconds: 300));
-    final add = find.bySemanticsLabel('테스트오름 코스에 담기');
-    await tester.scrollUntilVisible(add, 300, scrollable: find.byType(Scrollable).first);
-    await tester.tap(add);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text(HubPlacesStore.storageFull), findsOneWidget);
-    expect(draft.has(hubId), isFalse);
-    await tester.pump(const Duration(seconds: 3));
-    await unpump(tester);
-  });
+  testWidgets(
+    'a storage failure shows the message and does not add the place',
+    (tester) async {
+      final (_, container) = await pumpTab(
+        tester,
+        hubStore: FailingHubStore.new,
+      );
+      final draft = container.read(courseDraftProvider);
+      await tester.enterText(find.byType(TextField).first, '테스트오름');
+      await tester.pump(const Duration(milliseconds: 300));
+      final add = find.bySemanticsLabel('테스트오름 코스에 담기');
+      await tester.scrollUntilVisible(
+        add,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(add);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text(HubPlacesStore.storageFull), findsOneWidget);
+      expect(draft.has(hubId), isFalse);
+      await tester.pump(const Duration(seconds: 3));
+      await unpump(tester);
+    },
+  );
 }

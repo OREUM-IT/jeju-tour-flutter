@@ -25,7 +25,9 @@ void main() {
   group('clusterPlaces', () {
     final fx =
         jsonDecode(
-              File('test/features/explore/fixtures/clusters.json').readAsStringSync(),
+              File(
+                'test/features/explore/fixtures/clusters.json',
+              ).readAsStringSync(),
             )
             as Map<String, dynamic>;
     final points = [
@@ -69,27 +71,30 @@ void main() {
         expect(r.length, lessThanOrEqualTo(maxPins));
         expect(r.last.places.single.id, points[7].id);
         expect(
-          r.take(r.length - 1).any((g) => g.places.any((p) => p.id == points[7].id)),
+          r
+              .take(r.length - 1)
+              .any((g) => g.places.any((p) => p.id == points[7].id)),
           isFalse,
         );
       }
     });
 
     test('coincident points stay one group and count as same spot', () {
-      final r = clusterPlaces([
-        _pt('a', 33.5, 126.5),
-        _pt('b', 33.5, 126.5),
-        _pt('c', 33.2, 126.2),
-      ], 21, null);
+      final r = clusterPlaces(
+        [_pt('a', 33.5, 126.5), _pt('b', 33.5, 126.5), _pt('c', 33.2, 126.2)],
+        21,
+        null,
+      );
       final pair = r.firstWhere((g) => g.places.length == 2);
       expect(sameSpot(pair), isTrue);
     });
 
     test('points without coordinates are skipped', () {
-      final r = clusterPlaces([
-        _pt('a', double.nan, double.nan),
-        _pt('b', 33.5, 126.5),
-      ], 10, 'a');
+      final r = clusterPlaces(
+        [_pt('a', double.nan, double.nan), _pt('b', 33.5, 126.5)],
+        10,
+        'a',
+      );
       expect(r.single.places.single.id, 'b');
     });
   });
@@ -97,7 +102,9 @@ void main() {
   group('filter predicate (web cases)', () {
     final fx =
         jsonDecode(
-              File('test/features/explore/fixtures/places.json').readAsStringSync(),
+              File(
+                'test/features/explore/fixtures/places.json',
+              ).readAsStringSync(),
             )
             as Map<String, dynamic>;
     final places = CoursePlace.listFrom(fx['places']);
@@ -106,7 +113,10 @@ void main() {
       final fuel = places.where((p) => p.hub?.kind == HubKind.fuel).toList();
       expect(fuel, isNotEmpty);
       expect(fuel.every((p) => p.cat == CourseCat.activity), isTrue);
-      final act = filterPlaces(places, const ExploreFilter(cat: CourseCat.activity));
+      final act = filterPlaces(
+        places,
+        const ExploreFilter(cat: CourseCat.activity),
+      );
       expect(act.length, 68);
       expect(act.any((p) => p.hub?.kind == HubKind.fuel), isFalse);
       // 전체 keeps them; the 주유소 toggle finds them.
@@ -123,15 +133,24 @@ void main() {
       final f = ExploreFilter(badge: BadgeFilter.of(CourseBadge.drama));
       final r = filterPlaces(places, f);
       expect(r.length, 85);
-      expect(places.where((p) => p.badges.contains(CourseBadge.drama)).length, 11);
+      expect(
+        places.where((p) => p.badges.contains(CourseBadge.drama)).length,
+        11,
+      );
       final shown = orderShown(r, f);
       for (var i = 1; i < shown.length; i++) {
-        expect(shown[i - 1].drama!.order, lessThanOrEqualTo(shown[i].drama!.order));
+        expect(
+          shown[i - 1].drama!.order,
+          lessThanOrEqualTo(shown[i].drama!.order),
+        );
       }
     });
 
     test('인기 관광지 = popRank != null', () {
-      final r = filterPlaces(places, const ExploreFilter(badge: BadgeFilter.pop));
+      final r = filterPlaces(
+        places,
+        const ExploreFilter(badge: BadgeFilter.pop),
+      );
       expect(r.length, 100);
       expect(r.every((p) => p.popRank != null), isTrue);
     });
@@ -191,7 +210,9 @@ void main() {
       ).map((r) => r.id).toList();
       expect(ids(const ExploreFilter()).length, 3);
       expect(ids(const ExploreFilter(cat: CourseCat.stay)), ['hub-lodging-1']);
-      expect(ids(const ExploreFilter(cat: CourseCat.activity)), ['hub-charging-1']);
+      expect(ids(const ExploreFilter(cat: CourseCat.activity)), [
+        'hub-charging-1',
+      ]);
       expect(ids(const ExploreFilter(cat: CourseCat.heal)), ['hub-oreum-1']);
       expect(ids(const ExploreFilter(cat: CourseCat.sea)), isEmpty);
       expect(ids(const ExploreFilter(badge: BadgeFilter.pop)), isEmpty);

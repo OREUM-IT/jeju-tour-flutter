@@ -109,7 +109,9 @@ bool matchesCat(CoursePlace p, CourseCat? cat) =>
 /// filtered — the places on the map and in the list.
 List<CoursePlace> filterPlaces(List<CoursePlace> places, ExploreFilter f) {
   final ai = f.ai;
-  final aiIds = ai == null ? const <String>{} : {for (final h in ai.results) h.id};
+  final aiIds = ai == null
+      ? const <String>{}
+      : {for (final h in ai.results) h.id};
   final candidates = ai == null
       ? places
       : places
@@ -131,16 +133,24 @@ List<CoursePlace> filterPlaces(List<CoursePlace> places, ExploreFilter f) {
 List<CoursePlace> orderShown(List<CoursePlace> filtered, ExploreFilter f) {
   final ai = f.ai;
   if (ai != null) {
-    final order = {for (var i = 0; i < ai.results.length; i++) ai.results[i].id: i};
-    final indexed = [for (var i = 0; i < filtered.length; i++) (i, filtered[i])];
+    final order = {
+      for (var i = 0; i < ai.results.length; i++) ai.results[i].id: i,
+    };
+    final indexed = [
+      for (var i = 0; i < filtered.length; i++) (i, filtered[i]),
+    ];
     indexed.sort((a, b) {
-      final c = (order[a.$2.id] ?? 1000000).compareTo(order[b.$2.id] ?? 1000000);
+      final c = (order[a.$2.id] ?? 1000000).compareTo(
+        order[b.$2.id] ?? 1000000,
+      );
       return c != 0 ? c : a.$1.compareTo(b.$1);
     });
     return [for (final e in indexed) e.$2];
   }
   if (f.badge == BadgeFilter.of(CourseBadge.drama)) {
-    final indexed = [for (var i = 0; i < filtered.length; i++) (i, filtered[i])];
+    final indexed = [
+      for (var i = 0; i < filtered.length; i++) (i, filtered[i]),
+    ];
     indexed.sort((a, b) {
       final c = (a.$2.drama?.order ?? 999).compareTo(b.$2.drama?.order ?? 999);
       return c != 0 ? c : a.$1.compareTo(b.$1);

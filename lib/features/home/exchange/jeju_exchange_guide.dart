@@ -96,7 +96,9 @@ class _JejuExchangeGuideState extends State<JejuExchangeGuide> {
         const SizedBox(height: 12),
         Text(
           t('제주에서 외화를 원화로 바꾸기'),
-          style: OreumType.caption.weight(FontWeight.w600).copyWith(color: k.fg),
+          style: OreumType.caption
+              .weight(FontWeight.w600)
+              .copyWith(color: k.fg),
         ),
         const SizedBox(height: 4),
         Text(
@@ -122,17 +124,27 @@ class _JejuExchangeGuideState extends State<JejuExchangeGuide> {
               children: [
                 Text(
                   t(d.name),
-                  style: OreumType.caption.weight(FontWeight.w600).copyWith(color: k.fg),
+                  style: OreumType.caption
+                      .weight(FontWeight.w600)
+                      .copyWith(color: k.fg),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   t(d.location),
-                  style: OreumType.micro.weight(FontWeight.w500).copyWith(color: k.primary),
+                  style: OreumType.micro
+                      .weight(FontWeight.w500)
+                      .copyWith(color: k.primary),
                 ),
                 const SizedBox(height: 8),
-                Text(t(d.address), style: OreumType.micro.copyWith(color: k.fgMuted)),
+                Text(
+                  t(d.address),
+                  style: OreumType.micro.copyWith(color: k.fgMuted),
+                ),
                 const SizedBox(height: 4),
-                Text(t(d.hours), style: OreumType.micro.copyWith(color: k.fgMuted)),
+                Text(
+                  t(d.hours),
+                  style: OreumType.micro.copyWith(color: k.fgMuted),
+                ),
                 if (d.note.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -158,14 +170,22 @@ class _JejuExchangeGuideState extends State<JejuExchangeGuide> {
           Container(
             margin: const EdgeInsets.only(top: 12),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: k.fill, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(
+              color: k.fill,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Text(
-              t('위 공항 창구는 일반구역에 있습니다. 국제선 출국장·면세구역 환전소는 항공편과 출입 조건에 따라 이용이 제한됩니다.'),
+              t(
+                '위 공항 창구는 일반구역에 있습니다. 국제선 출국장·면세구역 환전소는 항공편과 출입 조건에 따라 이용이 제한됩니다.',
+              ),
               style: OreumType.micro.copyWith(color: k.fgMuted, height: 1.625),
             ),
           ),
         const SizedBox(height: 12),
-        Text(t('각 환전소의 환율과 수수료는 다릅니다. 한국은행·하나은행 표시 환율로 거래를 보장하지 않습니다.'), style: micro),
+        Text(
+          t('각 환전소의 환율과 수수료는 다릅니다. 한국은행·하나은행 표시 환율로 거래를 보장하지 않습니다.'),
+          style: micro,
+        ),
         const SizedBox(height: 4),
         Text(t('영업시간은 한국시간이며 공휴일·현장 사정에 따라 달라질 수 있습니다.'), style: micro),
         const SizedBox(height: 4),

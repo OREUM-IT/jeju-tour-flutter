@@ -42,9 +42,7 @@ String routeFactsText(JsonMap f, Translate t) {
   final trips = asIntOrNull(f['trips']);
   if (trips != null && trips != 0) {
     parts.add(
-      night
-          ? t('하루 {n}회', {'n': trips})
-          : t('평일 하루 {n}회', {'n': trips}),
+      night ? t('하루 {n}회', {'n': trips}) : t('평일 하루 {n}회', {'n': trips}),
     );
   }
   final note = asText(f['note']);
@@ -79,16 +77,16 @@ String ttText(JsonMap f, Translate t) {
   }
   final dirs = asMaps(f['dirs']);
   final gs = dirs
-      .where((x) => asBool(x['gapOfficial']) && asIntOrNull(x['minGap']) != null)
+      .where(
+        (x) => asBool(x['gapOfficial']) && asIntOrNull(x['minGap']) != null,
+      )
       .toList();
   if (gs.isEmpty || gs.length != dirs.length) return '';
   final a = gs.map((x) => asInt(x['minGap'])).reduce((x, y) => x < y ? x : y);
   final b = gs
       .map((x) => asIntOrNull(x['maxGap']) ?? asInt(x['minGap']))
       .reduce((x, y) => x > y ? x : y);
-  return a == b
-      ? t('배차 {a}분', {'a': a})
-      : t('배차 {a}~{b}분', {'a': a, 'b': b});
+  return a == b ? t('배차 {a}분', {'a': a}) : t('배차 {a}~{b}분', {'a': a, 'b': b});
 }
 
 /// routeFacts.ts ttNextText.
@@ -208,10 +206,7 @@ class _StopArrivalsState extends ConsumerState<StopArrivals> {
                 style: TextStyle(color: k.danger),
               ),
             if (d != null && arrivals.isEmpty)
-              Text(
-                t('지금 도착 예정인 버스가 없어요'),
-                style: TextStyle(color: k.fgMuted),
-              ),
+              Text(t('지금 도착 예정인 버스가 없어요'), style: TextStyle(color: k.fgMuted)),
             if (d != null)
               for (var i = 0; i < arrivals.length; i++)
                 _row(context, arrivals, i),
@@ -289,9 +284,10 @@ class _StopArrivalsState extends ConsumerState<StopArrivals> {
     final tt = firstOfRoute ? asMapOrNull(a['tt']) : null;
     final ttLine = tt == null
         ? ''
-        : [ttText(tt, t.call), ttNextText(tt, t.call)]
-              .where((s) => s.isNotEmpty)
-              .join(' · ');
+        : [
+            ttText(tt, t.call),
+            ttNextText(tt, t.call),
+          ].where((s) => s.isNotEmpty).join(' · ');
     final minutes = asIntOrNull(a['minutes']);
     final stopsAway = asIntOrNull(a['stopsAway']);
     final facts = asMapOrNull(a['facts']);
@@ -314,11 +310,15 @@ class _StopArrivalsState extends ConsumerState<StopArrivals> {
                 t('{no}번', {'no': num}),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              if (sub.isNotEmpty) Text(sub, style: TextStyle(color: k.fgSubtle)),
+              if (sub.isNotEmpty)
+                Text(sub, style: TextStyle(color: k.fgSubtle)),
               if (minutes != null)
                 Text(
                   minutes <= 1 ? t('곧 도착') : t('{n}분 후', {'n': minutes}),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: k.success),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: k.success,
+                  ),
                 ),
               if (stopsAway != null)
                 Text(
@@ -412,12 +412,7 @@ class _NearbyBusState extends ConsumerState<NearbyBus> {
           .read(apiClientProvider)
           .get(
             '/bus/nearby',
-            query: {
-              'lat': widget.lat,
-              'lon': widget.lon,
-              'r': r,
-              'limit': 3,
-            },
+            query: {'lat': widget.lat, 'lon': widget.lon, 'r': r, 'limit': 3},
           ),
     )['stops'],
   );
@@ -511,7 +506,10 @@ class _NearbyBusState extends ConsumerState<NearbyBus> {
                       children: [
                         const Spinner(size: 12),
                         const SizedBox(width: 6),
-                        Text(t('정류장을 찾는 중…'), style: TextStyle(color: k.fgSubtle)),
+                        Text(
+                          t('정류장을 찾는 중…'),
+                          style: TextStyle(color: k.fgSubtle),
+                        ),
                       ],
                     ),
                   if (_err != null)
@@ -567,9 +565,7 @@ class _NearbyBusState extends ConsumerState<NearbyBus> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              _sel == asString(s['id'])
-                                  ? t('접기')
-                                  : t('실시간 도착'),
+                              _sel == asString(s['id']) ? t('접기') : t('실시간 도착'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: k.textPrimary,
@@ -585,7 +581,9 @@ class _NearbyBusState extends ConsumerState<NearbyBus> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        t('직선거리 기준 · 정류장 위치는 국토교통부 자료(2026-11-09), 도착 예정은 제주 버스정보시스템 실시간 정보입니다'),
+                        t(
+                          '직선거리 기준 · 정류장 위치는 국토교통부 자료(2026-11-09), 도착 예정은 제주 버스정보시스템 실시간 정보입니다',
+                        ),
                         style: micro,
                       ),
                     ),

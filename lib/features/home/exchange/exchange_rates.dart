@@ -150,7 +150,8 @@ class _ExchangeRatesState extends ConsumerState<ExchangeRates>
         ? double.nan
         : convert(amount, selected.krw, selected.unit);
     final invalid = invalidAmount(amount, converted, hasRate: selected != null);
-    String name(String c) => currencyNames[c] != null ? t(currencyNames[c]!) : c;
+    String name(String c) =>
+        currencyNames[c] != null ? t(currencyNames[c]!) : c;
     final home = I18nScope.of(context).currency;
     final pref = home.pref;
     final localeCur = pref == 'auto' ? home.currencyFor(locale.code) : null;
@@ -216,11 +217,11 @@ class _ExchangeRatesState extends ConsumerState<ExchangeRates>
                 Builder(
                   builder: (_) {
                     final (code, unit) = featuredCurrencies[i];
-                    final r = rates.where((x) => x.currency == code).firstOrNull;
+                    final r = rates
+                        .where((x) => x.currency == code)
+                        .firstOrNull;
                     return Text(
-                      r == null
-                          ? '—'
-                          : krwMoney(r.krw / r.unit * unit, locale),
+                      r == null ? '—' : krwMoney(r.krw / r.unit * unit, locale),
                       semanticsLabel: r == null
                           ? t('환율이 제공되지 않는 통화입니다.')
                           : null,
@@ -262,10 +263,16 @@ class _ExchangeRatesState extends ConsumerState<ExchangeRates>
                                 value: selected?.currency ?? '',
                                 items: [
                                   for (final r in rates)
-                                    (r.currency, '${r.currency} · ${name(r.currency)}'),
+                                    (
+                                      r.currency,
+                                      '${r.currency} · ${name(r.currency)}',
+                                    ),
                                 ],
                                 onChanged: (v) => setState(
-                                  () => _selection = (locale: locale, currency: v),
+                                  () => _selection = (
+                                    locale: locale,
+                                    currency: v,
+                                  ),
                                 ),
                               ),
                             ),
@@ -297,16 +304,21 @@ class _ExchangeRatesState extends ConsumerState<ExchangeRates>
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    t(parseAmount(amount) < 0
-                        ? '0 이상의 금액을 입력하세요.'
-                        : '유효한 금액을 입력하세요.'),
+                    t(
+                      parseAmount(amount) < 0
+                          ? '0 이상의 금액을 입력하세요.'
+                          : '유효한 금액을 입력하세요.',
+                    ),
                     style: OreumType.micro.copyWith(color: k.danger),
                   ),
                 ),
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 constraints: const BoxConstraints(minHeight: 44),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: k.fill,
                   borderRadius: BorderRadius.circular(12),
@@ -372,9 +384,10 @@ class _ExchangeRatesState extends ConsumerState<ExchangeRates>
               ),
               const SizedBox(height: 4),
               Text(
-                t('앱의 가격 옆에 고른 통화의 어림값을 붙여요. 기준일 {date} 환율이며, 실제 결제 금액과 다를 수 있어요.', {
-                  'date': snapshot.basisDate,
-                }),
+                t(
+                  '앱의 가격 옆에 고른 통화의 어림값을 붙여요. 기준일 {date} 환율이며, 실제 결제 금액과 다를 수 있어요.',
+                  {'date': snapshot.basisDate},
+                ),
                 style: micro,
               ),
             ],

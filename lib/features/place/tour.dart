@@ -125,7 +125,8 @@ class TourRepository {
 
   /// Shared instance per API client.
   static final _byApi = Expando<TourRepository>();
-  static TourRepository of(ApiClient api) => _byApi[api] ??= TourRepository(api);
+  static TourRepository of(ApiClient api) =>
+      _byApi[api] ??= TourRepository(api);
 
   Future<bool> configured() => _configured ??= _api
       .get('/course/tour/status')
@@ -154,12 +155,12 @@ class TourRepository {
       if (x.error == null) _cache[key] = x;
       return x;
     } catch (e) {
-      return PlaceTour({
-        'configured': true,
-        'matched': false,
-        'lang': 'ko',
-        'error': '$e',
-      }, const [], const [], const []);
+      return PlaceTour(
+        {'configured': true, 'matched': false, 'lang': 'ko', 'error': '$e'},
+        const [],
+        const [],
+        const [],
+      );
     }
   }
 }
@@ -206,9 +207,7 @@ String? _otherTextNote(BuildContext context, PlaceTour d) {
   final other = locale != AppLocale.ko && d.lang != locale.code ? d.lang : null;
   if (other == null) return null;
   return context.t(
-    other == 'en'
-        ? '이 언어 자료가 없어 영어 자료를 보여 드려요'
-        : '이 언어 자료가 없어 한국어 원문을 보여 드려요',
+    other == 'en' ? '이 언어 자료가 없어 영어 자료를 보여 드려요' : '이 언어 자료가 없어 한국어 원문을 보여 드려요',
   );
 }
 
@@ -350,10 +349,7 @@ class _TourMoreState extends State<TourMore> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showOverview) ...[
-            TourOverview(d: d),
-            const SizedBox(height: 16),
-          ],
+          if (showOverview) ...[TourOverview(d: d), const SizedBox(height: 16)],
           if (rest.isNotEmpty) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -587,9 +583,7 @@ class _AudioItemState extends State<_AudioItem> {
                           style: OreumType.caption
                               .weight(FontWeight.w600)
                               .copyWith(
-                                color: reading
-                                    ? Colors.white
-                                    : k.primaryStrong,
+                                color: reading ? Colors.white : k.primaryStrong,
                               ),
                         ),
                       ],
@@ -737,9 +731,7 @@ class _Mp3PlayerState extends State<_Mp3Player> {
               value: frac,
               onChanged: total.inMilliseconds <= 0 || !_subs.isNotEmpty
                   ? null
-                  : (v) => widget.media
-                        .player(widget.index)
-                        .seek(total * v),
+                  : (v) => widget.media.player(widget.index).seek(total * v),
             ),
           ),
         ],

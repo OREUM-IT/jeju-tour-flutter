@@ -157,15 +157,19 @@ NiceScale niceScale(List<double> values) {
   // JS 10 ** Math.floor(Math.log10(raw)); Math.log10 is exact on powers of 10.
   final exp = _jsLog10Floor(raw);
   final power = math.pow(10, exp).toDouble();
-  final mult = [1, 2, 5, 10].firstWhere(
-    (v) => v * power >= raw,
-    orElse: () => 10,
-  );
+  final mult = [
+    1,
+    2,
+    5,
+    10,
+  ].firstWhere((v) => v * power >= raw, orElse: () => 10);
   final step = mult * power;
   final min = math.max(0.0, ((low - padding) / step).floorToDouble() * step);
   final max = ((high + padding) / step).ceilToDouble() * step;
   final n = ((max - min) / step).round() + 1;
-  return NiceScale(min, max, [for (var i = 0; i < n; i++) min + i * step], step);
+  return NiceScale(min, max, [
+    for (var i = 0; i < n; i++) min + i * step,
+  ], step);
 }
 
 int _jsLog10Floor(double raw) {
@@ -202,11 +206,7 @@ const dayMs = 86400000.0;
 /// The [days]-day window of observations ending at the basis date: valid
 /// positive points of the series with the rate's unit, last value per date,
 /// sorted by date.
-List<TrendPoint> trendPoints(
-  ExchangeSnapshot? s,
-  String currency,
-  int days,
-) {
+List<TrendPoint> trendPoints(ExchangeSnapshot? s, String currency, int days) {
   if (s == null) return const [];
   final end = dateMs(s.basisDate);
   if (!end.isFinite) return const [];

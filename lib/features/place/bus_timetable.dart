@@ -196,8 +196,9 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
       final ctx = _nextKey.currentContext;
       if (ctx == null || !_grid.hasClients) return;
       final box = ctx.findRenderObject() as RenderBox?;
-      final gridBox = _grid.position.context.storageContext.findRenderObject()
-          as RenderBox?;
+      final gridBox =
+          _grid.position.context.storageContext.findRenderObject()
+              as RenderBox?;
       if (box == null || gridBox == null) return;
       final dy =
           box.localToGlobal(Offset.zero).dy -
@@ -289,9 +290,13 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
       ],
     );
     void pickDir(int i) {
-      final prev = d != null && p.col < d.stops.length ? d.stops[p.col] : widget.stop;
+      final prev = d != null && p.col < d.stops.length
+          ? d.stops[p.col]
+          : widget.stop;
       final kk = matchStop(v.directions[i], prev);
-      setState(() => _pick = p.copyWith(dir: i, col: kk >= 0 ? kk : 0, sel: null));
+      setState(
+        () => _pick = p.copyWith(dir: i, col: kk >= 0 ? kk : 0, sel: null),
+      );
     }
 
     final dirTabs = v.directions.length > 1
@@ -335,7 +340,9 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
         ),
       );
     }
-    final col = p.col.clamp(0, d.stops.isEmpty ? 0 : d.stops.length - 1).toInt();
+    final col = p.col
+        .clamp(0, d.stops.isEmpty ? 0 : d.stops.length - 1)
+        .toInt();
     final num = p.num;
     final leaving = departuresAt(d, num, col, date: v.today.date);
     final arriving = leaving.isEmpty
@@ -343,7 +350,9 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
         : const <TtDeparture>[];
     final arrivals = leaving.isEmpty && arriving.isNotEmpty;
     final all = arrivals ? arriving : leaving;
-    final next = arrivals ? const <TtDeparture>[] : nextDepartures(d, num, col, today, 3);
+    final next = arrivals
+        ? const <TtDeparture>[]
+        : nextDepartures(d, num, col, today, 3);
     final nextSet = {for (final x in next) x.trip};
     final nums = v.nums.where((n) => tripsFor(d, n).isNotEmpty).toList();
     final official = officialFor(d.info, num);
@@ -367,7 +376,9 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
         (x.flags ?? const []).map((f) => _mark[f] ?? '').join() +
         (x.to != null && !arrivals ? '‡' : '');
     final used = {for (final x in all) ...?x.flags};
-    final trip = p.sel != null && p.sel! < d.trips.length ? d.trips[p.sel!] : null;
+    final trip = p.sel != null && p.sel! < d.trips.length
+        ? d.trips[p.sel!]
+        : null;
     final stopName = col < d.stops.length ? d.stops[col] : '';
     final label = widget.at != null
         ? t('{date} {time} 이후 다음 차', {
@@ -418,7 +429,10 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
             const SizedBox(height: 8),
             Row(
               children: [
-                Text(t('정류장'), style: OreumType.caption.copyWith(color: k.fgSubtle)),
+                Text(
+                  t('정류장'),
+                  style: OreumType.caption.copyWith(color: k.fgSubtle),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: OreumSelect<int>(
@@ -478,8 +492,12 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
             Semantics(
               container: true,
               label: arrivals
-                  ? t('{stop} 도착 시각', {'stop': withTranslation(t.call, stopName)})
-                  : t('{stop} 지나는 시각', {'stop': withTranslation(t.call, stopName)}),
+                  ? t('{stop} 도착 시각', {
+                      'stop': withTranslation(t.call, stopName),
+                    })
+                  : t('{stop} 지나는 시각', {
+                      'stop': withTranslation(t.call, stopName),
+                    }),
               child: Container(
                 constraints: const BoxConstraints(maxHeight: 288),
                 decoration: BoxDecoration(
@@ -488,7 +506,10 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
                 ),
                 child: SingleChildScrollView(
                   controller: _grid,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -535,7 +556,10 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
                                           today.date,
                                           today.dayType,
                                         );
-                                        final past = isPast(x.min, today.nowMin);
+                                        final past = isPast(
+                                          x.min,
+                                          today.nowMin,
+                                        );
                                         final isNext = nextSet.contains(x.trip);
                                         final color = isNext
                                             ? k.success
@@ -559,7 +583,9 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
                                           ),
                                           toggled: p.sel == x.trip,
                                           semanticLabel: text,
-                                          borderRadius: BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
                                           builder: (_, _) => Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 2,
@@ -621,7 +647,10 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
             if (trip != null)
               Container(
                 margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: k.fill,
                   borderRadius: BorderRadius.circular(8),
@@ -677,7 +706,10 @@ class _BusTimetableState extends ConsumerState<BusTimetable>
                   minHeight: 20,
                   style: OreumType.micro.weight(FontWeight.w400),
                 ),
-                Text(' (${t('{date} 받음', {'date': v.generated})})', style: micro),
+                Text(
+                  ' (${t('{date} 받음', {'date': v.generated})})',
+                  style: micro,
+                ),
               ],
             ),
           ],

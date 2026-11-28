@@ -226,7 +226,9 @@ class _UdoFerryCardState extends State<UdoFerryCard> {
             children: [
               Text(
                 t('성산–우도 배편'),
-                style: OreumType.body.weight(FontWeight.w700).copyWith(color: k.fg),
+                style: OreumType.body
+                    .weight(FontWeight.w700)
+                    .copyWith(color: k.fg),
               ),
               const SizedBox(height: 4),
               Text(
@@ -436,10 +438,7 @@ const _groups = <(String, Map<FerryIsland, String>)>[
       FerryIsland.chuja: '추자도 출발',
     },
   ),
-  (
-    'via',
-    {FerryIsland.chuja: '추자도를 거쳐 제주로 오는 배 (출항지 출발 시각)'},
-  ),
+  ('via', {FerryIsland.chuja: '추자도를 거쳐 제주로 오는 배 (출항지 출발 시각)'}),
 ];
 
 /// 가파도 · 마라도 · 추자도 배편.
@@ -495,7 +494,9 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
   Future<void> _lookup() async {
     final request = ++_seq;
     final key = _key;
-    setState(() => _state = (key: key, loading: true, error: false, data: null));
+    setState(
+      () => _state = (key: key, loading: true, error: false, data: null),
+    );
     try {
       final data = await ref
           .read(apiClientProvider)
@@ -609,7 +610,9 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
             children: [
               Text(
                 t(info.title),
-                style: OreumType.body.weight(FontWeight.w700).copyWith(color: k.fg),
+                style: OreumType.body
+                    .weight(FontWeight.w700)
+                    .copyWith(color: k.fg),
               ),
               if (widget.islands.length > 1) ...[
                 const SizedBox(height: 8),

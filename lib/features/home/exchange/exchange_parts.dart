@@ -134,8 +134,7 @@ class PressGroup<T> extends StatelessWidget {
     );
   }
 
-  static Widget _wrap(bool small, Widget w) =>
-      small ? w : Expanded(child: w);
+  static Widget _wrap(bool small, Widget w) => small ? w : Expanded(child: w);
 }
 
 /// Bordered field look (rounded-lg border-line bg-surface).
@@ -180,7 +179,11 @@ class SmallSelect<T> extends StatelessWidget {
               for (final (v, label) in items)
                 DropdownMenuItem<T>(
                   value: v,
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
             onChanged: (v) {
@@ -212,16 +215,18 @@ class AmountField extends StatelessWidget {
     final k = context.tokens;
     return Container(
       constraints: const BoxConstraints(minHeight: 40),
-      decoration: fieldBox(k).copyWith(
-        border: Border.all(color: invalid ? k.danger : k.line),
-      ),
+      decoration: fieldBox(
+        k,
+      ).copyWith(border: Border.all(color: invalid ? k.danger : k.line)),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       alignment: Alignment.centerLeft,
       child: TextField(
         controller: controller,
         onChanged: onChanged,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-eE]'))],
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-eE]')),
+        ],
         style: OreumType.caption.copyWith(
           color: k.fg,
           fontFeatures: const [FontFeature.tabularFigures()],

@@ -87,10 +87,7 @@ class TtDirection {
     if (w.length == 2) {
       final a = asList(w[0]), b = asList(w[1]);
       if (a.length == 2 && b.length == 2) {
-        winter = (
-          (asInt(a[0]), asInt(a[1])),
-          (asInt(b[0]), asInt(b[1])),
-        );
+        winter = ((asInt(a[0]), asInt(a[1])), (asInt(b[0]), asInt(b[1])));
       }
     }
     return TtDirection(
@@ -104,7 +101,9 @@ class TtDirection {
               for (final r in asMaps(m['rules']))
                 TtRule(
                   asInt(r['stop']),
-                  asList(r['days']).whereType<num>().map((n) => n.round()).toList(),
+                  asList(
+                    r['days'],
+                  ).whereType<num>().map((n) => n.round()).toList(),
                   asString(r['text']),
                 ),
             ]
@@ -246,7 +245,8 @@ String officialFor(String info, String? num) {
 
 bool inWinter(((int, int), (int, int))? w, String date) {
   if (w == null) return false;
-  final md = int.parse(date.substring(5, 7)) * 100 + int.parse(date.substring(8, 10));
+  final md =
+      int.parse(date.substring(5, 7)) * 100 + int.parse(date.substring(8, 10));
   final from = w.$1.$1 * 100 + w.$1.$2, to = w.$2.$1 * 100 + w.$2.$2;
   return from <= to ? md >= from && md <= to : md >= from || md <= to;
 }
@@ -375,8 +375,7 @@ int effMin(int min, int nowMin) =>
     nowMin < 180 && min >= 1440 ? min - 1440 : min;
 
 bool isPast(int min, int nowMin) =>
-    effMin(min, nowMin) < nowMin ||
-    (nowMin < 180 && min >= 1200 && min < 1440);
+    effMin(min, nowMin) < nowMin || (nowMin < 180 && min >= 1200 && min < 1440);
 
 List<TtDeparture> nextDepartures(
   TtDirection d,
@@ -387,9 +386,13 @@ List<TtDeparture> nextDepartures(
   int? alightCol,
 ]) {
   final now = today.nowMin;
-  final xs = departuresAt(d, num, col, today: today, alightCol: alightCol)
-      .where((x) => !isPast(x.min, now))
-      .toList();
+  final xs = departuresAt(
+    d,
+    num,
+    col,
+    today: today,
+    alightCol: alightCol,
+  ).where((x) => !isPast(x.min, now)).toList();
   _stableSort(xs, (a, b) => effMin(a.min, now).compareTo(effMin(b.min, now)));
   return xs.take(limit).toList();
 }
@@ -405,7 +408,11 @@ class TtClock {
 TtClock ttClock(TtToday today, int receivedAt) {
   final ms = today.ms;
   if (ms == null) return TtClock(today.nowMin, receivedAt, 0);
-  return TtClock(today.nowMin, ms - ((ms % 60000) + 60000) % 60000, ms - receivedAt);
+  return TtClock(
+    today.nowMin,
+    ms - ((ms % 60000) + 60000) % 60000,
+    ms - receivedAt,
+  );
 }
 
 /// clockMin — never below the minute the server gave.
@@ -433,13 +440,17 @@ class TtPick {
   final int col;
   final String? num;
   final int? sel;
-  TtPick copyWith({int? dir, int? col, Object? num = _keep, Object? sel = _keep}) =>
-      TtPick(
-        dir: dir ?? this.dir,
-        col: col ?? this.col,
-        num: identical(num, _keep) ? this.num : num as String?,
-        sel: identical(sel, _keep) ? this.sel : sel as int?,
-      );
+  TtPick copyWith({
+    int? dir,
+    int? col,
+    Object? num = _keep,
+    Object? sel = _keep,
+  }) => TtPick(
+    dir: dir ?? this.dir,
+    col: col ?? this.col,
+    num: identical(num, _keep) ? this.num : num as String?,
+    sel: identical(sel, _keep) ? this.sel : sel as int?,
+  );
   @override
   bool operator ==(Object other) =>
       other is TtPick &&
@@ -470,8 +481,8 @@ TtPick keepPick(TtView prev, TtView next, TtPick p) {
       ? prev.directions[p.dir]
       : null;
   if (od == null || next.empty) return first;
-  final dir = p.dir < next.directions.length &&
-          next.directions[p.dir].title == od.title
+  final dir =
+      p.dir < next.directions.length && next.directions[p.dir].title == od.title
       ? p.dir
       : next.directions.indexWhere((x) => x.title == od.title);
   if (dir < 0) return first;
@@ -486,8 +497,11 @@ TtPick keepPick(TtView prev, TtView next, TtPick p) {
   final ot = p.sel != null && found >= 0 && p.sel! < od.trips.length
       ? od.trips[p.sel!]
       : null;
-  final nt = p.sel != null && p.sel! < nd.trips.length ? nd.trips[p.sel!] : null;
-  final sel = ot != null &&
+  final nt = p.sel != null && p.sel! < nd.trips.length
+      ? nd.trips[p.sel!]
+      : null;
+  final sel =
+      ot != null &&
           nt != null &&
           ot.no == nt.no &&
           ot.t.join(',') == nt.t.join(',')
@@ -503,7 +517,11 @@ TtPick keepPick(TtView prev, TtView next, TtPick p) {
 
 /// normStop — '제주시청(광양방면)' → '제주시청' etc.
 String normStop(Object? s) {
-  var x = (s is String ? s : s == null ? '' : '$s');
+  var x = (s is String
+      ? s
+      : s == null
+      ? ''
+      : '$s');
   if (x.length > 80) x = x.substring(0, 80);
   return x
       .replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]|（[^）]*）'), '')
@@ -536,10 +554,16 @@ double nameScore(String a, String b) {
 List<int> matchStops(TtDirection d, Object? name) {
   if (name == null || (name is String && name.isEmpty)) return const [];
   final sc = [
-    for (var k = 0; k < d.stops.length; k++) (k, nameScore(d.stops[k], '$name')),
+    for (var k = 0; k < d.stops.length; k++)
+      (k, nameScore(d.stops[k], '$name')),
   ];
   final best = sc.fold<double>(0, (m, x) => math.max(m, x.$2));
-  return best >= 0.9 ? [for (final x in sc) if (x.$2 == best) x.$1] : const [];
+  return best >= 0.9
+      ? [
+          for (final x in sc)
+            if (x.$2 == best) x.$1,
+        ]
+      : const [];
 }
 
 int matchStop(TtDirection d, Object? name) {

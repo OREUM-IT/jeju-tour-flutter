@@ -14,7 +14,11 @@ http.Response _ok(Object? data) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Map<String, Object?> _theme(String id, int revision, {List<String> ids = const ['cur-1']}) => {
+Map<String, Object?> _theme(
+  String id,
+  int revision, {
+  List<String> ids = const ['cur-1'],
+}) => {
   'id': id,
   'name': '바다 하루',
   'description': '',
@@ -30,7 +34,9 @@ void main() {
   late List<http.Request> seen;
   late String? owner;
 
-  CustomThemesStore store(Future<http.Response> Function(http.Request r) handler) {
+  CustomThemesStore store(
+    Future<http.Response> Function(http.Request r) handler,
+  ) {
     seen = [];
     owner = 'user-1';
     return CustomThemesStore(
@@ -57,7 +63,12 @@ void main() {
   );
 
   test('GET lists the member themes with the Bearer header', () async {
-    final s = store((r) async => _ok([_theme('t1', 1), {'bad': true}]));
+    final s = store(
+      (r) async => _ok([
+        _theme('t1', 1),
+        {'bad': true},
+      ]),
+    );
     await s.reload();
     expect(seen.single.method, 'GET');
     expect(seen.single.url.path, '/api/course/themes');
@@ -99,7 +110,9 @@ void main() {
   });
 
   test('DELETE sends the revision and removes the theme', () async {
-    final s = store((r) async => r.method == 'GET' ? _ok([_theme('t1', 2)]) : _ok(null));
+    final s = store(
+      (r) async => r.method == 'GET' ? _ok([_theme('t1', 2)]) : _ok(null),
+    );
     await s.reload();
     await s.remove(s.state.themes.single);
     final del = seen.last;
@@ -134,7 +147,12 @@ void main() {
     final s = store((r) async => _ok(null));
     await expectLater(
       s.save(
-        const CustomThemeInput(name: ' ', description: '', icon: CourseCat.sea, placeIds: ['x']),
+        const CustomThemeInput(
+          name: ' ',
+          description: '',
+          icon: CourseCat.sea,
+          placeIds: ['x'],
+        ),
         't',
       ),
       throwsA(isA<CustomThemeError>()),

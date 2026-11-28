@@ -371,7 +371,13 @@ class _PublicPlaceFactsState extends ConsumerState<PublicPlaceFacts> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            t(isFood ? '메뉴·영업 안내' : isStay ? '체크인·숙박 안내' : '시설·이용 안내'),
+            t(
+              isFood
+                  ? '메뉴·영업 안내'
+                  : isStay
+                  ? '체크인·숙박 안내'
+                  : '시설·이용 안내',
+            ),
             style: label.copyWith(fontWeight: FontWeight.w700),
           ),
           if (isFood) ...[
@@ -386,13 +392,13 @@ class _PublicPlaceFactsState extends ConsumerState<PublicPlaceFacts> {
                   TextSpan(
                     text:
                         (p.hours != null
-                            ? translatePublicText(t.call, p.hours!)
-                            : '')
-                        .ifEmpty(
-                          summary.any((f) => f.label.contains('영업시간'))
-                              ? t('자료 기준 영업시간은 아래에서 확인하세요.')
-                              : t('영업시간 정보가 없습니다. 방문 전 매장에 확인하세요.'),
-                        ),
+                                ? translatePublicText(t.call, p.hours!)
+                                : '')
+                            .ifEmpty(
+                              summary.any((f) => f.label.contains('영업시간'))
+                                  ? t('자료 기준 영업시간은 아래에서 확인하세요.')
+                                  : t('영업시간 정보가 없습니다. 방문 전 매장에 확인하세요.'),
+                            ),
                   ),
                 ],
               ),
@@ -459,7 +465,10 @@ class _PublicPlaceFactsState extends ConsumerState<PublicPlaceFacts> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(translatePublicText(t.call, f.value), style: label),
+                          Text(
+                            translatePublicText(t.call, f.value),
+                            style: label,
+                          ),
                           Text('${t('자료 기준')}: ${f.asOf}', style: micro),
                         ],
                       ),
@@ -476,11 +485,14 @@ class _PublicPlaceFactsState extends ConsumerState<PublicPlaceFacts> {
               onTap: () => setState(() => _nearbyOpen = !_nearbyOpen),
               children: [
                 Text(
-                  t('직선거리 기준 주변 시설입니다. 주차 면수는 빈자리가 아니며, 결빙 자료는 현재 도로 통제가 아닙니다.'),
+                  t(
+                    '직선거리 기준 주변 시설입니다. 주차 면수는 빈자리가 아니며, 결빙 자료는 현재 도로 통제가 아닙니다.',
+                  ),
                   style: micro,
                 ),
                 const SizedBox(height: 8),
-                for (final x in nearby) PublicRecordView(r: x, sources: r.sources),
+                for (final x in nearby)
+                  PublicRecordView(r: x, sources: r.sources),
               ],
             ),
           if (records.isNotEmpty)
@@ -667,7 +679,8 @@ HubBeach? beachFor(CoursePlace p) {
 ({String text, String url})? marketNotice(String name) => switch (name) {
   '대정오일시장' => (
     text: '대정오일장은 31일에 열고, 그 다음 달 1일은 쉽니다.',
-    url: 'https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000012266',
+    url:
+        'https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000012266',
   ),
   '성산오일시장' => (
     text: '성산오일시장은 운영 재확인이 필요해 장날 추천에서 제외했습니다.',
@@ -770,10 +783,7 @@ class HubPlaceFacts extends StatelessWidget {
               ],
             ),
           const SizedBox(height: 4),
-          Text(
-            t('과거 공공자료입니다. 현재 운영·개방 여부와 주차 여유는 방문 전 확인하세요.'),
-            style: micro,
-          ),
+          Text(t('과거 공공자료입니다. 현재 운영·개방 여부와 주차 여유는 방문 전 확인하세요.'), style: micro),
         ],
       ),
     );

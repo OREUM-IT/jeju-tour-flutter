@@ -10,7 +10,10 @@ import 'harness.dart';
 int kst(String s) => DateTime.parse('$s+09:00').millisecondsSinceEpoch;
 
 Map<String, Object?> serverToday(int ms) {
-  final k = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).add(const Duration(hours: 9));
+  final k = DateTime.fromMillisecondsSinceEpoch(
+    ms,
+    isUtc: true,
+  ).add(const Duration(hours: 9));
   final date =
       '${k.year}-${k.month.toString().padLeft(2, '0')}-${k.day.toString().padLeft(2, '0')}';
   final wd = k.weekday % 7;
@@ -86,7 +89,13 @@ Map<String, Object?> view(Map<String, Object?> today) => {
 
 String nextLabel(TtView v, TtPick p, TtToday today) {
   final d = v.directions[p.dir];
-  return nextDepartures(d, p.num, p.col, today, 3).map((x) => hhmm(x.min)).join(' · ');
+  return nextDepartures(
+    d,
+    p.num,
+    p.col,
+    today,
+    3,
+  ).map((x) => hhmm(x.min)).join(' · ');
 }
 
 void main() {
@@ -150,7 +159,10 @@ void main() {
     final v = TtView.fromJson(view(serverToday(kst('2026-11-18T12:00:00'))));
     final d = v.directions[1];
     expect(departuresAt(d, null, 3, date: v.today.date), isEmpty);
-    expect(departuresAt(d, null, 3, arrivals: true, date: v.today.date), isNotEmpty);
+    expect(
+      departuresAt(d, null, 3, arrivals: true, date: v.today.date),
+      isNotEmpty,
+    );
   });
 
   test('stop names and official info', () {
@@ -167,34 +179,35 @@ void main() {
     expect(effMin(1460, 30), 20);
   });
 
-  testWidgets('BusTimetable counts the server clock and refetches once at midnight', (
-    tester,
-  ) async {
-    var deviceNow = kst('2026-11-20T23:59:00');
-    final api = FakeApi({
-      '/bus/timetable': (_) => view(serverToday(deviceNow)),
-    });
-    setView(tester, 360);
-    await pumpWithProviders(
-      tester,
-      api: api,
-      child: SingleChildScrollView(
-        child: BusTimetable(no: '281', stop: '제주시청', now: () => deviceNow),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('오늘(평일) 23:59 이후 다음 차'), findsOneWidget);
-    expect(api.count('/bus/timetable'), 1);
-    deviceNow += 61000; // 00:00:01
-    await tester.pump(ttTick);
-    await tester.pumpAndSettle();
-    expect(api.count('/bus/timetable'), 2);
-    expect(find.textContaining('오늘(토·공휴일) 00:00 이후 다음 차'), findsOneWidget);
-    deviceNow += 300000;
-    await tester.pump(ttTick);
-    await tester.pump(ttTick);
-    expect(api.count('/bus/timetable'), 2);
-    expectNoOverflow(tester);
-    await unpump(tester);
-  });
+  testWidgets(
+    'BusTimetable counts the server clock and refetches once at midnight',
+    (tester) async {
+      var deviceNow = kst('2026-11-20T23:59:00');
+      final api = FakeApi({
+        '/bus/timetable': (_) => view(serverToday(deviceNow)),
+      });
+      setView(tester, 360);
+      await pumpWithProviders(
+        tester,
+        api: api,
+        child: SingleChildScrollView(
+          child: BusTimetable(no: '281', stop: '제주시청', now: () => deviceNow),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('오늘(평일) 23:59 이후 다음 차'), findsOneWidget);
+      expect(api.count('/bus/timetable'), 1);
+      deviceNow += 61000; // 00:00:01
+      await tester.pump(ttTick);
+      await tester.pumpAndSettle();
+      expect(api.count('/bus/timetable'), 2);
+      expect(find.textContaining('오늘(토·공휴일) 00:00 이후 다음 차'), findsOneWidget);
+      deviceNow += 300000;
+      await tester.pump(ttTick);
+      await tester.pump(ttTick);
+      expect(api.count('/bus/timetable'), 2);
+      expectNoOverflow(tester);
+      await unpump(tester);
+    },
+  );
 }

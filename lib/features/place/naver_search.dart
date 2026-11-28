@@ -34,7 +34,9 @@ Future<bool> naverSearchConfigured(ApiClient api) => _status ??= api
 /// safeLink — http(s) only.
 String? safeLink(String value) {
   final u = Uri.tryParse(value);
-  return u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty
+  return u != null &&
+          (u.scheme == 'https' || u.scheme == 'http') &&
+          u.host.isNotEmpty
       ? u.toString()
       : null;
 }
@@ -97,15 +99,17 @@ class _NaverPlaceSearchState extends ConsumerState<NaverPlaceSearch> {
       _items = null;
     });
     try {
-      final data = await ref
-          .read(apiClientProvider)
-          .post('/naver-search', {'query': _query.text}, cancel: cancel);
+      final data = await ref.read(apiClientProvider).post('/naver-search', {
+        'query': _query.text,
+      }, cancel: cancel);
       if (!cancel.isCancelled && mounted) {
         setState(() => _items = asMaps(asMap(data)['items']));
       }
     } catch (e) {
       if (!cancel.isCancelled && mounted) {
-        setState(() => _error = e is ApiException ? e.message : '네이버 검색에 연결하지 못했습니다.');
+        setState(
+          () => _error = e is ApiException ? e.message : '네이버 검색에 연결하지 못했습니다.',
+        );
       }
     } finally {
       if (identical(_cancel, cancel)) {
@@ -260,8 +264,14 @@ class _NaverPlaceSearchState extends ConsumerState<NaverPlaceSearch> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text.rich(
-                                TextSpan(children: searchSpans(asString(item['title']))),
-                                style: label.copyWith(fontWeight: FontWeight.w600),
+                                TextSpan(
+                                  children: searchSpans(
+                                    asString(item['title']),
+                                  ),
+                                ),
+                                style: label.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               Text(asString(item['category']), style: label),
                               Bilingual(
@@ -278,14 +288,17 @@ class _NaverPlaceSearchState extends ConsumerState<NaverPlaceSearch> {
                                   ),
                                   style: label,
                                 ),
-                              if (safeLink(asString(item['link'])) case final url?)
+                              if (safeLink(asString(item['link']))
+                                  case final url?)
                                 SheetLink(
                                   label: '${t('검색 결과 원본 보기')} ↗',
                                   url: url,
                                   external: false,
                                   underline: true,
                                   minHeight: 44,
-                                  style: OreumType.label.weight(FontWeight.w400),
+                                  style: OreumType.label.weight(
+                                    FontWeight.w400,
+                                  ),
                                 ),
                             ],
                           ),

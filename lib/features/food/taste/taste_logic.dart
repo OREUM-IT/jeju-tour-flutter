@@ -86,9 +86,7 @@ class TasteChatReply {
     final m = asMap(json);
     return TasteChatReply(
       reply: asString(m['reply']),
-      cards: [
-        for (final c in asList(m['cards'])) ?TasteChatCard.tryParse(c),
-      ],
+      cards: [for (final c in asList(m['cards'])) ?TasteChatCard.tryParse(c)],
       engine: asString(m['engine'], 'none'),
       fallback: asText(m['fallback']),
     );
@@ -144,7 +142,8 @@ final _tableRow = RegExp(r'^\s*\|.*\|\s*$');
 final _ruleChars = RegExp(r'^[\s:|-]+$');
 
 /// 표의 구분 줄(|---|:--|).
-bool isTableRule(String line) => _ruleChars.hasMatch(line) && line.contains('--');
+bool isTableRule(String line) =>
+    _ruleChars.hasMatch(line) && line.contains('--');
 
 List<String> tableCells(String row) => row
     .trim()
@@ -293,10 +292,7 @@ const tasteUi = <TasteTheme, TasteThemeUi>{
         '부모님과 함께 갈 갈치조림 맛집 알려 줘',
         '공항 근처에서 아침 식사하기 좋은 곳',
       ]),
-      TasteExamples('소개 · 리뷰로 찾기', [
-        '성시경이 소개한 곳 알려 줘',
-        '양이 많다는 리뷰가 많은 흑돼지집',
-      ]),
+      TasteExamples('소개 · 리뷰로 찾기', ['성시경이 소개한 곳 알려 줘', '양이 많다는 리뷰가 많은 흑돼지집']),
     ],
     leadLabel: '대표 메뉴',
     empty: '자료에서 맞는 곳을 찾지 못했어요. 음식 이름이나 지역을 넣어 다시 말해 주세요.',

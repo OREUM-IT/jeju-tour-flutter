@@ -75,9 +75,8 @@ class _DramaPanelState extends State<DramaPanel> {
     final t = context.translator;
     final locale = t.locale;
     final theme = widget.theme;
-    final scenes =
-        widget.places.where((p) => p.drama?.scene != null).toList()
-          ..sort((a, b) => a.drama!.order.compareTo(b.drama!.order));
+    final scenes = widget.places.where((p) => p.drama?.scene != null).toList()
+      ..sort((a, b) => a.drama!.order.compareTo(b.drama!.order));
     final works = [
       for (final w in asMaps(theme?['works']))
         (w: w, list: scenes.where((p) => p.drama!.work == w['key']).toList()),
@@ -89,10 +88,7 @@ class _DramaPanelState extends State<DramaPanel> {
         if (theme != null) ...[
           Kicker(pickText(theme['label'], locale)),
           const SizedBox(height: 4),
-          Text(
-            pickText(theme['title'], locale),
-            style: UiText.sectionTitle(k),
-          ),
+          Text(pickText(theme['title'], locale), style: UiText.sectionTitle(k)),
           const SizedBox(height: 6),
           Text(
             pickText(theme['body'], locale),
@@ -207,59 +203,67 @@ class _DramaPanelState extends State<DramaPanel> {
     final d = p.drama!;
     final on = widget.inCourse(p.id);
     final playing = _playing == p.id;
-    final firstClip = d.clips != null && d.clips!.isNotEmpty ? d.clips!.first : null;
+    final firstClip = d.clips != null && d.clips!.isNotEmpty
+        ? d.clips!.first
+        : null;
     final thumb = firstClip != null ? clipThumb(firstClip.id) : d.img;
-    Widget small(String label, String icon, bool filled, VoidCallback onTap, {bool? pressed, String? semantic}) =>
-        Pressable(
-          onTap: onTap,
-          toggled: pressed,
-          semanticLabel: semantic,
+    Widget small(
+      String label,
+      String icon,
+      bool filled,
+      VoidCallback onTap, {
+      bool? pressed,
+      String? semantic,
+    }) => Pressable(
+      onTap: onTap,
+      toggled: pressed,
+      semanticLabel: semantic,
+      borderRadius: BorderRadius.circular(12),
+      builder: (_, s) => Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: filled
+              ? k.primary
+              : (icon == 'play'
+                    ? (s.hovered ? k.line : k.fill)
+                    : k.primaryWeak),
           borderRadius: BorderRadius.circular(12),
-          builder: (_, s) => Container(
-            constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            OreumIcon(
+              icon,
+              size: 14,
+              strokeWidth: 2.4,
               color: filled
-                  ? k.primary
-                  : (icon == 'play'
-                        ? (s.hovered ? k.line : k.fill)
-                        : k.primaryWeak),
-              borderRadius: BorderRadius.circular(12),
+                  ? Colors.white
+                  : icon == 'play'
+                  ? k.fg
+                  : k.primaryStrong,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                OreumIcon(
-                  icon,
-                  size: 14,
-                  strokeWidth: 2.4,
-                  color: filled
-                      ? Colors.white
-                      : icon == 'play'
-                      ? k.fg
-                      : k.primaryStrong,
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: OreumType.caption
-                        .weight(FontWeight.w600)
-                        .copyWith(
-                          color: filled
-                              ? Colors.white
-                              : icon == 'play'
-                              ? k.fg
-                              : k.primaryStrong,
-                        ),
-                  ),
-                ),
-              ],
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: OreumType.caption
+                    .weight(FontWeight.w600)
+                    .copyWith(
+                      color: filled
+                          ? Colors.white
+                          : icon == 'play'
+                          ? k.fg
+                          : k.primaryStrong,
+                    ),
+              ),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -359,7 +363,9 @@ class _DramaPanelState extends State<DramaPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Kicker(
-                  t('장면 {n}', {'n': (d.scene ?? '').replaceAll(RegExp(r'\D'), '')}),
+                  t('장면 {n}', {
+                    'n': (d.scene ?? '').replaceAll(RegExp(r'\D'), ''),
+                  }),
                 ),
                 const SizedBox(height: 2),
                 Text(

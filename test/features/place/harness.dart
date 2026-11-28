@@ -37,7 +37,10 @@ class FakeApi {
     final path = request.url.path.replaceFirst('/api', '');
     if (!routes.containsKey(path)) {
       return http.Response(
-        jsonEncode({'success': false, 'message': 'Optional service unavailable'}),
+        jsonEncode({
+          'success': false,
+          'message': 'Optional service unavailable',
+        }),
         503,
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
@@ -56,7 +59,11 @@ class FakeApi {
 /// A fixed Jeju clock (no timers).
 class FixedClock extends KstClock {
   FixedClock(DateTime at)
-    : super(clock: () => at, tick: const Duration(days: 1), observeLifecycle: false);
+    : super(
+        clock: () => at,
+        tick: const Duration(days: 1),
+        observeLifecycle: false,
+      );
 }
 
 class FakeSpeech implements SpeechEngine {
@@ -66,7 +73,8 @@ class FakeSpeech implements SpeechEngine {
   @override
   Future<bool> available(String lang) async => canSpeak;
   @override
-  Future<void> speak(List<String> parts, String lang) async => spoken.add(parts);
+  Future<void> speak(List<String> parts, String lang) async =>
+      spoken.add(parts);
   @override
   Future<void> stop() async => stops++;
 }
@@ -147,7 +155,9 @@ Future<ProviderContainer> pumpWithProviders(
 /// Lets real async work (compute isolates for big JSON) finish, then pumps.
 Future<void> settle(WidgetTester tester, {int rounds = 4}) async {
   for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
     await tester.pump(const Duration(milliseconds: 100));
   }
 }

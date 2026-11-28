@@ -62,10 +62,7 @@ Map<String, Object?> weatherData() {
   final zones = Map<String, Object?>.from(w['zones']! as Map);
   // KMA short-range values for the 성산 zone today.
   final e = Map<String, Object?>.from(zones['E']! as Map);
-  e['2026-11-24'] = {
-    ...(e['2026-11-24']! as Map),
-    'src': 'kma+open-meteo',
-  };
+  e['2026-11-24'] = {...(e['2026-11-24']! as Map), 'src': 'kma+open-meteo'};
   zones['E'] = e;
   w['zones'] = zones;
   return w;
@@ -180,7 +177,11 @@ void main() {
   testWidgets('closing the sheet stops speech and audio', (tester) async {
     await openSheet(tester, 'cur-16');
     final read = find.text('읽어 주기');
-    await tester.scrollUntilVisible(read, 300, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      read,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(read);
     await tester.pump(const Duration(milliseconds: 50));
     expect(speech.spoken, isNotEmpty);
@@ -205,7 +206,11 @@ void main() {
     expect(find.text('가파도 배편'), findsWidgets);
     expect(api.count('/course/transport/island-ferry'), 0);
     final btn = find.text('이 날짜 운항 스케줄 조회');
-    await tester.scrollUntilVisible(btn, 300, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      btn,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(btn);
     await tester.pump(const Duration(milliseconds: 200));
     expect(api.count('/course/transport/island-ferry'), 1);

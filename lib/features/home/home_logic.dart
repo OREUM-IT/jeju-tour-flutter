@@ -92,18 +92,19 @@ class ZoneCourse {
 /// The best [z.n] auto places of a zone course by score, before
 /// nearestOrder (Array.prototype.sort is stable: ties keep input order).
 List<CoursePlace> zoneCoursePicks(List<CoursePlace> places, ZoneCourseDef z) {
-  final pool = <(int, CoursePlace)>[
-    for (var i = 0; i < places.length; i++)
-      if (places[i].auto &&
-          places[i].cat != CourseCat.stay &&
-          places[i].cat != CourseCat.food &&
-          places[i].cat != CourseCat.cafe &&
-          z.zones.contains(places[i].zone))
-        (i, places[i]),
-  ]..sort((a, b) {
-      final c = placeScore(a.$2).compareTo(placeScore(b.$2));
-      return c != 0 ? c : a.$1.compareTo(b.$1);
-    });
+  final pool =
+      <(int, CoursePlace)>[
+        for (var i = 0; i < places.length; i++)
+          if (places[i].auto &&
+              places[i].cat != CourseCat.stay &&
+              places[i].cat != CourseCat.food &&
+              places[i].cat != CourseCat.cafe &&
+              z.zones.contains(places[i].zone))
+            (i, places[i]),
+      ]..sort((a, b) {
+        final c = placeScore(a.$2).compareTo(placeScore(b.$2));
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
   return pool.take(z.n).map((e) => e.$2).toList();
 }
 

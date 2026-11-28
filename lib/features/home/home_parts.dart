@@ -68,7 +68,9 @@ class ThemeTile extends StatelessWidget {
         padding: EdgeInsets.all(sm ? 16 : 12),
         decoration: BoxDecoration(
           color: strong
-              ? (s.hovered ? Color.lerp(k.primaryWeak, k.fg, .03) : k.primaryWeak)
+              ? (s.hovered
+                    ? Color.lerp(k.primaryWeak, k.fg, .03)
+                    : k.primaryWeak)
               : (s.hovered ? k.fillWeak : k.surface),
           borderRadius: BorderRadius.circular(16),
           border: strong ? null : Border.all(color: k.line),
@@ -384,7 +386,9 @@ class WrapTag extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: OreumType.micro.weight(FontWeight.w500).copyWith(color: k.fgMuted),
+        style: OreumType.micro
+            .weight(FontWeight.w500)
+            .copyWith(color: k.fgMuted),
       ),
     );
   }

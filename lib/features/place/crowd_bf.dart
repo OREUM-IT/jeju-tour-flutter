@@ -151,8 +151,7 @@ class CrowdSection extends ConsumerWidget {
                                   : .8,
                               child: Container(
                                 height:
-                                    days[i].rate.clamp(6, 100).toDouble() *
-                                    .56,
+                                    days[i].rate.clamp(6, 100).toDouble() * .56,
                                 decoration: BoxDecoration(
                                   color: bar(days[i].rate),
                                   borderRadius: const BorderRadius.vertical(
@@ -359,9 +358,7 @@ class _BfSectionState extends ConsumerState<BfSection> {
                             '${_bfIcon[asInt(p['a'])] ?? '·'} ${translatePublicText(t.call, asString(p['n']))}${asText(p['d']) != null ? ' — ${translatePublicText(t.call, asString(p['d']))}' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: OreumType.caption.copyWith(
-                              color: k.fgMuted,
-                            ),
+                            style: OreumType.caption.copyWith(color: k.fgMuted),
                           ),
                         ),
                     ],

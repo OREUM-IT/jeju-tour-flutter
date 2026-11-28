@@ -71,7 +71,10 @@ final List<JejuTheme> jejuThemes = [
     title: '바다와 일출,\n제주 동쪽 해안으로',
     sub: '성산일출봉·섭지코지·우도 — 해안 명소를 코스에 담아 보세요.',
     img: 'assets/images/seongsan-sunrise.jpg',
-    imgs: const ['assets/images/seongsan-sunrise.jpg', 'assets/images/olle-16.jpg'],
+    imgs: const [
+      'assets/images/seongsan-sunrise.jpg',
+      'assets/images/olle-16.jpg',
+    ],
     thumb: 'assets/images/thumb/seongsan-sunrise.jpg',
     cta: '해양 테마 장소 보기',
     to: const ThemeToCat(CourseCat.sea),
@@ -164,10 +167,7 @@ final List<JejuTheme> jejuThemes = [
     title: '바다 0m에서\n백록담 1,947m까지',
     sub: '날씨에 맞춘 완봉 일정과 0 to 1947 챌린지 — 등산도 제주 여행의 한 테마예요.',
     img: 'assets/images/hallasan-green.jpg',
-    imgs: [
-      'assets/images/hallasan-green.jpg',
-      'assets/images/baengnokdam.jpg',
-    ],
+    imgs: ['assets/images/hallasan-green.jpg', 'assets/images/baengnokdam.jpg'],
     thumb: 'assets/images/thumb/hallasan-green.jpg',
     cta: '한라산 테마 열기',
     meta: '등반·챌린지 · 플래너 · 기상',

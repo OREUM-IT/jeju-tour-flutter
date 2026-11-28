@@ -59,12 +59,11 @@ class SheetLink extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       builder: (_, s) {
         final c = s.hovered ? k.primaryStrong : k.textPrimary;
-        final st = (style ?? OreumType.label.weight(FontWeight.w600))
-            .copyWith(
-              color: c,
-              decoration: underline ? TextDecoration.underline : null,
-              decorationColor: c,
-            );
+        final st = (style ?? OreumType.label.weight(FontWeight.w600)).copyWith(
+          color: c,
+          decoration: underline ? TextDecoration.underline : null,
+          decorationColor: c,
+        );
         return ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
           child: Row(

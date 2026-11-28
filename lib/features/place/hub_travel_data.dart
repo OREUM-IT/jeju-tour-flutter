@@ -5,7 +5,15 @@
 
 /// One 전통시장 row.
 class HubMarket {
-  const HubMarket(this.name, this.address, this.days, this.daily, this.parking, this.toilets, this.asOf);
+  const HubMarket(
+    this.name,
+    this.address,
+    this.days,
+    this.daily,
+    this.parking,
+    this.toilets,
+    this.asOf,
+  );
   final String name, address;
   final List<int> days;
   final bool daily;
@@ -15,15 +23,31 @@ class HubMarket {
 
 /// One 해수욕장 row.
 class HubBeach {
-  const HubBeach(this.name, this.asOf, this.toilets, this.showers, this.fountains, this.parking);
+  const HubBeach(
+    this.name,
+    this.asOf,
+    this.toilets,
+    this.showers,
+    this.fountains,
+    this.parking,
+  );
   final String name, asOf;
   final int? toilets, showers, fountains, parking;
 }
 
 const hubTravelSources = <String, ({String title, String url})>{
-  "markets": (title: "서귀포시 전통시장 정보", url: "https://jejudatahub.net/data/view/data/985"),
-  "beaches": (title: "제주특별자치도 해수욕장 정보", url: "https://jejudatahub.net/data/view/data/784"),
-  "offices": (title: "제주 관광 안내소 현황", url: "https://jejudatahub.net/data/view/data/1022"),
+  "markets": (
+    title: "서귀포시 전통시장 정보",
+    url: "https://jejudatahub.net/data/view/data/985",
+  ),
+  "beaches": (
+    title: "제주특별자치도 해수욕장 정보",
+    url: "https://jejudatahub.net/data/view/data/784",
+  ),
+  "offices": (
+    title: "제주 관광 안내소 현황",
+    url: "https://jejudatahub.net/data/view/data/1022",
+  ),
 };
 
 const hubMarkets = <HubMarket>[

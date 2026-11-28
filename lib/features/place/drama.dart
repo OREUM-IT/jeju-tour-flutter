@@ -553,9 +553,7 @@ class DramaSection extends StatelessWidget {
                   if (d.query != null)
                     SheetLink(
                       label: t(
-                        clips.isNotEmpty
-                            ? '유튜브에서 다른 영상 더 보기'
-                            : '유튜브에서 장면 찾아보기',
+                        clips.isNotEmpty ? '유튜브에서 다른 영상 더 보기' : '유튜브에서 장면 찾아보기',
                       ),
                       url: sceneSearchUrl(d.query!),
                       newTabLabel: t('새 창'),
