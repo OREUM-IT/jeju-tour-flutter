@@ -77,12 +77,10 @@ void main() {
       expect(intro, findsOneWidget);
       expect(tester.renderObject(intro).debugNeedsLayout, isTrue);
 
-      expect(
-        () => tester.binding.handleViewFocusChanged(
-          _viewFocused(tester, direction),
-        ),
-        returnsNormally,
-      );
+      // The binding catches what an observer throws and reports it, so the
+      // call itself always returns: the reported error is what to look at.
+      tester.binding.handleViewFocusChanged(_viewFocused(tester, direction));
+      expect(tester.takeException(), isNull);
 
       // The first frame, the intro, and then the app as before.
       await tester.pump();

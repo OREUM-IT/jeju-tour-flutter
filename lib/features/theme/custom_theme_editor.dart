@@ -204,19 +204,29 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
     final label = OreumType.label.weight(FontWeight.w600).copyWith(color: k.fg);
     final caption = OreumType.caption;
 
+    // FIELD (rounded-xl border border-line bg-surface px-3 py-2.5
+    // text-label · UI.focus): the text field draws its one outline itself.
+    // Every state is set, or the theme's enabled and focused outlines show
+    // as a second one; a locked field keeps the line. The padding holds the
+    // web border's pixel, as the outline here takes no room. [name] is the
+    // text of the web's <label> around the input.
+    OutlineInputBorder outline(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color, width: width),
+          gapPadding: 0,
+        );
+    final fieldRest = outline(k.line);
+    final fieldFocused = outline(k.primaryBright, 2);
     Widget field(
       TextEditingController c, {
+      required String name,
       int lines = 1,
       int? max,
       String? hint,
       FocusNode? focus,
-    }) => Container(
-      decoration: BoxDecoration(
-        color: k.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: k.line),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+    }) => Semantics(
+      label: name,
       child: TextField(
         controller: c,
         focusNode: focus,
@@ -227,11 +237,23 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
         onChanged: (_) => setState(() {}),
         style: OreumType.label.copyWith(color: k.fg),
         decoration: InputDecoration(
-          border: InputBorder.none,
+          isDense: true,
+          filled: true,
+          fillColor: k.surface,
+          hoverColor: Colors.transparent,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 13,
+            vertical: 11,
+          ),
+          border: fieldRest,
+          enabledBorder: fieldRest,
+          disabledBorder: fieldRest,
+          errorBorder: fieldRest,
+          focusedBorder: fieldFocused,
+          focusedErrorBorder: fieldFocused,
           counterText: '',
           hintText: hint,
           hintStyle: OreumType.label.copyWith(color: k.fgDisabled),
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
       ),
     );
@@ -613,6 +635,7 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                             ),
                             field(
                               _name,
+                              name: t('테마 이름'),
                               max: maxThemeName,
                               hint: t('예: 바다와 카페가 있는 하루'),
                               focus: _nameFocus,
@@ -623,7 +646,12 @@ class _CustomThemeEditorState extends ConsumerState<CustomThemeEditor> {
                               _desc.text.length,
                               maxThemeDescription,
                             ),
-                            field(_desc, lines: 2, max: maxThemeDescription),
+                            field(
+                              _desc,
+                              name: t('테마 설명 (선택)'),
+                              lines: 2,
+                              max: maxThemeDescription,
+                            ),
                             const SizedBox(height: 12),
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),

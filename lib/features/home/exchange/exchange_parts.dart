@@ -2,6 +2,8 @@
 /// select, links.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -202,6 +204,15 @@ class SmallSelect<T> extends StatelessWidget {
 /// One outline, drawn by the field itself. `border: InputBorder.none` alone
 /// leaves the theme's enabled and focused outlines in place, which showed as
 /// a second outline inside a box border.
+///
+/// The outline and the fill are as high as the content (line + padding);
+/// `InputDecoration.constraints` only sizes the box around them. So the
+/// 40 px of min-h-10 come from the padding, worked out from the line as the
+/// field lays it out, and the field still grows with larger text.
+///
+/// The name is the web's `<label htmlFor>`: a Semantics label around the
+/// field joins the text field's own node (`semanticCounterText` names only a
+/// visible counter).
 class AmountField extends StatelessWidget {
   const AmountField({
     super.key,
@@ -225,37 +236,61 @@ class AmountField extends StatelessWidget {
         );
     final rest = outline(invalid ? k.danger : k.line);
     final focused = outline(invalid ? k.danger : k.primaryBright, 2);
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-eE]')),
-      ],
-      style: OreumType.caption.copyWith(
-        color: k.fg,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: k.surface,
-        hoverColor: Colors.transparent,
-        constraints: const BoxConstraints(minHeight: 40),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
+    final style = OreumType.caption.copyWith(
+      color: k.fg,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final line = _fieldLineHeight(context, style);
+    return Semantics(
+      label: semanticLabel,
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-eE]')),
+        ],
+        style: style,
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: k.surface,
+          hoverColor: Colors.transparent,
+          constraints: const BoxConstraints(minHeight: _amountMinHeight),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: math.max(10, (_amountMinHeight - line) / 2),
+          ),
+          border: rest,
+          enabledBorder: rest,
+          disabledBorder: rest,
+          errorBorder: rest,
+          focusedBorder: focused,
+          focusedErrorBorder: focused,
         ),
-        border: rest,
-        enabledBorder: rest,
-        disabledBorder: rest,
-        errorBorder: rest,
-        focusedBorder: focused,
-        focusedErrorBorder: focused,
-        semanticCounterText: semanticLabel,
       ),
     );
   }
+}
+
+/// min-h-10.
+const double _amountMinHeight = 40;
+
+/// The height of one line of [style] in a single-line text field at the
+/// current text scale. EditableText forces a strut made from its style, and
+/// the laid-out line is not always size × height (13 × 1.45 comes out as
+/// 19 px, not 18.85).
+double _fieldLineHeight(BuildContext context, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: ' ', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    maxLines: 1,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
 }
 
 /// An underlined text link opening outside the app.

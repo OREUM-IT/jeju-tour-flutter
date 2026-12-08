@@ -301,6 +301,11 @@ void _notifyTaste() => tasteSessions.changed();
 
 const _tasteSlowAfter = Duration(seconds: 8);
 
+/// px-3 py-2.5 inside the web's 1 px border. The outline here is painted
+/// over the field's edge and takes no room, so the border's pixel is part of
+/// the padding.
+const _inputPadding = EdgeInsets.symmetric(horizontal: 13, vertical: 11);
+
 class _TasteChatPanelState extends ConsumerState<TasteChatPanel> {
   final _text = TextEditingController();
   final _scroll = ScrollController();
@@ -440,6 +445,18 @@ class _TasteChatPanelState extends ConsumerState<TasteChatPanel> {
     final switchable =
         widget.onTheme != null &&
         widget.themes.where(tasteUi.containsKey).length > 1;
+    // The message input (rounded-2xl border border-line bg-surface ·
+    // focus:ring-2 focus:ring-primary-bright/40) draws its one outline
+    // itself: every state is set, or the theme's enabled and focused
+    // outlines show as a second one.
+    OutlineInputBorder inputOutline(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: color, width: width),
+          gapPadding: 0,
+        );
+    final inputRest = inputOutline(k.line);
+    final inputFocused = inputOutline(k.primaryBright.withValues(alpha: .4), 2);
     return Semantics(
       label: t(ui.title),
       scopesRoute: true,
@@ -596,12 +613,9 @@ class _TasteChatPanelState extends ConsumerState<TasteChatPanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: k.line),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    // aria-label; the placeholder stays the hint.
+                    child: Semantics(
+                      label: t('{name}에 말하기', {'name': t(ui.title)}),
                       child: TextField(
                         key: const ValueKey('taste-input'),
                         controller: _text,
@@ -611,15 +625,22 @@ class _TasteChatPanelState extends ConsumerState<TasteChatPanel> {
                         onSubmitted: _send,
                         style: OreumType.body.copyWith(color: k.fg),
                         decoration: InputDecoration(
-                          border: InputBorder.none,
+                          isDense: true,
+                          filled: true,
+                          fillColor: k.surface,
+                          hoverColor: Colors.transparent,
+                          contentPadding: _inputPadding,
+                          border: inputRest,
+                          enabledBorder: inputRest,
+                          disabledBorder: inputRest,
+                          errorBorder: inputRest,
+                          focusedBorder: inputFocused,
+                          focusedErrorBorder: inputFocused,
                           counterText: '',
                           hintText: t(ui.placeholder),
                           hintStyle: OreumType.body.copyWith(
                             color: k.fgDisabled,
                           ),
-                          semanticCounterText: t('{name}에 말하기', {
-                            'name': t(ui.title),
-                          }),
                         ),
                       ),
                     ),
