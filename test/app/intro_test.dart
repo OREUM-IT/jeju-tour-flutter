@@ -27,8 +27,12 @@ void main() {
     expect(find.text('Seat No.'), findsOneWidget);
     expect(find.text('오름잇 이용 안내'), findsNothing);
 
-    // 4 s + 300 ms fade.
-    await tester.pump(const Duration(seconds: 4));
+    // 3 s (INTRO_MS) + 300 ms fade: still there just before, gone after.
+    expect(introDuration, const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(find.byType(IntroSplash), findsOneWidget);
+    expect(find.text('오름잇 이용 안내'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.byType(IntroSplash), findsNothing);

@@ -1,4 +1,4 @@
-/// 시작 화면 (components/IntroSplash.tsx) — 4초 동안 "제주로 떠나는" 탑승권
+/// 시작 화면 (components/IntroSplash.tsx) — 3초 동안 "제주로 떠나는" 탑승권
 /// 로딩: 단색 앱 아이콘 · OREUM IT · 굵은 두 줄 제목 · 김포 → 제주로 나는
 /// 비행기 · 단계 문구 · 얇은 진행 바. 건너뛰기, REPLAY 로 다시 보기.
 ///
@@ -20,7 +20,9 @@ import '../ui/icons/brand_marks.dart';
 import '../ui/icons/oreum_icons.dart';
 import '../ui/pressable.dart';
 
-const introDuration = Duration(milliseconds: 4000);
+/// INTRO_MS — 3 s. Meanwhile the app wakes the server's functions
+/// (lib/core/warmup.dart); it enters on time even when they are not ready.
+const introDuration = Duration(milliseconds: 3000);
 const introFade = Duration(milliseconds: 300);
 
 /// STAGES — [progress, Korean key].

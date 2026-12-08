@@ -13,6 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../auth/auth_providers.dart';
+import '../core/maintenance.dart';
+import '../core/warmup.dart';
+import '../data/providers.dart';
+import '../features/questionnaire/data/agent_recommendation.dart'
+    show AgentClient;
 import '../i18n/i18n.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
@@ -60,8 +65,20 @@ class OreumApp extends ConsumerWidget {
   }
 }
 
+/// The app's warm-up (App.tsx `warmServers()`): index · member · ai. On
+/// Android · iOS the AI function is woken only when the build calls it at
+/// all (README 결정 3, `AGENT_NATIVE_ORIGIN`).
+final serverWarmUpProvider = Provider<ServerWarmUp>(
+  (ref) => ServerWarmUp(
+    ref.watch(apiClientProvider),
+    prefs: ref.watch(sharedPreferencesProvider),
+    paths: ServerWarmUp.pathsFor(agent: kIsWeb || AgentClient.nativeAllowed),
+  ),
+);
+
 /// Intro over everything, then the daily welcome modal; the guide slides on
-/// request; universal links and the password-recovery jump.
+/// request; universal links and the password-recovery jump. Start-up also
+/// asks whether the service is in maintenance and wakes the server.
 class StartupLayer extends ConsumerStatefulWidget {
   const StartupLayer({
     super.key,
@@ -91,6 +108,12 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
     super.initState();
     _shell.addListener(_onShell);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onShell());
+    // main.tsx installAppMaintenance(): 점검 중인지 — now and on every return
+    // to the app (the web build: once, 1 s after start).
+    ref.read(maintenanceProvider).install();
+    // App.tsx: wake the server's functions while the intro (3 s) shows.
+    // Not awaited; a failure changes nothing.
+    unawaited(ref.read(serverWarmUpProvider).run());
     if (widget.listenAppLinks && !kIsWeb) {
       try {
         _links = AppLinks().uriLinkStream.listen(_onLink, onError: (_) {});

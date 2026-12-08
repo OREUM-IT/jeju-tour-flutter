@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api/api_config.dart';
+import '../core/maintenance.dart' show maintenanceMessage;
 import '../data/config_repository.dart';
 import 'auth_controller.dart';
 import 'social_auth.dart';
@@ -102,6 +103,7 @@ class SocialAuthService extends ChangeNotifier {
     UrlOpener? open,
     Stream<Uri>? links,
     DateTime Function()? clock,
+    this.maintenanceNow,
     this.callbackWait = const Duration(seconds: 15),
   }) : _authController = auth,
        _prefs = prefs,
@@ -135,6 +137,11 @@ class SocialAuthService extends ChangeNotifier {
   final UrlOpener _open;
   final DateTime Function() _now;
   final Duration callbackWait;
+
+  /// 점검 중인지 — asks the server again right before an attempt starts
+  /// (client/lib/maintenance.ts maintenanceNow). Hooked up by the screen
+  /// that offers the buttons (SocialAuthBlock); null = not asked.
+  Future<bool> Function()? maintenanceNow;
   StreamSubscription<Uri>? _linkSub;
   bool _disposed = false;
 
@@ -217,6 +224,13 @@ class SocialAuthService extends ChangeNotifier {
     _error = '';
     _message = '';
     _notify();
+    // 점검 중에는 소셜 가입 · 로그인을 막는다 (SocialAuth.tsx start).
+    if (await maintenanceNow?.call() ?? false) {
+      _error = maintenanceMessage;
+      _busy = null;
+      _notify();
+      return;
+    }
     try {
       if (backend == null) throw const SocialAuthException('not_ready');
       final attempt = SocialAttempt(

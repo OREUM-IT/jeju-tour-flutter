@@ -34,6 +34,7 @@ Future<void> pumpApp(
   double height = 900,
   String location = '/home',
   Map<String, Object> prefs = const {},
+  http.Client? client,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -49,7 +50,7 @@ Future<void> pumpApp(
         // not wait on flutter_secure_storage under fake async.
         apiClientProvider.overrideWithValue(
           ApiClient(
-            client: mockHttp(),
+            client: client ?? mockHttp(),
             cookies: CommunityCookieJar(storage: MemorySecretStorage()),
           ),
         ),

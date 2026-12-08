@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/social_auth.dart';
 import '../../auth/social_auth_service.dart';
+import '../../core/maintenance.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
@@ -42,6 +43,8 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
   void initState() {
     super.initState();
     _lastMessage = _service.message;
+    // 점검 중에는 소셜 가입 · 로그인을 막는다 (SocialAuth.tsx start).
+    _service.maintenanceNow = ref.read(maintenanceProvider).check;
     _service.addListener(_changed);
     // After the first frame: loading notifies listeners at once.
     WidgetsBinding.instance.addPostFrameCallback((_) {

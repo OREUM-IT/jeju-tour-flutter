@@ -20,6 +20,7 @@ import '../../auth/account_return.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/supabase_bootstrap.dart';
+import '../../core/maintenance.dart';
 import '../../data/providers.dart';
 import '../../i18n/i18n.dart';
 import '../../models/member.dart';
@@ -186,6 +187,18 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       return;
     }
     setState(() => _busy = true);
+    // 점검 중에는 가입 · 로그인 · 비밀번호 변경을 막는다 — an account made while
+    // the DB is being moved is not carried over. The server is asked again
+    // here (AccountPage.tsx submit → maintenanceNow).
+    final maintenance = await ref.read(maintenanceProvider).check();
+    if (!mounted) return;
+    if (maintenance) {
+      setState(() {
+        _error = maintenanceMessage;
+        _busy = false;
+      });
+      return;
+    }
     try {
       if (_verifying && !recovery) {
         await _auth.verifyEmailCode(email, _token.text);

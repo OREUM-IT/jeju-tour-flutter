@@ -1,13 +1,14 @@
-/// The page frame around every screen (App.tsx layout): header, the meta
-/// error banner, the screen (with the footer at the end of its scroll via
-/// PageChrome) and the bottom nav below 1280. Android back: a screen's own
-/// stack first, then 홈, then exit.
+/// The page frame around every screen (App.tsx layout): header, the 점검
+/// notice strip, the meta error banner, the screen (with the footer at the
+/// end of its scroll via PageChrome) and the bottom nav below 1280. Android
+/// back: a screen's own stack first, then 홈, then exit.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/maintenance.dart';
 import '../data/providers.dart';
 import '../i18n/i18n.dart';
 import '../models/meta.dart';
@@ -48,6 +49,7 @@ class AppShell extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SafeArea(bottom: false, child: AppHeader(view: view)),
+            const _MaintenanceBanner(),
             _MetaErrorBanner(view: view),
             Expanded(
               child: MediaQuery.removePadding(
@@ -64,6 +66,50 @@ class AppShell extends ConsumerWidget {
   }
 
   static Widget _footer(BuildContext context) => const AppFooter();
+}
+
+/// 점검 안내 띠 (src/shared/maintenance.ts maintenanceBannerHtml) while the
+/// server says maintenance is on: the fixed Korean sentence and the fixed
+/// English line, centred, announced like the web's `role="status"`. Fixed
+/// text on the web too — not a dictionary key.
+class _MaintenanceBanner extends ConsumerWidget {
+  const _MaintenanceBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(maintenanceProvider.select((m) => m.on));
+    if (!on) return const SizedBox.shrink();
+    final k = context.tokens;
+    final screen = context.screen;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const ValueKey('maintenance-banner'),
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: k.warningWeak,
+          border: Border(bottom: BorderSide(color: k.line)),
+        ),
+        padding: EdgeInsets.symmetric(horizontal: screen.gutter, vertical: 10),
+        alignment: Alignment.center,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: Breakpoints.contentMax),
+          child: Text.rich(
+            const TextSpan(
+              children: [
+                TextSpan(text: maintenanceMessage, locale: Locale('ko', 'KR')),
+                TextSpan(text: '\n'),
+                TextSpan(text: maintenanceMessageEn, locale: Locale('en')),
+              ],
+            ),
+            textAlign: TextAlign.center,
+            style: OreumType.caption.copyWith(color: k.fg),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 「서버 메타데이터를 불러오지 못했습니다: …」 once hike/data asked for /meta
