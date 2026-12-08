@@ -25,6 +25,14 @@ class ShellState extends ChangeNotifier {
   /// SavedPage key part — every 내 여행 visit reloads it.
   int savedKey = 0;
 
+  /// How often 내 여행 was opened from another view. Unlike [savedKey] it
+  /// stays as it is when 내 여행 is pressed while it is already open: the
+  /// signed-out account form there is keyed by it (features/trips), so it
+  /// starts fresh on every visit and keeps what was typed on a second press
+  /// (App.tsx mounts that `<AccountPage>` without a key, for as long as the
+  /// view stays 'saved').
+  int savedVisit = 0;
+
   /// HikeHub planKey — loadSaved() remounts the planner with the request.
   int planKey = 0;
 

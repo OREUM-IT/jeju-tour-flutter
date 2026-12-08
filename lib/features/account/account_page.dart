@@ -320,22 +320,45 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     }
   }
 
+  /// The member is still signed in on this device (the SDK's own answer;
+  /// the controller's when there is no SDK).
+  bool get _signedInHere {
+    final auth = _auth;
+    final sdk = auth.auth;
+    return sdk != null ? sdk.currentSession != null : auth.session != null;
+  }
+
   Future<void> _signOut() async {
     setState(() {
       _busy = true;
       _error = '';
     });
+    var signedOut = true;
     try {
       await _auth.signOut();
-      _signupComplete = false;
-      _mode = AccountMode.login;
-      _clearPasswords();
-      _social.clearMessages();
     } catch (_) {
-      _error = '로그아웃하지 못했습니다. 다시 시도해 주세요.';
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      // The Dart SDK removes this device's sign-in before it asks Supabase
+      // to end the session, and passes on a failure of that request (other
+      // than 401 · 403 · 404). The member is then signed out here all the
+      // same and the sign-in form is shown: there is nothing to try again,
+      // so no failure sentence. On the web a failed request keeps the member
+      // signed in (auth-js signOut), and its sentence stands next to the
+      // 로그아웃 button — that case is kept here for a sign-in that is still
+      // there.
+      signedOut = !_signedInHere;
     }
+    if (signedOut) {
+      _social.clearMessages();
+      // The screen may have been left while Supabase was asked.
+      if (mounted) {
+        _signupComplete = false;
+        _mode = AccountMode.login;
+        _clearPasswords();
+      }
+    } else {
+      _error = '로그아웃하지 못했습니다. 다시 시도해 주세요.';
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   /// AccountDelete onDeleted — the account is gone and this device's sign-in

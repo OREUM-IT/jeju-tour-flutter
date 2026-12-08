@@ -64,15 +64,25 @@ http.Response _sessionEnded({required bool legacy}) => legacy
         {'x-supabase-api-version': '2024-01-01'},
       );
 
-/// A [FakeAuth] that counts [forgetSession] (and signs out, as the real one).
+/// A [FakeAuth] that counts [forgetSession] (and signs out, as the real one)
+/// and the questions to Supabase about the member ([accountGone], answered
+/// with [gone]).
 class _CountingAuth extends FakeAuth {
   _CountingAuth({super.user});
   int forgotten = 0;
+  int asked = 0;
+  AccountGone gone = AccountGone.no;
 
   @override
   Future<void> forgetSession() async {
     forgotten++;
     signOutNow();
+  }
+
+  @override
+  Future<AccountGone> accountGone() async {
+    asked++;
+    return gone;
   }
 }
 
@@ -824,6 +834,103 @@ void main() {
     expect(auth.forgotten, 1);
     expect(auth.userId, isNull);
     expect(find.text(_done), findsOneWidget);
+    expectClean(tester);
+  });
+
+  // The same two cases when the late answer is a 401: Supabase is asked
+  // about the member with the sign-in this device has at that moment.
+  testWidgets('a late 401 with another member signed in asks Supabase '
+      "nothing (not with the other member's sign-in) and removes nothing", (
+    tester,
+  ) async {
+    final b = AccountBackend(
+      onDelete: () =>
+          jsonResponse({'success': false, 'message': '로그인이 필요합니다.'}, 401),
+    )..deleteGate = Completer<void>();
+    // Were Supabase asked, the answer would be about member-2.
+    final auth = _CountingAuth(user: 'member-1')..gone = AccountGone.gone;
+    await pumpWp9(tester, const AccountEntry(), backend: b, auth: auth);
+    await settle(tester, 20);
+    await _openPanel(tester);
+    await tapIn(tester, find.byKey(_agree));
+    await tapIn(tester, find.byKey(_submit));
+    await settle(tester);
+    expect(b.deletesStarted, 1);
+
+    auth.signOutNow();
+    await settle(tester);
+    auth.signIn('member-2');
+    await settle(tester, 20);
+
+    b.deleteGate!.complete();
+    await settle(tester, 20);
+    expect(b.deletes, hasLength(1));
+    expect(auth.asked, 0);
+    expect(auth.forgotten, 0);
+    expect(auth.userId, 'member-2');
+    expect(find.text(_done), findsNothing);
+    expect(find.text(_notCompleted), findsNothing);
+    expect(find.text('내 계정'), findsOneWidget);
+    expectClean(tester);
+  });
+
+  testWidgets('a late 401 after the same member signed in again asks '
+      'Supabase with the new sign-in: a working session stays', (tester) async {
+    final again = sessionJson('member-1')..['access_token'] = 'token-again';
+    final b =
+        AccountBackend(
+            onDelete: () =>
+                jsonResponse({'success': false, 'message': '로그인이 필요합니다.'}, 401),
+            user: () => jsonResponse(again['user'] as Object),
+          )
+          ..deleteGate = Completer<void>()
+          ..routes.add(
+            (r) => r.url.path.endsWith('/auth/v1/token')
+                ? jsonResponse(again)
+                : null,
+          );
+    final auth = await member(b);
+    final h = await pumpWp9(
+      tester,
+      const AccountEntry(),
+      backend: b,
+      auth: auth,
+    );
+    await settle(tester, 20);
+    await _openPanel(tester);
+    await tapIn(tester, find.byKey(_agree));
+    await tapIn(tester, find.byKey(_submit));
+    await settle(tester);
+    expect(b.deletesStarted, 1);
+    expect(b.deletes, isEmpty, reason: 'held');
+
+    final out = auth.auth!.signOut();
+    await settle(tester, 20);
+    await out;
+    expect(h.auth.session, isNull);
+    final back = auth.auth!.signInWithPassword(
+      email: 'member@example.com',
+      password: 'pw',
+    );
+    await settle(tester, 20);
+    await back;
+    expect(h.auth.session?.accessToken, 'token-again');
+    expect(b.supabase('user'), isEmpty);
+
+    b.deleteGate!.complete();
+    await settle(tester, 20);
+    expect(b.deletes, hasLength(1));
+    expect(
+      b.deletes.single.headers['Authorization'],
+      'Bearer token-member-1',
+      reason: 'the request was the earlier sign-in\'s',
+    );
+    final read = b.supabase('user').single;
+    expect(read.headers['Authorization'], 'Bearer token-again');
+    expect(h.auth.session?.accessToken, 'token-again');
+    expect(b.supabase('logout'), hasLength(1), reason: 'the first 로그아웃 only');
+    expect(find.text(_done), findsNothing);
+    expect(find.text('내 계정'), findsOneWidget);
     expectClean(tester);
   });
 

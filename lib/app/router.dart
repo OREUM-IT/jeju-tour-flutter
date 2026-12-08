@@ -190,7 +190,10 @@ GoRouter buildRouter(
               path: AppPaths.saved,
               pageBuilder: (c, s) => _page(
                 s,
-                _shell((st) => st.savedKey, (k) => TripsEntry(reloadKey: k)),
+                _shell(
+                  (st) => (st.savedKey, st.savedVisit),
+                  (k) => TripsEntry(reloadKey: k.$1, visitKey: k.$2),
+                ),
               ),
             ),
           ],

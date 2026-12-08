@@ -115,6 +115,7 @@ class SocialAuthService extends ChangeNotifier {
        _open = open ?? _defaultOpen,
        _now = clock ?? DateTime.now {
     _linkSub = links?.listen(handleLink);
+    _offUserChanged = auth.onUserChanged(_memberChanged);
   }
 
   /// Listens to app links (native) for the callback.
@@ -143,6 +144,7 @@ class SocialAuthService extends ChangeNotifier {
   /// that offers the buttons (SocialAuthBlock); null = not asked.
   Future<bool> Function()? maintenanceNow;
   StreamSubscription<Uri>? _linkSub;
+  late final VoidCallback _offUserChanged;
   bool _disposed = false;
 
   SocialSwitches _switches = const SocialSwitches();
@@ -182,15 +184,37 @@ class SocialAuthService extends ChangeNotifier {
   /// Drops the last outcome's sentences. On the web they are the state of
   /// one `<SocialAuth>` and go with it — the signed-in view and the sign-in
   /// form each have their own, and leaving the screen ends both. This
-  /// service outlives the screens, so the account screen calls this when
-  /// the account the sentences were about is left (로그아웃, 회원 탈퇴, a
-  /// sign-in that ended).
+  /// service outlives the screens, so the sentences are dropped here when
+  /// the account they were about is left ([_memberChanged]); the account
+  /// screen also calls this after 로그아웃 and 회원 탈퇴.
   void clearMessages() {
     if (_error.isEmpty && _message.isEmpty) return;
     _error = '';
     _message = '';
     _notify();
   }
+
+  /// The signed-in member left or was replaced by another — by 로그아웃 (the
+  /// SDK says so before it asks Supabase, so also while that request runs
+  /// or when it fails), 회원 탈퇴, or a sign-in the SDK ended by itself (a
+  /// refresh token that was revoked). The web unmounts the signed-in view's
+  /// `<SocialAuth>` then, and its sentences with it (AccountPage.tsx has one
+  /// in each branch). The notice comes before the screens are rebuilt.
+  ///
+  /// Nobody → a member drops nothing: after a failed return the web shows
+  /// its sentence again in the signed-in view (SocialAuth.tsx
+  /// `callbackFailed`). Only the sentences go — a press that is running, the
+  /// stored attempt and [lastReturn] stay, and a return that is being
+  /// classified sets its sentence after this notice ([finishCallback]).
+  void _memberChanged(String? previous, String? next) {
+    if (previous == null) return;
+    clearMessages();
+  }
+
+  /// A 점검 refusal is left from an earlier press: the error is that
+  /// sentence and no attempt is running or waiting for its return.
+  bool get hasStaleMaintenance =>
+      _error == maintenanceMessage && _busy == null && readAttempt() == null;
 
   /// Drops a 점검 refusal left from an earlier press — called when the
   /// buttons are shown again (the web's `<SocialAuth>` starts without an
@@ -199,8 +223,7 @@ class SocialAuthService extends ChangeNotifier {
   /// buttons exist, and must still be there when they appear. Nothing is
   /// dropped while an attempt is running or waiting for its return.
   void clearStaleMaintenance() {
-    if (_error != maintenanceMessage) return;
-    if (_busy != null || readAttempt() != null) return;
+    if (!hasStaleMaintenance) return;
     _error = '';
     _notify();
   }
@@ -391,6 +414,7 @@ class SocialAuthService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _linkSub?.cancel();
+    _offUserChanged();
     _client.close();
     super.dispose();
   }

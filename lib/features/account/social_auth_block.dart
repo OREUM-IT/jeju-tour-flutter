@@ -41,10 +41,19 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
   late final SocialAuthService _service = ref.read(socialAuthProvider);
   String _lastMessage = '';
 
+  /// A 점검 refusal of an earlier visit was in the service when this block
+  /// was made. The service drops it after the first frame (dropping
+  /// notifies, which cannot be done while building); until then it is not
+  /// built here, so that the first frame neither shows nor announces a
+  /// sentence that is not this visit's (the web's `<SocialAuth>` starts with
+  /// `useState('')`).
+  bool _staleMaintenance = false;
+
   @override
   void initState() {
     super.initState();
     _lastMessage = _service.message;
+    _staleMaintenance = _service.hasStaleMaintenance;
     // 점검 중에는 소셜 가입 · 로그인을 막는다 (SocialAuth.tsx start).
     _service.maintenanceNow = ref.read(maintenanceProvider).check;
     _service.addListener(_changed);
@@ -53,6 +62,7 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
       if (!mounted) return;
       // A 점검 sentence from an earlier visit is not this one's.
       _service.clearStaleMaintenance();
+      if (_staleMaintenance) setState(() => _staleMaintenance = false);
       _service.loadProviders();
     });
   }
@@ -64,6 +74,9 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
   }
 
   void _changed() {
+    // Whatever the service says from here on is this visit's (a new press
+    // during 점검 shows its refusal).
+    _staleMaintenance = false;
     final m = _service.message;
     if (m != _lastMessage) {
       _lastMessage = m;
@@ -113,6 +126,9 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
         LineRegion.values.any((r) => linked.contains(r.provider.id));
     final lineBusy = busy != null && busy.isLine;
     final signedIn = session != null;
+    final error = _staleMaintenance && _service.error == maintenanceMessage
+        ? ''
+        : _service.error;
 
     Widget button(SocialProvider p) {
       final connected = signedIn && linked.contains(p.id);
@@ -243,11 +259,11 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
               style: OreumType.caption.copyWith(color: k.textPrimary),
             ),
           ),
-        if (_service.error.isNotEmpty)
+        if (error.isNotEmpty)
           Semantics(
             liveRegion: true,
             child: Text(
-              context.t(_service.error),
+              context.t(error),
               style: OreumType.caption.copyWith(color: k.danger),
             ),
           ),

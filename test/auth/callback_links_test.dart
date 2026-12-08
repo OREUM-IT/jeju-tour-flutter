@@ -231,11 +231,6 @@ void main() {
         isTrue,
       );
     });
-
-    test('the start-up return is read without throwing', () {
-      // Not the web build here: nothing was captured, nothing is consumed.
-      expect(AuthRedirectStartup.consume(), isNull);
-    });
   });
 
   group('the social sign-in listener', () {

@@ -160,7 +160,15 @@ class ShellIntents implements AppIntents {
     _leaving(view);
     final s = _shell;
     if (view.isHikeTab) s.hikeTab = view.hikeTab!;
-    if (view == AppView.saved) s.savedKey++;
+    if (view == AppView.saved) {
+      s.savedKey++;
+      // A visit, not a press: read where we are before navigating (App.tsx
+      // go — setView('saved') changes nothing when the view is 'saved').
+      final leaving = viewOfLocation(
+        _router.routerDelegate.currentConfiguration.uri,
+      );
+      if (leaving != AppView.saved) s.savedVisit++;
+    }
     s.bump((_) {});
     if (view == AppView.course) {
       _router.go(
