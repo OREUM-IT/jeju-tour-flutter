@@ -1,5 +1,9 @@
 /// 🏁 0 to 1947 챌린지 단계 인증 (challenge/ChallengePage.tsx) — 출발점 →
 /// 도착점. Admin approve/reject/delete actions are not shown in the app.
+///
+/// Only the one who started a challenge may finish it (src/server.ts
+/// mayContinue): "my challenge in progress" is the same-name session this
+/// viewer can continue (record_access.dart canContinue), not the name alone.
 library;
 
 import 'dart:async';
@@ -27,6 +31,7 @@ import 'checkin.dart';
 import 'models.dart';
 import 'nickname.dart';
 import 'peaks.dart';
+import 'record_access.dart';
 import 'weather.dart';
 
 /// Result panel state.
@@ -78,6 +83,7 @@ class ChallengePage extends ConsumerStatefulWidget {
     required this.prefill,
     required this.nickname,
     required this.meta,
+    required this.access,
     this.onChanged,
     this.onWeather,
     this.onSingle,
@@ -85,6 +91,9 @@ class ChallengePage extends ConsumerStatefulWidget {
   final CertPrefill? prefill;
   final String nickname;
   final ChallengeMeta? meta;
+
+  /// Which sessions this viewer started (CertHub's useRecordAccess).
+  final RecordAccessStore access;
   final VoidCallback? onChanged;
   final VoidCallback? onWeather;
   final ValueChanged<String>? onSingle;
@@ -121,6 +130,7 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
       final data = await api.get(
         '/challenge/sessions',
         query: nick.isEmpty ? null : {'nickname': nick},
+        auth: ApiAuth.none,
       );
       return ChSession.list(data);
     });
@@ -203,7 +213,7 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
     detail = Fetch(
       () async => CourseDetail(
         Map<String, dynamic>.from(
-          await api.get('/challenge/courses/$id') as Map,
+          await api.get('/challenge/courses/$id', auth: ApiAuth.none) as Map,
         ),
       ),
     )..addListener(_rebuild);
@@ -231,12 +241,27 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
   List<ChSession> get mine =>
       allSessions.where((s) => nick.isNotEmpty && s.nickname == nick).toList();
 
+  /// 같은 이름을 쓰는 다른 사람의 진행 중 도전은 내 도전으로 보지 않는다 (도착
+  /// 인증은 시작한 사람만).
   ChSession? get active {
     for (final s in mine) {
-      if (s.courseId == courseId && s.status == 'active') return s;
+      if (s.courseId == courseId &&
+          s.status == 'active' &&
+          canContinue(widget.access, s)) {
+        return s;
+      }
     }
     return null;
   }
+
+  /// A challenge in progress under this name and course that this viewer
+  /// cannot continue — started on another device or browser, or by someone
+  /// else using the same name. Said only once the access answer is in, so it
+  /// never shows on the viewer's own challenge while that loads.
+  bool get startedElsewhere =>
+      widget.access.ready &&
+      active == null &&
+      mine.any((s) => s.courseId == courseId && s.status == 'active');
 
   void reloadAll() {
     sessions.reload().then((_) {
@@ -244,6 +269,7 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
       // the stale list), otherwise a fresh active session would vanish.
       if (mounted && sessions.error == null) setState(_fresh.clear);
     });
+    widget.access.reload();
     widget.onChanged?.call();
   }
 
@@ -297,14 +323,32 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
       final url = act == null
           ? '/challenge/start'
           : '/challenge/sessions/${act.id}/finish';
+      // The owner cookie is minted by the access answer before the first
+      // write; start and finish then go out by that cookie alone
+      // (postOutcome).
+      if (act == null) {
+        await widget.access.beforeWrite();
+        if (!mounted) return;
+      }
       final o = await postOutcome(api, url, body);
       final r = stageResultOf(o, phase);
       if (!mounted) return;
+      // A session that answers a start is this viewer's own: the new one, or
+      // (409) the one they already have in progress.
+      if (act == null && r.session != null) {
+        widget.access.startedHere(r.session!.id);
+      }
       setState(() {
         result = r;
         if (r.session != null) _fresh[r.session!.id] = r.session!;
       });
-      if (r.ok || r.session != null) reloadAll();
+      if (r.ok || r.session != null) {
+        reloadAll();
+      } else if (o.status == 403) {
+        // 이 도전을 시작한 브라우저에서만 … — the server does not take this
+        // viewer for the starter after all: ask again whose it is.
+        widget.access.reload();
+      }
     } on ApiException {
       if (mounted) setState(() => error = '서버에 연결하지 못했습니다.');
     } finally {
@@ -321,7 +365,7 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([sessions, ck]),
+    listenable: Listenable.merge([sessions, ck, widget.access]),
     builder: (context, _) => _build(context),
   );
 
@@ -502,6 +546,15 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
         ),
         if (widget.onWeather != null && act == null)
           WeatherClaimLink(onTap: widget.onWeather!),
+        if (startedElsewhere)
+          ChNote(
+            key: const ValueKey('challenge-started-elsewhere'),
+            child: Text(
+              context.t(
+                '이 이름으로 진행 중인 도전이 있지만 이 브라우저에서 시작한 도전이 아니에요. 도착 인증은 출발 인증을 한 브라우저(카카오톡 같은 앱 안 브라우저 포함)에서 하세요. 여기서 출발 인증하면 새 도전으로 기록돼요.',
+              ),
+            ),
+          ),
         if (act?.start != null && c != null)
           Container(
             padding: const EdgeInsets.all(16),
@@ -788,9 +841,12 @@ class _RecordCard extends StatelessWidget {
         : context.t('출발 없음 · 날씨 {at}', {
             'at': s.weather.isNotEmpty ? s.weather.first.kst : '',
           });
+    // 날씨 증빙 only on a challenge this viewer can continue (the server
+    // refuses the others).
     final canWx =
-        ['active', 'overtime', 'review'].contains(s.status) ||
-        s.badge?.tier == 'finish';
+        (['active', 'overtime', 'review'].contains(s.status) ||
+            s.badge?.tier == 'finish') &&
+        canContinue(page.widget.access, s);
     return RecordCard(
       children: [
         ColoredBox(

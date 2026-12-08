@@ -16,9 +16,21 @@ class Outcome {
 }
 
 /// POST [path] and return the envelope; network/timeout errors throw.
+///
+/// Sent without the member token, as the web's plain `fetch` does for 출발 ·
+/// 도착 인증 (ChallengePage.tsx), 정상 인증 (CertPage.tsx) and bike stamps
+/// (BikeHub.tsx): the author of these records is the owner cookie alone. A
+/// request that carries a token the server cannot verify is refused (401 ·
+/// 503, src/record-access.ts recordActor) instead of being taken as a guest,
+/// and an expired login must not block an arrival proof on the trail.
 Future<Outcome> postOutcome(ApiClient api, String path, Object body) async {
   try {
-    final env = await api.requestEnvelope('POST', path, body: body);
+    final env = await api.requestEnvelope(
+      'POST',
+      path,
+      body: body,
+      auth: ApiAuth.none,
+    );
     return Outcome(
       ok: true,
       status: 200,

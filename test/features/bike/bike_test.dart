@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/app/intents.dart';
 import 'package:jeju_tour_flutter/app/menus.dart';
+import 'package:jeju_tour_flutter/core/api/api_client.dart';
+import 'package:jeju_tour_flutter/data/providers.dart';
 import 'package:jeju_tour_flutter/features/bike/bike_hub.dart';
 import 'package:jeju_tour_flutter/features/bike/bike_logic.dart';
 import 'package:jeju_tour_flutter/features/challenge/models.dart';
@@ -162,12 +165,14 @@ void main() {
           _s(5, 'bk03', '2026-11-02 10:00', CertStatus.verified).toJson(),
         ];
         tester.view.physicalSize = Size(width, 900);
-        await pumpFeatureWith(
+        final log = await pumpFeatureWith(
           tester,
           const BikeHub(back: BackTarget.theme),
           width: width,
           prefs: {'peak-nick': '라이더', 'bike-stamps': jsonEncode(mirror)},
           overrides: [appIntentsProvider.overrideWithValue(intents)],
+          // A signed-in member.
+          bearer: () async => 'member-token',
           route: (m, p, q, b) => switch (p) {
             '/bike' => (200, ok(_bike.raw)),
             '/bike/stamps' when m == 'GET' => (
@@ -283,6 +288,17 @@ void main() {
         await settle(tester);
         expect(find.text('스탬프 결과'), findsOneWidget);
         expect(find.text('3 / 10'), findsOneWidget);
+        // BikeHub.tsx posts the stamp with a plain fetch: the author is the
+        // owner cookie, never the member token (which the client does hold).
+        final stamp = log.singleWhere((s) => s.method == 'POST');
+        expect(stamp.url.path, '/api/bike/stamps');
+        expect(stamp.authorization, isNull);
+        final api = ProviderScope.containerOf(
+          tester.element(find.byType(BikeHub)),
+        ).read(apiClientProvider);
+        expect(await api.bearer!(), 'member-token');
+        // Neither do the public reads (client/lib/api.ts publicRead).
+        expect(log.where((s) => s.authorization != null), isEmpty);
         final prefs = await SharedPreferences.getInstance();
         expect((jsonDecode(prefs.getString('bike-stamps')!) as List).length, 3);
         // 정보
@@ -304,14 +320,15 @@ void main() {
   }
 }
 
-/// pumpFeature with extra provider overrides.
-Future<void> pumpFeatureWith(
+/// pumpFeature with extra provider overrides; returns the requests sent.
+Future<List<Sent>> pumpFeatureWith(
   WidgetTester tester,
   Widget child, {
   required ApiRoute route,
   required List<Override> overrides,
   double width = 360,
   Map<String, Object> prefs = const {},
+  BearerProvider? bearer,
 }) => pumpFeature(
   tester,
   child,
@@ -319,4 +336,5 @@ Future<void> pumpFeatureWith(
   width: width,
   prefs: prefs,
   overrides: overrides,
+  bearer: bearer,
 );

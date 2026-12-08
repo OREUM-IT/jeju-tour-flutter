@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/menus.dart' show CertPrefill;
+import '../../auth/auth_providers.dart';
 import '../../core/api/api_client.dart';
 import '../../data/providers.dart';
 import '../../i18n/i18n.dart';
@@ -26,6 +27,7 @@ import 'intro.dart';
 import 'models.dart';
 import 'my_progress.dart';
 import 'nickname.dart';
+import 'record_access.dart';
 import 'weather.dart';
 import '../hike/entry.dart' show hikeRecordsProvider;
 
@@ -49,6 +51,10 @@ class CertHubState extends ConsumerState<CertHub> {
   late final ApiClient api = ref.read(apiClientProvider);
   late final Fetch<List<HallEntry>> hall;
   late final Fetch<ChallengeMeta> meta;
+
+  /// useRecordAccess — which records this viewer left; the three screens
+  /// share it.
+  late final RecordAccessStore access;
   late final TextEditingController nickCtl;
   final _certKey = GlobalKey();
   late HubTab tab;
@@ -65,12 +71,26 @@ class CertHubState extends ConsumerState<CertHub> {
     // 예전에 21자 넘게 저장한 이름도 기록 이름(20자)으로.
     nickname = challengeNick(ref.read(peakNickProvider).value);
     nickCtl = TextEditingController(text: nickname);
-    hall = Fetch(() async => HallEntry.list(await api.get('/challenge/hall')));
+    // The public lists go out without the member token, as the web's
+    // useFetch(endpoint) does.
+    hall = Fetch(
+      () async =>
+          HallEntry.list(await api.get('/challenge/hall', auth: ApiAuth.none)),
+    );
     meta = Fetch(
       () async => ChallengeMeta(
-        Map<String, dynamic>.from(await api.get('/challenge/meta') as Map),
+        Map<String, dynamic>.from(
+          await api.get('/challenge/meta', auth: ApiAuth.none) as Map,
+        ),
       ),
     );
+    // Asked once the hub opens (the member token is hooked by the auth
+    // controller, so that is read first) and again when the account changes.
+    ref.listenManual(
+      authControllerProvider.select((auth) => auth.userId),
+      (_, _) => access.identityChanged(),
+    );
+    access = RecordAccessStore(api);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(peakNickProvider).set(nickname);
     });
@@ -94,6 +114,7 @@ class CertHubState extends ConsumerState<CertHub> {
   void dispose() {
     hall.dispose();
     meta.dispose();
+    access.dispose();
     nickCtl.dispose();
     super.dispose();
   }
@@ -364,6 +385,7 @@ class CertHubState extends ConsumerState<CertHub> {
                   prefill: widget.prefill,
                   nickname: nickname,
                   meta: meta.data,
+                  access: access,
                   onChanged: hall.reload,
                   onWeather: () => setTab(HubTab.weather),
                   onSingle: (id) => goCert(HubTab.single, id),
@@ -400,6 +422,7 @@ class CertHubState extends ConsumerState<CertHub> {
                     CertPage(
                       prefill: single,
                       nickname: nickname,
+                      access: access,
                       onChanged: hall.reload,
                       onWeather: () => setTab(HubTab.weather),
                     ),
@@ -410,6 +433,7 @@ class CertHubState extends ConsumerState<CertHub> {
                 WeatherClaimPage(
                   nickname: nickname,
                   meta: meta.data,
+                  access: access,
                   onChanged: hall.reload,
                 ),
               if (tab == HubTab.hall)

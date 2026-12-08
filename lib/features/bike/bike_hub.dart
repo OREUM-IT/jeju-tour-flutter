@@ -1233,6 +1233,8 @@ class StampTabState extends ConsumerState<_StampTab> {
         'demo': demo,
         if (ck.photo != null) 'photo': ck.photo!.dataUrl,
       };
+      // BikeHub.tsx: a plain fetch — the stamp's author is the owner cookie,
+      // the member token is not sent (postOutcome).
       final o = await postOutcome(api, '/bike/stamps', body);
       if (!mounted) return;
       final s = LocalStamp.fromJson(o.data);

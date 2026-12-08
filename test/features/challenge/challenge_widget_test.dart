@@ -64,13 +64,22 @@ const _checks422 = [
   {'key': 'exif', 'label': '촬영 정보', 'result': 'info', 'detail': 'EXIF 없음'},
 ];
 
-/// Base route: meta, targets, empty lists.
+/// GET /records/access: the sessions this viewer started ([owned]).
+Map<String, Object?> _access([List<int> owned = const []]) => ok({
+  'admin': false,
+  'certs': <int>[],
+  'sessions': owned,
+  'routes': <int>[],
+});
+
+/// Base route: meta, targets, empty lists; nothing is this viewer's.
 (int, Object?) Function(String, String, Map<String, String>, Object?) base({
   List<Object?> sessions = const [],
   (int, Object?) Function(String m, String p, Object? b)? post,
 }) => (m, p, q, b) {
   if (m == 'POST' && post != null) return post(m, p, b);
   return switch (p) {
+    '/records/access' => (200, _access()),
     '/challenge/meta' => (200, ok(_meta)),
     '/certs/targets' => (200, ok(_targets)),
     '/certs' => (200, ok(<Object?>[])),
@@ -224,6 +233,11 @@ void main() {
           }
           if (p == '/challenge/sessions') {
             return (200, ok(started ? [_session()] : <Object?>[]));
+          }
+          // The 409 names this viewer's own session (ownActiveSession): the
+          // access answer lists it. The name alone would not make it theirs.
+          if (p == '/records/access') {
+            return (200, _access([if (started) 7]));
           }
           return base()(m, p, q, b);
         },

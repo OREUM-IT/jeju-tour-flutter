@@ -195,11 +195,37 @@ class ChSession {
   ChBadge? get badge =>
       raw['badge'] is Map ? ChBadge(asMap(raw['badge'])) : null;
   bool get limitWaived => asBool(raw['limitWaived']);
+
+  /// `legacy?: true` — a session from before authors were stored (owner
+  /// null on the server): nobody's, so anyone may still finish it on the
+  /// Jeju day it started (record_access.dart canContinue).
+  bool get legacy => raw['legacy'] == true;
   List<WeatherEntry> get weather =>
       asMaps(raw['weather']).map(WeatherEntry.new).toList();
   static ChSession? of(Object? v) => v is Map ? ChSession(asMap(v)) : null;
   static List<ChSession> list(Object? v) =>
       asMaps(v).map(ChSession.new).toList();
+}
+
+/// The record lists of [RecordAccess] (`Exclude<keyof RecordAccess, 'admin'>`
+/// — client/lib/record-access.ts RecordKind).
+enum RecordKind { certs, sessions, routes }
+
+/// RecordAccess — GET /records/access: what differs per viewer. The ids are
+/// the records this viewer left (this device's owner cookie or the signed-in
+/// account), within the recent records the lists show. [admin] and
+/// [RecordKind.routes] are read but not used by the app (no review screens,
+/// routes stay on the device).
+class RecordAccess {
+  const RecordAccess(this.raw);
+  final JsonMap raw;
+  bool get admin => asBool(raw['admin']);
+  Set<int> ids(RecordKind kind) => {
+    for (final v in asList(raw[kind.name]))
+      if (v is num && v.isFinite) v.round(),
+  };
+  static RecordAccess? of(Object? v) =>
+      v is Map ? RecordAccess(asMap(v)) : null;
 }
 
 /// HallRec.

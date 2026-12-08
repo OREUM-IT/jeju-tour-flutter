@@ -21,6 +21,7 @@ import 'ch_ui.dart';
 import 'checkin.dart';
 import 'models.dart';
 import 'nickname.dart';
+import 'record_access.dart';
 import 'weather.dart';
 
 const certStatus = {
@@ -60,11 +61,16 @@ class CertPage extends ConsumerStatefulWidget {
     super.key,
     required this.prefill,
     required this.nickname,
+    required this.access,
     this.onChanged,
     this.onWeather,
   });
   final CertPrefill? prefill;
   final String nickname;
+
+  /// CertHub's useRecordAccess — asked again after a certification is left
+  /// (CertPage.tsx `access.reload()`); the app shows no delete button.
+  final RecordAccessStore access;
   final VoidCallback? onChanged;
   final VoidCallback? onWeather;
   @override
@@ -85,10 +91,14 @@ class _CertPageState extends ConsumerState<CertPage> {
   @override
   void initState() {
     super.initState();
+    // Public lists: no member token (the web's useFetch(endpoint)).
     targets = Fetch(
-      () async => CertTarget.list(await api.get('/certs/targets')),
+      () async =>
+          CertTarget.list(await api.get('/certs/targets', auth: ApiAuth.none)),
     )..addListener(_onTargets);
-    records = Fetch(() async => CertPublic.list(await api.get('/certs')));
+    records = Fetch(
+      () async => CertPublic.list(await api.get('/certs', auth: ApiAuth.none)),
+    );
     _applyPrefill();
   }
 
@@ -185,6 +195,10 @@ class _CertPageState extends ConsumerState<CertPage> {
     }
     setState(() => submitting = true);
     try {
+      // The owner cookie first (the access answer mints it); the post goes
+      // out by that cookie alone (postOutcome).
+      await widget.access.beforeWrite();
+      if (!mounted) return;
       final o = await postOutcome(
         api,
         '/certs',
@@ -209,6 +223,7 @@ class _CertPageState extends ConsumerState<CertPage> {
       });
       if (o.ok) {
         records.reload();
+        widget.access.reload();
         widget.onChanged?.call();
         ck.clearPhoto();
       }

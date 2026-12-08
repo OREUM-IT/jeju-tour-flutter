@@ -1,6 +1,10 @@
 /// ⛈️ 기상 악화 증빙 (challenge/Weather.tsx) — 진행 중 도전에 붙이는 모달
 /// (WeatherEvidenceModal) · 출발 인증 없이 내는 안전 하산 인증 화면
 /// (WeatherClaimPage) · 증빙 링크 (WeatherClaimLink).
+///
+/// Both posts go out without the member token, by this device's owner cookie
+/// alone (client/lib/record-access.ts postAsBrowser): a login that expired on
+/// the trail, or an auth server that is down, must not block the evidence.
 library;
 
 import 'package:flutter/material.dart';
@@ -24,6 +28,7 @@ import 'checkin.dart';
 import 'models.dart';
 import 'nickname.dart';
 import 'peaks.dart';
+import 'record_access.dart';
 
 WeatherEntry? lastWeather(ChSession? s) {
   final w = s?.weather;
@@ -107,6 +112,7 @@ class _WeatherEvidenceState extends ConsumerState<WeatherEvidenceBody> {
     });
     try {
       final p = ck.pos;
+      // 도전을 시작한 이 기기로 낸다 (postAsBrowser — 로그인 토큰 없이).
       final s = await ref
           .read(apiClientProvider)
           .post('/challenge/sessions/${widget.session.id}/weather', {
@@ -119,7 +125,7 @@ class _WeatherEvidenceState extends ConsumerState<WeatherEvidenceBody> {
             'accuracy': p?.accuracy,
             'altitude': p?.altitude,
             if (widget.demo && demoStorm) 'demoWeather': 'storm',
-          });
+          }, auth: ApiAuth.none);
       final session = ChSession.of(s);
       if (!mounted) return;
       setState(() => res = session);
@@ -345,10 +351,14 @@ class WeatherClaimPage extends ConsumerStatefulWidget {
     super.key,
     required this.nickname,
     required this.meta,
+    required this.access,
     this.onChanged,
   });
   final String nickname;
   final ChallengeMeta? meta;
+
+  /// Which sessions this viewer started (CertHub's useRecordAccess).
+  final RecordAccessStore access;
   final VoidCallback? onChanged;
   @override
   ConsumerState<WeatherClaimPage> createState() => _WeatherClaimPageState();
@@ -368,7 +378,9 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
     super.initState();
     final api = ref.read(apiClientProvider);
     sessions = Fetch(
-      () async => ChSession.list(await api.get('/challenge/sessions')),
+      () async => ChSession.list(
+        await api.get('/challenge/sessions', auth: ApiAuth.none),
+      ),
     );
   }
 
@@ -425,6 +437,10 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
     setState(() => busy = true);
     try {
       final p = ck.pos;
+      // The owner cookie first (the access answer mints it), then the claim
+      // by that cookie alone (postAsBrowser).
+      await widget.access.beforeWrite();
+      if (!mounted) return;
       final s = await ref
           .read(apiClientProvider)
           .post('/challenge/weather-claim', {
@@ -439,10 +455,11 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
             'altitude': p?.altitude,
             'demo': demo,
             if (demo && demoStorm) 'demoWeather': 'storm',
-          });
+          }, auth: ApiAuth.none);
       if (!mounted) return;
       setState(() => res = ChSession.of(s));
       sessions.reload();
+      widget.access.reload();
       widget.onChanged?.call();
     } on ApiException catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -453,7 +470,7 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: sessions,
+    listenable: Listenable.merge([sessions, widget.access]),
     builder: (context, _) => _build(context),
   );
 
@@ -463,11 +480,15 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
     final sm = MediaQuery.sizeOf(context).width >= 640;
     final nick = challengeNick(widget.nickname);
     final all = sessions.data ?? const <ChSession>[];
+    // 서버도 이 사람(이 기기 · 계정)이 시작한 진행 중 도전에만 붙인다 — 같은
+    // 이름을 쓰는 다른 사람의 도전이나 작성자 표시가 없는 예전 도전에는 붙지 않고
+    // 새 기록 (src/server.ts ownActiveSession; no legacy exception here).
     ChSession? active;
     for (final s in all) {
       if (s.nickname == nick &&
           s.courseId == courseId &&
-          s.status == 'active') {
+          s.status == 'active' &&
+          widget.access.owns(RecordKind.sessions, s.id)) {
         active = s;
         break;
       }
