@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -91,6 +93,31 @@ class SecureSessionStorage extends LocalStorage {
   static final key =
       'sb-${Uri.parse(ApiConfig.supabaseUrl).host.split('.').first}-auth-token';
 
+  /// `sb-<project ref>-auth-token`: the SDK's session key for any project.
+  static final _anyProject = RegExp(r'^sb-[a-z0-9]+-auth-token$');
+
+  /// Deletes sessions stored for a Supabase project other than the current
+  /// one and returns how many there were. The service moved from the Sydney
+  /// project to the Seoul one on 2026-11-30 (docs/supabase-seoul-migration.md
+  /// in the web source): the session an earlier build stored is never read
+  /// again, and it holds a refresh token. Found by the shape of its key, so
+  /// the old project's name stays out of the app. Best effort, never throws.
+  static Future<int> dropOtherProjects([ListableSecretStorage? storage]) async {
+    try {
+      final s = storage ?? SecureSecretStorage();
+      final stale = [
+        for (final k in await s.keys())
+          if (k != key && _anyProject.hasMatch(k)) k,
+      ];
+      for (final k in stale) {
+        await s.delete(k);
+      }
+      return stale.length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   final SecretStorage _storage;
 
   @override
@@ -149,6 +176,8 @@ abstract final class SupabaseBootstrap {
       ),
       debug: false,
     );
+    // Not awaited: start-up does not wait for the clean-up.
+    if (!kIsWeb) unawaited(SecureSessionStorage.dropOtherProjects());
     return _client = s.client;
   }();
 }

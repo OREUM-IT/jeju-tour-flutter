@@ -17,9 +17,11 @@ abstract final class ApiConfig {
   /// Override with `--dart-define=SITE_ORIGIN=https://host`.
   static const _configuredSite = String.fromEnvironment('SITE_ORIGIN');
 
-  static const supabaseUrl = 'https://ihxusatutbcivgpcnjmt.supabase.co';
+  /// The Seoul (ap-northeast-2) project the service moved to on 2026-11-30;
+  /// both values are copied from src/shared/supabase.ts and change together.
+  static const supabaseUrl = 'https://siwuksvbbcdojsvmkffz.supabase.co';
   static const supabasePublishableKey =
-      'sb_publishable_9VZMyp5X7IjrwU6W5v06DQ_jr1l01l_';
+      'sb_publishable_ZjUWFQ5UCxYYtvbyTwG6lw_o3LgMQeo';
 
   /// Default request timeout (web: none; app: 60 s).
   static const defaultTimeout = Duration(seconds: 60);
@@ -72,6 +74,15 @@ abstract final class ApiConfig {
     ];
     return exact.contains(p) || prefixes.any(p.startsWith);
   }
+
+  /// Whether [target] is inside the API base [base] — the scope of the
+  /// record-owner cookie (`Path=/api`, src/record-access.ts). On native every
+  /// such call carries it.
+  static bool isUnderBase(Uri base, Uri target) =>
+      target.scheme == base.scheme &&
+      target.host == base.host &&
+      target.port == base.port &&
+      target.path.startsWith(base.path);
 
   /// Community calls carry the guest cookie (src/community.ts).
   static bool isCommunityPath(String path) {

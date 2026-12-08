@@ -74,10 +74,12 @@ class ApiClient {
     Uri? baseUri,
     this.bearer,
     CommunityCookieJar? cookies,
+    RecordOwnerCookieJar? recordOwner,
     this.defaultTimeout = ApiConfig.defaultTimeout,
   }) : _client = client ?? http.Client(),
        baseUri = baseUri ?? ApiConfig.baseUri(),
-       cookies = cookies ?? (kIsWeb ? null : CommunityCookieJar());
+       cookies = cookies ?? (kIsWeb ? null : CommunityCookieJar()),
+       recordOwner = recordOwner ?? (kIsWeb ? null : RecordOwnerCookieJar());
 
   final http.Client _client;
   final Uri baseUri;
@@ -85,6 +87,10 @@ class ApiClient {
 
   /// Native community cookie jar (null on web: the browser keeps the cookie).
   final CommunityCookieJar? cookies;
+
+  /// Native record-owner cookie jar (null on web: the browser keeps the
+  /// cookie). Sent on every call to [baseUri], read from every response.
+  final RecordOwnerCookieJar? recordOwner;
 
   /// Set by F5 once Supabase is initialised.
   BearerProvider? bearer;
@@ -446,11 +452,16 @@ class ApiClient {
         }
       }
     }
-    final community = ApiConfig.isCommunityPath(path);
-    if (community && cookies != null) {
-      final cookie = await cookies!.cookieHeader();
-      if (cookie != null) headers['Cookie'] = cookie;
-    }
+    // Native only (both jars are null on web). Longest path first, as a
+    // browser orders them: the community cookie on /community paths, the
+    // record-owner cookie on every call to the API base.
+    final community = ApiConfig.isCommunityPath(path) ? cookies : null;
+    final owner = ApiConfig.isUnderBase(baseUri, target) ? recordOwner : null;
+    final ownerSent = await owner?.token();
+    _addCookies(headers, [
+      ?await community?.cookieHeader(),
+      if (ownerSent != null) '${owner!.name}=$ownerSent',
+    ]);
 
     final abort = Completer<void>();
     var timedOut = false;
@@ -474,9 +485,9 @@ class ApiClient {
         sent,
         abort.future.then<http.Response>((_) => throw const _Aborted()),
       ]);
-      if (community && cookies != null) {
-        await cookies!.absorb(response.headers['set-cookie']);
-      }
+      final setCookie = response.headers['set-cookie'];
+      await community?.absorb(setCookie);
+      await owner?.absorb(setCookie, sent: ownerSent);
       return response;
     } on _Aborted {
       throw _abortError(timedOut);
@@ -488,6 +499,27 @@ class ApiClient {
       timer.cancel();
       if (!abort.isCompleted) abort.complete();
     }
+  }
+
+  /// Puts the jar cookies in the request's one `Cookie` header
+  /// (`a=1; b=2`). A caller-supplied `Cookie` header stays in front, and a
+  /// cookie it names itself is not added a second time.
+  static void _addCookies(Map<String, String> headers, List<String> pairs) {
+    if (pairs.isEmpty) return;
+    final key = headers.keys.firstWhere(
+      (k) => k.toLowerCase() == 'cookie',
+      orElse: () => 'Cookie',
+    );
+    String nameOf(String pair) => pair.split('=').first.trim();
+    final own = [
+      for (final part in (headers[key] ?? '').split(';'))
+        if (part.trim().isNotEmpty) part.trim(),
+    ];
+    final named = own.map(nameOf).toSet();
+    headers[key] = [
+      ...own,
+      ...pairs.where((p) => !named.contains(nameOf(p))),
+    ].join('; ');
   }
 
   ApiException _abortError(bool timedOut) => timedOut

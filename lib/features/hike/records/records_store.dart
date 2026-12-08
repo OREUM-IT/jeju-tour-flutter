@@ -148,6 +148,7 @@ class HikeRecordsStore extends ChangeNotifier {
                client: client,
                baseUri: api.baseUri,
                cookies: api.cookies,
+               recordOwner: api.recordOwner,
                defaultTimeout: api.defaultTimeout,
              ),
        _ownsClient = client != null,
