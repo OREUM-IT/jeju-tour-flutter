@@ -202,22 +202,47 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
     _recovery = recovery;
     ref.listen(maintenanceProvider.select((m) => m.on), _onMaintenance);
     final maintenance = ref.watch(maintenanceProvider.select((m) => m.on));
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ExcludeSemantics(excluding: introOpen, child: widget.child),
-        ),
-        if (maintenance && !MediaQuery.supportsAnnounceOf(context))
-          const Positioned(
-            left: 0,
-            top: 0,
-            width: 1,
-            height: 1,
-            child: _MaintenanceSpoken(),
+    // The layers are siblings outside every route's focus scope, so the
+    // intro's 건너뛰기 and the Navigator are sorted together when the view
+    // itself is asked for its first (or last) focusable widget. The web build
+    // asks before the first layout — the first build's autofocus makes the
+    // browser focus the view — and the app's reading order would read their
+    // boxes then ("RenderBox was not laid out" in the console at every start
+    // through "/"). So the two layers are taken in the order they are written
+    // in, the app and then the intro; inside each the order stays the app's
+    // own (a Navigator takes the policy of the group around it).
+    final order =
+        FocusTraversalGroup.maybeOf(context) ?? ReadingOrderTraversalPolicy();
+    return FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FocusTraversalGroup(
+              policy: order,
+              child: ExcludeSemantics(
+                excluding: introOpen,
+                child: widget.child,
+              ),
+            ),
           ),
-        if (introOpen)
-          Positioned.fill(child: IntroSplash(onDone: _shell.closeIntro)),
-      ],
+          if (maintenance && !MediaQuery.supportsAnnounceOf(context))
+            const Positioned(
+              left: 0,
+              top: 0,
+              width: 1,
+              height: 1,
+              child: _MaintenanceSpoken(),
+            ),
+          if (introOpen)
+            Positioned.fill(
+              child: FocusTraversalGroup(
+                policy: order,
+                child: IntroSplash(onDone: _shell.closeIntro),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

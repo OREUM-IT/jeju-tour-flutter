@@ -196,7 +196,12 @@ class SmallSelect<T> extends StatelessWidget {
   }
 }
 
-/// type=number amount field.
+/// type=number amount field (min-h-10 rounded-lg border border-line
+/// bg-surface px-3 text-caption tabular-nums; UI.focus).
+///
+/// One outline, drawn by the field itself. `border: InputBorder.none` alone
+/// leaves the theme's enabled and focused outlines in place, which showed as
+/// a second outline inside a box border.
 class AmountField extends StatelessWidget {
   const AmountField({
     super.key,
@@ -213,30 +218,41 @@ class AmountField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.tokens;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 40),
-      decoration: fieldBox(
-        k,
-      ).copyWith(border: Border.all(color: invalid ? k.danger : k.line)),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.centerLeft,
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-eE]')),
-        ],
-        style: OreumType.caption.copyWith(
-          color: k.fg,
-          fontFeatures: const [FontFeature.tabularFigures()],
+    OutlineInputBorder outline(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final rest = outline(invalid ? k.danger : k.line);
+    final focused = outline(invalid ? k.danger : k.primaryBright, 2);
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-eE]')),
+      ],
+      style: OreumType.caption.copyWith(
+        color: k.fg,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: k.surface,
+        hoverColor: Colors.transparent,
+        constraints: const BoxConstraints(minHeight: 40),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
         ),
-        decoration: InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-          semanticCounterText: semanticLabel,
-        ),
+        border: rest,
+        enabledBorder: rest,
+        disabledBorder: rest,
+        errorBorder: rest,
+        focusedBorder: focused,
+        focusedErrorBorder: focused,
+        semanticCounterText: semanticLabel,
       ),
     );
   }
