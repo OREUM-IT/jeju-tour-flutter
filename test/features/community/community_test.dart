@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -507,5 +508,43 @@ void main() {
     final sent = b.where('POST', '/community/posts/$postId/report');
     expect(sent, hasLength(2));
     expect((sent.last.body as Map)['reason'], '광고 글입니다');
+  });
+
+  testWidgets('the comment field and the report reason are named by the '
+      'sentence above them (label htmlFor · label)', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpWp9(
+      tester,
+      const CommunityEntry(postId: postId),
+      backend: MockBackend([
+        (r) => r.method == 'GET' && r.path == '/community/posts/$postId'
+            ? ok(detail())
+            : null,
+      ]),
+      width: 1280,
+      height: 2400,
+    );
+    await settle(tester);
+    // The post body is a SelectableText: a read-only text field to the
+    // screen reader, not an input.
+    List<SemanticsData> textFields() => [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (node.getSemanticsData().flagsCollection.isTextField &&
+            !node.getSemanticsData().flagsCollection.isReadOnly)
+          node.getSemanticsData(),
+    ];
+    const hint = '따뜻한 한마디, 도움이 되는 여행 정보를 남겨 주세요.';
+    expect(find.text('익명으로 댓글 남기기'), findsOneWidget);
+    expect(textFields().single.label, '익명으로 댓글 남기기\n$hint');
+    await tester.enterText(field('comment-field'), '저도 다녀왔어요');
+    await settle(tester);
+    expect(textFields().single.label, '익명으로 댓글 남기기');
+
+    await tapIn(tester, find.byKey(const ValueKey('post-report')));
+    await settle(tester);
+    final reason = textFields().where((d) => d.label.startsWith('신고 사유'));
+    expect(reason.single.label, '신고 사유\n광고, 욕설, 개인정보 노출 등 사유를 알려 주세요.');
+    expectClean(tester);
+    handle.dispose();
   });
 }

@@ -299,36 +299,40 @@ class _InputFieldState extends State<_InputField> {
       children: [
         _Legend(f, choice: false),
         const SizedBox(height: 8),
-        TextField(
-          key: ValueKey('input-${f.id}'),
-          controller: _c,
-          onChanged: _set,
-          maxLength: f.type == FieldType.text ? (f.maxLength ?? 500) : null,
-          minLines: f.type == FieldType.text ? 2 : 1,
-          maxLines: f.type == FieldType.text ? 6 : 1,
-          keyboardType: switch (f.type) {
-            FieldType.number => TextInputType.numberWithOptions(
-              decimal: f.step != 1,
-              signed: (f.min ?? 0) < 0,
+        // `<label htmlFor={field.id}>` — the legend above names the input.
+        FieldName(
+          t(f.label),
+          child: TextField(
+            key: ValueKey('input-${f.id}'),
+            controller: _c,
+            onChanged: _set,
+            maxLength: f.type == FieldType.text ? (f.maxLength ?? 500) : null,
+            minLines: f.type == FieldType.text ? 2 : 1,
+            maxLines: f.type == FieldType.text ? 6 : 1,
+            keyboardType: switch (f.type) {
+              FieldType.number => TextInputType.numberWithOptions(
+                decimal: f.step != 1,
+                signed: (f.min ?? 0) < 0,
+              ),
+              FieldType.date => TextInputType.datetime,
+              FieldType.time => TextInputType.datetime,
+              _ => TextInputType.multiline,
+            },
+            inputFormatters: f.type == FieldType.number
+                ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.eE+-]'))]
+                : null,
+            style: QText2.body(k),
+            decoration: oreumFieldDecoration(
+              context,
+              hint: picker?.$3,
+              suffixIcon: picker == null
+                  ? null
+                  : IconButton(
+                      tooltip: t(f.label),
+                      onPressed: picker.$2,
+                      icon: OreumIcon(picker.$1, size: 18, color: k.fgMuted),
+                    ),
             ),
-            FieldType.date => TextInputType.datetime,
-            FieldType.time => TextInputType.datetime,
-            _ => TextInputType.multiline,
-          },
-          inputFormatters: f.type == FieldType.number
-              ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.eE+-]'))]
-              : null,
-          style: QText2.body(k),
-          decoration: oreumFieldDecoration(
-            context,
-            hint: picker?.$3,
-            suffixIcon: picker == null
-                ? null
-                : IconButton(
-                    tooltip: t(f.label),
-                    onPressed: picker.$2,
-                    icon: OreumIcon(picker.$1, size: 18, color: k.fgMuted),
-                  ),
           ),
         ),
         if (f.help != null) ...[

@@ -273,4 +273,43 @@ void main() {
     await settle(tester);
     expect(find.byType(TicketEditor), findsNothing);
   });
+
+  testWidgets('the fields of the editor are named by their labels; 티켓 이름 '
+      'without the * the web hides from screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpWp9(
+      tester,
+      const SingleChildScrollView(child: TicketsEntry()),
+      width: 1280,
+      height: 2400,
+      auth: FakeAuth(user: 'm-1'),
+      backend: ticketBackend(tickets: []),
+      overrides: [today, noFlights],
+    );
+    await settle(tester, 20);
+    await tapIn(tester, find.byKey(const ValueKey('ticket-add')));
+    await settle(tester);
+    List<String> labels() => [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (node.getSemanticsData().flagsCollection.isTextField)
+          node.getSemanticsData().label,
+    ];
+    final empty = labels();
+    expect(empty, contains('티켓 이름\n예: 김포 → 제주 항공권, 제주난타'));
+    // The date fields sit in a Stack with their picker button.
+    expect(empty, contains('이용일\nYYYY-MM-DD'));
+    expect(empty, contains('인원'));
+    expect(
+      empty.where((l) => l.isEmpty || l.startsWith('예:')),
+      isEmpty,
+      reason: 'every field has a name, and it comes first: $empty',
+    );
+
+    await tester.enterText(field('ticket-title'), '제주난타');
+    await settle(tester);
+    expect(labels(), contains('티켓 이름'));
+    expect(labels().where((l) => l.startsWith('티켓 이름')), hasLength(1));
+    expectClean(tester);
+    handle.dispose();
+  });
 }

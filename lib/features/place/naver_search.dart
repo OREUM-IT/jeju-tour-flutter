@@ -175,9 +175,8 @@ class _NaverPlaceSearchState extends ConsumerState<NaverPlaceSearch> {
               Row(
                 children: [
                   Expanded(
-                    child: Semantics(
-                      label: t('네이버 업체 검색어'),
-                      textField: true,
+                    child: FieldName(
+                      t('네이버 업체 검색어'),
                       child: TextField(
                         controller: _query,
                         enabled: !_busy,

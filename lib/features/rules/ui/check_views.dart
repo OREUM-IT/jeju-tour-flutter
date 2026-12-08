@@ -611,6 +611,7 @@ class _SeatsFieldState extends State<_SeatsField> {
               width: 128,
               child: OreumInput(
                 key: const ValueKey('rules-seats'),
+                semanticLabel: context.t('승차정원'),
                 controller: _c,
                 keyboardType: TextInputType.number,
                 inputFormatters: [

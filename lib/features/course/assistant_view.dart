@@ -15,6 +15,7 @@ import '../../i18n/i18n.dart';
 import '../../stores/course_draft_store.dart' show CourseDraft;
 import '../../theme/breakpoints.dart';
 import '../../theme/tokens.dart';
+import '../../ui/inputs.dart' show FieldName;
 import '../../ui/modal.dart' show modalScrim;
 import '../../ui/pressable.dart';
 import '../../ui/wx_credit_widget.dart';
@@ -520,26 +521,31 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _text,
-                      maxLength: 500,
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: _send,
-                      decoration: InputDecoration(
-                        counterText: '',
-                        isDense: true,
-                        hintText: t('예: 둘째 날은 바다 말고 오름으로'),
-                        hintStyle: body(context, color: k.fgDisabled),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: k.line),
+                    // Assistant.tsx `aria-label` — the placeholder alone is
+                    // gone once text is typed.
+                    child: FieldName(
+                      t('여행 비서에게 말하기'),
+                      child: TextField(
+                        controller: _text,
+                        maxLength: 500,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: _send,
+                        decoration: InputDecoration(
+                          counterText: '',
+                          isDense: true,
+                          hintText: t('예: 둘째 날은 바다 말고 오름으로'),
+                          hintStyle: body(context, color: k.fgDisabled),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: k.line),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: k.line),
+                          ),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: k.line),
-                        ),
+                        style: body(context),
                       ),
-                      style: body(context),
                     ),
                   ),
                   const SizedBox(width: 8),

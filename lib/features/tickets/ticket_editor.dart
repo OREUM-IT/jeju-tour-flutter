@@ -315,6 +315,7 @@ class _TicketEditorState extends ConsumerState<TicketEditor> {
         label: '${t('티켓 이름')} *',
         child: OreumField(
           key: const ValueKey('ticket-title'),
+          semanticLabel: t('티켓 이름'),
           controller: _ctl('title', v.title),
           enabled: !disabled,
           maxLength: 100,

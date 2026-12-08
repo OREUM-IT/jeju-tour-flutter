@@ -279,4 +279,20 @@ void main() {
     handle.dispose();
     await _close(tester);
   });
+
+  testWidgets('the place search is one text field named 장소 검색 '
+      '(aria-label), not an inert one beside the real one', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester, ThemeChoice.light);
+    expect(_textFieldLabels(tester).skip(2), ['장소 검색\n장소 이름으로 검색']);
+    expect(_textFieldLabels(tester), hasLength(3));
+
+    await tester.enterText(find.widgetWithText(TextField, '장소 이름으로 검색'), '성산');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_textFieldLabels(tester).last, '장소 검색');
+    expectClean(tester);
+    handle.dispose();
+    await _close(tester);
+  });
 }

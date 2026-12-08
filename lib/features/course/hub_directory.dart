@@ -420,6 +420,7 @@ class _PublicDataDirectoryState extends ConsumerState<PublicDataDirectory> {
               Expanded(
                 child: OreumInput(
                   controller: _query,
+                  semanticLabel: t('공공자료 이름·주소 검색'),
                   hint: t('이름 또는 주소'),
                   maxLength: 80,
                   textInputAction: TextInputAction.search,

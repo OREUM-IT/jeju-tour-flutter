@@ -23,9 +23,71 @@ class FieldLabel extends StatelessWidget {
   );
 }
 
+/// The accessible name of the text field under it — the web's `<label>`
+/// text, `aria-label`, or else its placeholder (components/ui.tsx Input ·
+/// SearchField · TagInput).
+///
+/// A plain label: it joins the text field's own semantics node, so the field
+/// is one node that keeps its name after text is typed (a hint drawn by
+/// [InputDecoration] is only part of the label while the field is empty).
+/// Never `Semantics(textField: true)` here: the field's render object sets
+/// that flag too, two configurations with a flag in common cannot share a
+/// node, and the wrapper would become a second, inert text field.
+class FieldName extends StatelessWidget {
+  const FieldName(this.name, {super.key, required this.child});
+  final String? name;
+  final Widget child;
+
+  /// The name a field takes: [given] (label / aria-label), else its [hint].
+  static String? of(String? given, String? hint) {
+    if (given != null && given.isNotEmpty) return given;
+    return hint != null && hint.isNotEmpty ? hint : null;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      name == null ? child : Semantics(label: name, child: child);
+}
+
+/// [hint] as `InputDecoration.hintText` draws it (input_decorator.dart
+/// `_getInlineHintStyle` + the hint `Text`), but not spoken: for
+/// `InputDecoration.hint` when the field's [FieldName] is the same sentence.
+/// [style] is the text field's style, [maxLines] its maxLines.
+Widget unspokenHint(
+  BuildContext context,
+  String hint, {
+  TextStyle? style,
+  TextStyle? hintStyle,
+  int? maxLines = 1,
+}) {
+  final theme = Theme.of(context);
+  final merged =
+      (theme.useMaterial3
+              ? theme.textTheme.bodyLarge!
+              : theme.textTheme.titleMedium!)
+          .merge(style)
+          .merge(hintStyle);
+  return ExcludeSemantics(
+    child: Text(
+      hint,
+      style: merged,
+      overflow:
+          merged.overflow ?? (maxLines == null ? null : TextOverflow.ellipsis),
+      textAlign: TextAlign.start,
+      maxLines: maxLines,
+    ),
+  );
+}
+
 /// FIELD — fill background, no border, radius 12, 16×10 padding, 16 px text;
 /// focus: surface + primary-bright border + 2 px primary-bright/30 ring
 /// (approximated by a 2 px border); error: danger border.
+///
+/// [hintIsName]: the field's accessible name ([FieldName]) is the same
+/// sentence as [hint] (the web's `placeholder` + equal `aria-label`, or a
+/// placeholder alone). The hint is then drawn exactly as before but kept out
+/// of the semantics tree, so the name is read once while the field is empty.
+/// [style] and [maxLines] must be the text field's own in that case.
 InputDecoration oreumFieldDecoration(
   BuildContext context, {
   String? hint,
@@ -34,16 +96,30 @@ InputDecoration oreumFieldDecoration(
   Widget? suffixIcon,
   EdgeInsetsGeometry? contentPadding,
   double radius = 12,
+  bool hintIsName = false,
+  TextStyle? style,
+  int? maxLines = 1,
 }) {
   final k = context.tokens;
   OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(radius),
     borderSide: BorderSide(color: c, width: w),
   );
+  final hintStyle = OreumType.body.copyWith(color: k.fgSubtle);
+  final unspoken = hintIsName && hint != null;
   return InputDecoration(
     isDense: true,
-    hintText: hint,
-    hintStyle: OreumType.body.copyWith(color: k.fgSubtle),
+    hintText: unspoken ? null : hint,
+    hint: unspoken
+        ? unspokenHint(
+            context,
+            hint,
+            style: style,
+            hintStyle: hintStyle,
+            maxLines: maxLines,
+          )
+        : null,
+    hintStyle: hintStyle,
     filled: true,
     fillColor: k.fill,
     hoverColor: Colors.transparent,
@@ -84,9 +160,15 @@ class OreumInput extends StatefulWidget {
     this.suffix,
     this.maxLines = 1,
     this.focusNode,
+    this.semanticLabel,
   });
 
   final String? label;
+
+  /// The field's accessible name when it is not the visible [label] (the
+  /// web's `aria-label`, or a `<label htmlFor>` drawn by the caller). Without
+  /// it the field is named by [label], else by [hint].
+  final String? semanticLabel;
   final TextEditingController? controller;
   final String? initialValue;
   final ValueChanged<String>? onChanged;
@@ -124,32 +206,44 @@ class _OreumInputState extends State<OreumInput> {
   Widget build(BuildContext context) {
     final k = context.tokens;
     final err = widget.error;
+    final name = FieldName.of(
+      widget.semanticLabel ?? widget.label,
+      widget.hint,
+    );
+    final style = OreumType.body.copyWith(color: k.fg);
+    final maxLines = widget.obscureText ? 1 : widget.maxLines;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.label != null) FieldLabel(widget.label!),
-        Opacity(
-          opacity: widget.enabled ? 1 : .5,
-          child: TextField(
-            controller: _c,
-            focusNode: widget.focusNode,
-            enabled: widget.enabled,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            maxLength: widget.maxLength,
-            keyboardType: widget.keyboardType,
-            obscureText: widget.obscureText,
-            autofillHints: widget.autofillHints,
-            textInputAction: widget.textInputAction,
-            inputFormatters: widget.inputFormatters,
-            maxLines: widget.obscureText ? 1 : widget.maxLines,
-            style: OreumType.body.copyWith(color: k.fg),
-            decoration: oreumFieldDecoration(
-              context,
-              hint: widget.hint,
-              error: err != null && err.isNotEmpty,
-              suffixIcon: widget.suffix,
+        FieldName(
+          name,
+          child: Opacity(
+            opacity: widget.enabled ? 1 : .5,
+            child: TextField(
+              controller: _c,
+              focusNode: widget.focusNode,
+              enabled: widget.enabled,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              maxLength: widget.maxLength,
+              keyboardType: widget.keyboardType,
+              obscureText: widget.obscureText,
+              autofillHints: widget.autofillHints,
+              textInputAction: widget.textInputAction,
+              inputFormatters: widget.inputFormatters,
+              maxLines: maxLines,
+              style: style,
+              decoration: oreumFieldDecoration(
+                context,
+                hint: widget.hint,
+                error: err != null && err.isNotEmpty,
+                suffixIcon: widget.suffix,
+                hintIsName: name == widget.hint,
+                style: style,
+                maxLines: maxLines,
+              ),
             ),
           ),
         ),
@@ -261,7 +355,9 @@ class OreumSelect<T> extends StatelessWidget {
 
 /// 검색 칸 (SearchField) — height 48, radius 16, fill, search icon 20 at
 /// left 16, text from 44. Enter calls [onSubmitted] (callers decide whether
-/// Enter searches; the explore AI search ignores it on purpose).
+/// Enter searches; the explore AI search ignores it on purpose). Named by
+/// [semanticLabel] (the web's `aria-label` / `<label htmlFor>`), else by
+/// [hint] (its placeholder).
 class SearchField extends StatelessWidget {
   const SearchField({
     super.key,
@@ -286,9 +382,10 @@ class SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.tokens;
-    return Semantics(
-      textField: true,
-      label: semanticLabel ?? hint,
+    final name = FieldName.of(semanticLabel, hint);
+    final style = OreumType.body.copyWith(color: k.fg);
+    return FieldName(
+      name,
       child: SizedBox(
         height: 48,
         child: TextField(
@@ -298,10 +395,12 @@ class SearchField extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           textInputAction: TextInputAction.search,
-          style: OreumType.body.copyWith(color: k.fg),
+          style: style,
           decoration: oreumFieldDecoration(
             context,
             hint: hint,
+            hintIsName: name == hint,
+            style: style,
             radius: 16,
             contentPadding: const EdgeInsets.only(
               right: 16,
@@ -470,26 +569,31 @@ class _TagInputState extends State<TagInput> {
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 128, maxWidth: 600),
                 child: IntrinsicWidth(
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    style: OreumType.body.copyWith(color: k.fg),
-                    onChanged: (v) {
-                      if (v.endsWith(',') || v.endsWith('，')) {
-                        if (v.substring(0, v.length - 1).trim().isNotEmpty) {
-                          _add(v.substring(0, v.length - 1));
-                        } else {
-                          _text.clear();
+                  // `<label htmlFor={id}>` — the label above names the input;
+                  // the placeholder is only there while there is no tag.
+                  child: FieldName(
+                    widget.label,
+                    child: TextField(
+                      controller: _text,
+                      focusNode: _focus,
+                      style: OreumType.body.copyWith(color: k.fg),
+                      onChanged: (v) {
+                        if (v.endsWith(',') || v.endsWith('，')) {
+                          if (v.substring(0, v.length - 1).trim().isNotEmpty) {
+                            _add(v.substring(0, v.length - 1));
+                          } else {
+                            _text.clear();
+                          }
                         }
-                      }
-                    },
-                    onSubmitted: (v) {
-                      if (v.trim().isNotEmpty) _add(v);
-                      _focus.requestFocus();
-                    },
-                    decoration: InputDecoration.collapsed(
-                      hintText: widget.value.isEmpty ? widget.hint : '',
-                      hintStyle: OreumType.body.copyWith(color: k.fgSubtle),
+                      },
+                      onSubmitted: (v) {
+                        if (v.trim().isNotEmpty) _add(v);
+                        _focus.requestFocus();
+                      },
+                      decoration: InputDecoration.collapsed(
+                        hintText: widget.value.isEmpty ? widget.hint : '',
+                        hintStyle: OreumType.body.copyWith(color: k.fgSubtle),
+                      ),
                     ),
                   ),
                 ),

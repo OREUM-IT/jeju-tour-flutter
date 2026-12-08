@@ -878,6 +878,7 @@ class _Aside extends StatelessWidget {
           SearchField(
             controller: p.searchCtl,
             onChanged: p.onSearch,
+            semanticLabel: context.t('장소 검색'),
             hint: context.t('예: 성산일출봉, 협재'),
           ),
           if (p.hits.isNotEmpty)

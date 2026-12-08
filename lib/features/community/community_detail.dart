@@ -218,6 +218,15 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
     }
   }
 
+  /// `<label htmlFor="community-comment">` — the sentence above the comment
+  /// field, which is also the field's name.
+  String _commentLabel({required bool member}) {
+    final t = context.translator.fn;
+    if (!member) return t('익명으로 댓글 남기기');
+    final n = ref.watch(memberNicknameProvider).nickname;
+    return t('{name} 님의 댓글', {'name': n.isNotEmpty ? n : t('회원')});
+  }
+
   @override
   Widget build(BuildContext context) {
     final k = context.tokens;
@@ -526,14 +535,7 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                auth.session != null
-                    ? t('{name} 님의 댓글', {
-                        'name': () {
-                          final n = ref.watch(memberNicknameProvider).nickname;
-                          return n.isNotEmpty ? n : t('회원');
-                        }(),
-                      })
-                    : t('익명으로 댓글 남기기'),
+                _commentLabel(member: auth.session != null),
                 style: OreumType.caption
                     .weight(FontWeight.w600)
                     .copyWith(color: k.fg),
@@ -541,6 +543,7 @@ class _CommunityDetailPageState extends ConsumerState<CommunityDetailPage> {
               const SizedBox(height: 8),
               OreumField(
                 key: const ValueKey('comment-field'),
+                semanticLabel: _commentLabel(member: auth.session != null),
                 controller: _comment,
                 enabled: !_busy,
                 maxLength: 2000,

@@ -18,6 +18,10 @@ import '../../ui/pressable.dart';
 
 /// `<label class="block text-label font-semibold">` + the field 4 px below.
 /// [small] is the caption label used by tickets and the community board.
+///
+/// As the web's `<label>` names the input inside it, the block names the
+/// [OreumField] under it ([nameOf]): by [label] alone, without the
+/// [trailing] '(필수)' / '(선택)'. The label stays a text of its own.
 class FieldBlock extends StatelessWidget {
   const FieldBlock({
     super.key,
@@ -36,6 +40,10 @@ class FieldBlock extends StatelessWidget {
   final bool small;
   final FontWeight weight;
   final double gap;
+
+  /// The label of the nearest [FieldBlock] above [context], if any.
+  static String? nameOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_FieldBlockName>()?.name;
 
   @override
   Widget build(BuildContext context) {
@@ -64,13 +72,23 @@ class FieldBlock extends StatelessWidget {
           style: style,
         ),
         SizedBox(height: gap),
-        child,
+        _FieldBlockName(name: label, child: child),
       ],
     );
   }
 }
 
-/// The web's FIELD input (fill, radius 12, 16 px text).
+class _FieldBlockName extends InheritedWidget {
+  const _FieldBlockName({required this.name, required super.child});
+  final String name;
+
+  @override
+  bool updateShouldNotify(_FieldBlockName old) => old.name != name;
+}
+
+/// The web's FIELD input (fill, radius 12, 16 px text). Its accessible name
+/// is [semanticLabel], else the label of the [FieldBlock] it is in, else its
+/// [hint] — one text-field node that keeps the name after text is typed.
 class OreumField extends StatelessWidget {
   const OreumField({
     super.key,
@@ -118,35 +136,45 @@ class OreumField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.tokens;
-    final field = Opacity(
-      opacity: enabled ? 1 : .6,
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        enabled: enabled,
-        readOnly: readOnly,
-        onChanged: onChanged,
-        onSubmitted: onSubmitted,
-        maxLength: maxLength,
-        keyboardType: keyboardType,
-        obscureText: obscureText,
-        autofillHints: autofillHints,
-        inputFormatters: inputFormatters,
-        textCapitalization: textCapitalization,
-        textInputAction: textInputAction,
-        minLines: obscureText ? 1 : minLines,
-        maxLines: obscureText ? 1 : maxLines,
-        style: OreumType.body.copyWith(color: k.fg),
-        decoration: oreumFieldDecoration(
-          context,
-          hint: hint,
-          error: error,
-          prefixIcon: prefixIcon,
+    final name = FieldName.of(
+      semanticLabel ?? FieldBlock.nameOf(context),
+      hint,
+    );
+    final style = OreumType.body.copyWith(color: k.fg);
+    final lines = obscureText ? 1 : maxLines;
+    return FieldName(
+      name,
+      child: Opacity(
+        opacity: enabled ? 1 : .6,
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          enabled: enabled,
+          readOnly: readOnly,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          maxLength: maxLength,
+          keyboardType: keyboardType,
+          obscureText: obscureText,
+          autofillHints: autofillHints,
+          inputFormatters: inputFormatters,
+          textCapitalization: textCapitalization,
+          textInputAction: textInputAction,
+          minLines: obscureText ? 1 : minLines,
+          maxLines: lines,
+          style: style,
+          decoration: oreumFieldDecoration(
+            context,
+            hint: hint,
+            error: error,
+            prefixIcon: prefixIcon,
+            hintIsName: name == hint,
+            style: style,
+            maxLines: lines,
+          ),
         ),
       ),
     );
-    if (semanticLabel == null) return field;
-    return Semantics(label: semanticLabel, textField: true, child: field);
   }
 }
 
