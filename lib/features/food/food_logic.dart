@@ -367,7 +367,10 @@ bool? openNow(CoursePlace p, KstNow at) {
 /// - Russian: Cyrillic comes before Latin; ё sorts with е (a tie-break
 ///   only), й is the letter after и.
 /// - Spanish: ñ is the letter after n.
-/// - Korean: Hangul comes before Latin.
+/// - Korean: Hangul comes before Latin. A syllable with a final consonant
+///   counts as the open syllable followed by that consonant, as in the
+///   browser: a Latin letter or kana right after an open syllable sorts
+///   after the same syllable closed (카페베네 · 카펫 · 카페A).
 /// - Thai: Thai comes before Latin. A leading vowel (เ แ โ ใ ไ) sorts
 ///   behind the consonant that follows it (เกาะ under ก); the tone and
 ///   other marks above a letter only break ties; spaces and punctuation
@@ -380,16 +383,27 @@ bool? openNow(CoursePlace p, KstNow at) {
 /// What still differs from the browser:
 /// - The order *among* punctuation marks and symbols is by code unit, and
 ///   accented letters outside Latin-1 and Vietnamese are not folded.
+/// - An emoji, and a symbol outside ASCII, Latin-1, general punctuation and
+///   arrows (☆ ✏ 「 」, fullwidth forms such as １), is placed like a letter
+///   of a foreign script, by its code unit behind Latin: a name that starts
+///   with one comes after the Latin names (and after the screen language's
+///   own), where the browser lists it before the digits. The same on every
+///   screen.
 /// - Japanese screens: hiragana and katakana sort by code unit (all hiragana
 ///   before all katakana), where the browser treats あ and ア, か and が as
 ///   the same letter and interleaves them; kanji sort by code unit, not in
 ///   the browser's JIS order.
 /// - Chinese screens (简体 · 繁體 · 廣東話): hanzi sort by code unit, not by
 ///   pinyin or stroke count, and after Latin where the browser lists them
-///   before it.
+///   before it. On the 廣東話 screen the browser's own order is not fixed:
+///   'yue' has no rules of its own there, so it follows the browser's
+///   language.
 /// - Korean screens: hanja sort by code unit after Latin (the browser lists
-///   them among the Hangul names, by their reading), and a lone jamo (ㄱ)
-///   comes before every syllable (the browser: ㄱ · 가 … 깋 · ㄴ · 나).
+///   them among the Hangul names, by their reading), so hanja right after an
+///   open syllable come after the same syllable closed (제줏 · 제주漢; the
+///   browser: 제주漢 · 제줏), and so does an emoji or a fullwidth digit there
+///   (각 · 가１; the browser: 가１ · 각). A lone jamo (ㄱ) comes before every
+///   syllable (the browser: ㄱ · 가 … 깋 · ㄴ · 나).
 /// - On every screen the scripts that are not the screen language's own
 ///   follow Latin by code unit (Cyrillic · Thai · kana · Han · Hangul); the
 ///   browser's order is Cyrillic · Thai · Hangul · kana · Han.
@@ -640,9 +654,23 @@ class _NameKey {
                 (th && base >= 0x0E01 && base <= 0x0E4F)
           ? 2 // the screen language's own script before Latin
           : 3;
-      primary.add((group << 24) | (base << 2));
+      // 한글 음절 (U+AC00–D7A3) with a final consonant, on Korean screens: the
+      // browser compares it as its jamo, so what follows the open syllable
+      // (카페 + A) is weighed against the final consonant (카펫). Two weights:
+      // the open syllable, then the final consonant, which lies behind every
+      // syllable (U+D7A5 and up, past the syllables of [_isHangul]) and so
+      // keeps the code unit order among Hangul-only names.
+      final batchim = ko && base >= 0xAC00 && base <= 0xD7A3
+          ? (base - 0xAC00) % 28
+          : 0;
+      primary.add((group << 24) | ((base - batchim) << 2));
       secondary.add(0);
       tertiary.add(third);
+      if (batchim != 0) {
+        primary.add((2 << 24) | ((0xD7A4 + batchim) << 2));
+        secondary.add(0);
+        tertiary.add(0);
+      }
       if (d != null) {
         for (var j = 1; j < d.length; j++) {
           mark(d[j]);

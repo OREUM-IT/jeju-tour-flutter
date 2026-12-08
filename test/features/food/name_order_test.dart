@@ -657,6 +657,58 @@ void main() {
     expect(names, ['(가)', '9가', '가', 'A']);
   });
 
+  test('Korean screens: what follows an open syllable is weighed against '
+      'the final consonant of the closed one', () {
+    // Node: [...].sort(new Intl.Collator('ko').compare). The browser compares
+    // a syllable as its jamo: 카펫 is 카페 + ㅅ, and ㅅ (Hangul) comes before
+    // A (Latin) on a Korean screen; a space, a digit and the next syllable
+    // still come before the final consonant.
+    _expectOrder([
+      '카페',
+      '카페 A',
+      '카페1',
+      '카페베네',
+      '카펫',
+      '카페A',
+      '카페B',
+    ], AppLocale.ko);
+    _expectOrder(['가', '가 나', '가1', '가나', '각', '갂', '가A', '가z'], AppLocale.ko);
+    // Node, kana after the open syllable: 제주도 | 제줏 | 제주DT점 | 제주あ.
+    _expectOrder(['제주 DT', '제주도', '제줏', '제주DT점', '제주あ'], AppLocale.ko);
+    // Only on Korean screens: elsewhere Latin comes before Hangul and the
+    // syllable stays one letter (Node 'en' and 'ja': 카페A | 카펫).
+    for (final l in [null, AppLocale.en, AppLocale.ja]) {
+      expect(nameCompare('카페A', '카펫', l), lessThan(0), reason: '$l');
+      expect(nameCompare('가z', '각', l), lessThan(0), reason: '$l');
+    }
+  });
+
+  test('Korean screens: names in Hangul only keep the order of their '
+      'syllables', () {
+    // The final consonant's own weight lies behind every syllable, so two
+    // names without another script compare as their code units do.
+    final r = Random(20261208);
+    String name() => String.fromCharCodes([
+      for (var i = r.nextInt(4) + 1; i > 0; i--)
+        // Few distinct syllables, so that long common prefixes occur.
+        0xAC00 +
+            (r.nextBool()
+                ? r.nextInt(60)
+                : 588 * r.nextInt(19) + r.nextInt(28)),
+    ]);
+    for (var n = 0; n < 20000; n++) {
+      final a = name(), b = name();
+      expect(
+        nameCompare(a, b, AppLocale.ko).sign,
+        a.compareTo(b).sign,
+        reason: '"$a" against "$b"',
+      );
+    }
+    // A mark, a digit and a lone jamo after an open syllable stay before the
+    // closed one (Node 'ko' gives this order too).
+    _expectOrder(['가-다', '가1', '가ㄱ', '가나', '각', '각ㄱ', '각가', '갂'], AppLocale.ko);
+  });
+
   test('Thai names sort as Intl.Collator("th") sorts them', () {
     expect(_th.length, greaterThanOrEqualTo(60));
     _expectOrder(_th, AppLocale.th);

@@ -6,6 +6,7 @@
 /// 'Chuyến đi của tôi' …): two 15 px lines under the 22 px icon are exactly
 /// 56 px; a third or fourth line (a larger system text size, a 320 px
 /// screen) makes the bar grow with its tallest cell. Only a fifth line is cut.
+/// The toast reads the bar's height and stays above it ([ToastClearance]).
 library;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import '../ui/icons/oreum_icons.dart';
 import '../ui/pressable.dart';
+import '../ui/toast.dart';
 import 'intents.dart';
 import 'menus.dart';
 
@@ -25,7 +27,10 @@ class AppBottomNav extends ConsumerWidget {
   final AppView view;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ToastClearance(child: _bar(context, ref));
+
+  Widget _bar(BuildContext context, WidgetRef ref) {
     final k = context.tokens;
     final intents = ref.read(appIntentsProvider);
     final current = menuOf(view);
