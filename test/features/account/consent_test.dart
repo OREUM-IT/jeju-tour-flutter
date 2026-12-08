@@ -26,6 +26,12 @@ final agreeLink = find.byKey(const ValueKey('signup-privacy-link'));
 final socialLink = find.byKey(const ValueKey('social-privacy-link'));
 final submit = find.byKey(const ValueKey('member-submit'));
 
+/// '필수' under the box while a submit without the tick stands refused.
+final required = find.descendant(
+  of: find.byType(PrivacyConsentCheck),
+  matching: find.text('필수'),
+);
+
 Checkbox box(WidgetTester tester) => tester.widget<Checkbox>(
   find.descendant(
     of: find.byType(PrivacyConsentCheck),
@@ -57,8 +63,8 @@ void main() {
   });
 
   testWidgets('sign-up does not go on while the box is not ticked — no '
-      'request, no message, the box gets the focus — and goes on once it '
-      'is', (tester) async {
+      "request, the box gets the focus and '필수' under it — and goes on "
+      'once it is', (tester) async {
     final b = signupBackend();
     await pumpWp9(tester, const AccountEntry(), backend: b, auth: realAuth(b));
     await settle(tester);
@@ -77,11 +83,13 @@ void main() {
     );
     expect(find.text('1단계 · 계정 정보'), findsOneWidget);
     expect(find.text('처리 중…'), findsNothing);
-    // The submit button is not disabled and no message of the page's own
-    // is shown (the web leaves this to the browser's `required` check).
+    // The submit button is not disabled and the page's own error box stays
+    // empty (the web leaves this to the browser's `required` check, whose
+    // bubble at the box the caption under it stands for).
     expect(find.text('인증코드 받기'), findsOneWidget);
     expect(find.byKey(const ValueKey('member-token')), findsNothing);
     expect(box(tester).focusNode!.hasFocus, isTrue);
+    expect(required, findsOneWidget);
     expect(
       tester
           .widget<PrivacyConsentCheck>(find.byType(PrivacyConsentCheck))
@@ -104,6 +112,7 @@ void main() {
           .invalid,
       isFalse,
     );
+    expect(required, findsNothing);
     await tapIn(tester, submit);
     await settle(tester);
     expect(
@@ -255,7 +264,10 @@ void main() {
         hasTapAction: true,
       ),
     );
-    expect(link.getSemanticsData().linkUrl, Uri.parse(privacyUrl));
+    // No address on the node: on Flutter web a link with one becomes
+    // `<a href>` without a target and the browser follows it in the app's
+    // own tab as well (the tap opens the policy outside).
+    expect(link.getSemanticsData().linkUrl, isNull);
     expect(
       link.id,
       isNot(tester.getSemantics(checkbox).id),
@@ -282,7 +294,8 @@ void main() {
   });
 
   testWidgets('a refused submit marks the box invalid for assistive '
-      'technology until it is ticked', (tester) async {
+      "technology and says '필수' under it, in the danger colour and as a "
+      'live region, until it is ticked', (tester) async {
     final semantics = tester.ensureSemantics();
     final b = signupBackend();
     await pumpWp9(tester, const AccountEntry(), backend: b, auth: realAuth(b));
@@ -297,18 +310,37 @@ void main() {
       tester.getSemantics(checkbox).getSemanticsData().validationResult,
       SemanticsValidationResult.none,
     );
+    expect(required, findsNothing);
     await tapIn(tester, submit);
     await settle(tester);
     expect(
       tester.getSemantics(checkbox).getSemanticsData().validationResult,
       SemanticsValidationResult.invalid,
     );
+    // Not by colour alone: a word under the box, announced when it appears.
+    expect(required, findsOneWidget);
+    expect(
+      tester.getSemantics(required),
+      isSemantics(label: '필수', isLiveRegion: true),
+    );
+    final context = tester.element(required);
+    expect(tester.widget<Text>(required).style!.color, context.tokens.danger);
+    expect(
+      tester.getTopLeft(required).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(checkbox).dy),
+      reason: 'under the box',
+    );
+    // The box still has the focus and the danger border.
+    expect(box(tester).focusNode!.hasFocus, isTrue);
+    expect(box(tester).side!.color, context.tokens.danger);
     await tapIn(tester, agree);
     await tester.pump();
     expect(
       tester.getSemantics(checkbox).getSemanticsData().validationResult,
       SemanticsValidationResult.none,
     );
+    expect(required, findsNothing);
+    expectClean(tester);
     semantics.dispose();
   });
 

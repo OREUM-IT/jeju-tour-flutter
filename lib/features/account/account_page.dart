@@ -20,6 +20,7 @@ import '../../app/menus.dart';
 import '../../auth/account_return.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/auth_providers.dart';
+import '../../auth/social_auth_service.dart';
 import '../../auth/supabase_bootstrap.dart';
 import '../../core/maintenance.dart';
 import '../../data/providers.dart';
@@ -128,6 +129,12 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   final _agreeFocus = FocusNode();
   String? _sessionUser;
 
+  /// The social block's messages live in this service, not in the block
+  /// (SocialAuth.tsx keeps them in component state, gone with the view):
+  /// they are cleared when the account they were about is left. Read here
+  /// because [_accountDeleted] may run after this screen is gone.
+  late final SocialAuthService _social;
+
   bool get _verifying =>
       _mode == AccountMode.verify ||
       (_mode == AccountMode.signup && _signupPending);
@@ -135,6 +142,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   @override
   void initState() {
     super.initState();
+    _social = ref.read(socialAuthProvider);
     final pending = _pending.read();
     _mode = pending.isNotEmpty ? AccountMode.signup : AccountMode.login;
     _signupPending = pending.isNotEmpty;
@@ -197,7 +205,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     }
     if (_verifying && !recovery && _token.text.trim().length < 6) return;
     // The consent box is `required`: the browser does not submit, shows no
-    // message of the page's own and moves the focus to the box.
+    // message of the page's own and moves the focus to the box, with its
+    // own sentence at it (here '필수' under the box, PrivacyConsentCheck).
     if (!recovery &&
         _mode == AccountMode.signup &&
         !_signupPending &&
@@ -321,6 +330,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       _signupComplete = false;
       _mode = AccountMode.login;
       _clearPasswords();
+      _social.clearMessages();
     } catch (_) {
       _error = '로그아웃하지 못했습니다. 다시 시도해 주세요.';
     } finally {
@@ -331,6 +341,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   /// AccountDelete onDeleted — the account is gone and this device's sign-in
   /// was removed: the sign-in form with the closing sentence.
   void _accountDeleted() {
+    _social.clearMessages();
     if (!mounted) return;
     setState(() {
       _signupComplete = false;

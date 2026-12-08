@@ -230,23 +230,45 @@ class _AccountDeleteState extends ConsumerState<AccountDelete> {
     final userId = widget.userId;
     final removePublic = _removePublic;
     final onDeleted = widget.onDeleted;
-    var gone = false;
+    final social = ref.read(socialAuthProvider);
+    var outcome = AccountGone.no;
     try {
       await api.delete(userId, removePublic: removePublic);
-      gone = true;
+      outcome = AccountGone.gone;
     } catch (e) {
       // A 401 may mean an earlier request already deleted the account and
       // only its answer was lost — Supabase is asked whether the member is
-      // still there.
-      gone =
-          e is AccountDeleteError &&
-          e.status == 401 &&
-          await auth.accountGone();
+      // still there. It is asked with the sign-in this device has now, so
+      // only while that is still the member the request was for.
+      if (e is AccountDeleteError && e.status == 401 && auth.userId == userId) {
+        outcome = await auth.accountGone();
+      }
     }
-    if (gone) {
-      await auth.forgetSession();
-      onDeleted();
-      return;
+    // The answer can come late (the request is never cut): the member may
+    // have signed out and someone else signed in on this device since.
+    // Their sign-in is not this request's to remove, and the closing
+    // sentence is not theirs.
+    final now = auth.userId;
+    final sameMember = now == null || now == userId;
+    switch (outcome) {
+      case AccountGone.gone:
+        if (sameMember) {
+          await auth.forgetSession();
+          onDeleted();
+        }
+        return;
+      case AccountGone.sessionEnded:
+        // Nothing was deleted: the member signed out elsewhere and this
+        // sign-in no longer works. As supabase-js does on that answer, only
+        // this device's sign-in is dropped — the sign-in form follows, with
+        // neither the closing sentence nor a failure.
+        if (now == userId) {
+          await auth.forgetSession();
+          social.clearMessages();
+        }
+        return;
+      case AccountGone.no:
+        break;
     }
     if (!life.isCancelled && mounted) {
       setState(() {
@@ -322,40 +344,44 @@ class _AccountDeleteState extends ConsumerState<AccountDelete> {
           enabled: !_deleting,
           onChanged: (v) => setState(() => _agree = v),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: OreumButton(
-                key: const ValueKey('account-delete-cancel'),
-                block: true,
-                variant: ButtonVariant.secondary,
-                onPressed: _deleting ? null : _close,
-                child: Text(context.t('취소')),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OreumButton(
-                key: const ValueKey('account-delete-submit'),
-                block: true,
-                variant: ButtonVariant.danger,
-                onPressed: !_agree || _deleting ? null : _remove,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_deleting) ...[
-                      const Spinner(color: Colors.white),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(context.t(_deleting ? '탈퇴 처리 중…' : '탈퇴하기')),
-                    ),
-                  ],
+        // `flex gap-2`: the two buttons are as tall as the taller one when a
+        // label wraps (탈퇴하기 in Russian · Spanish · Vietnamese at 360 px).
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: OreumButton(
+                  key: const ValueKey('account-delete-cancel'),
+                  block: true,
+                  variant: ButtonVariant.secondary,
+                  onPressed: _deleting ? null : _close,
+                  child: Text(context.t('취소')),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: OreumButton(
+                  key: const ValueKey('account-delete-submit'),
+                  block: true,
+                  variant: ButtonVariant.danger,
+                  onPressed: !_agree || _deleting ? null : _remove,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_deleting) ...[
+                        const Spinner(color: Colors.white),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(context.t(_deleting ? '탈퇴 처리 중…' : '탈퇴하기')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
       if (info != null && !info.canDelete)

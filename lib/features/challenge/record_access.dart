@@ -61,7 +61,9 @@ class RecordAccessStore extends ChangeNotifier implements RecordPermissions {
   Future<void> _pending = Future.value();
   bool _disposed = false;
 
-  /// The last answer (null: none yet, or it could not be had).
+  /// The last answer (null: none yet, or it could not be had). The screens
+  /// ask [ready] and [owns]; this is for tests.
+  @visibleForTesting
   RecordAccess? get data => _data;
 
   @override
@@ -76,7 +78,8 @@ class RecordAccessStore extends ChangeNotifier implements RecordPermissions {
   Future<void> reload() => _pending = _load(++_gen);
 
   /// Completes when the call in flight has been answered or has failed (at
-  /// once when none is).
+  /// once when none is). No screen waits for it; this is for tests.
+  @visibleForTesting
   Future<void> get settled => _pending;
 
   /// The signed-in account changed: the answer held was the previous

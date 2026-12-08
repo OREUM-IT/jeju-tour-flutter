@@ -311,11 +311,13 @@ void main() {
       ),
       isTrue,
     );
+    // Tokens in a link are not an auth return on a device: the app signs
+    // in with PKCE (callback_links_test.dart).
     expect(
       AuthRedirect.isCallback(
         Uri.parse('kr.oreumit.app://auth-callback#access_token=x'),
       ),
-      isTrue,
+      isFalse,
     );
     expect(
       AuthRedirect.isCallback(Uri.parse('kr.oreumit.app://other?code=abc')),

@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jeju_tour_flutter/app/footer.dart';
 import 'package:jeju_tour_flutter/app/header.dart';
 import 'package:jeju_tour_flutter/app/shell_state.dart';
-import 'package:jeju_tour_flutter/core/privacy.dart';
 
 import '../features/account/launch_recorder.dart';
 import 'app_harness.dart';
@@ -54,7 +53,10 @@ void main() {
           hasTapAction: true,
         ),
       );
-      expect(link.getSemanticsData().linkUrl, Uri.parse(privacyUrl));
+      // No address on the node: on Flutter web a link with one becomes
+      // `<a href>` without a target and the browser follows it in the app's
+      // own tab as well (the tap opens the policy outside).
+      expect(link.getSemanticsData().linkUrl, isNull);
       expect(link.rect.height, greaterThanOrEqualTo(44));
 
       await tester.tap(inFooter('개인정보처리방침'));

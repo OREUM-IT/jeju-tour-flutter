@@ -26,6 +26,29 @@ http.Response _noSuchUser([int status = 403]) => _json({
   'msg': 'User from sub claim in JWT does not exist',
 }, status);
 
+/// Supabase's answer when the token's session was ended (signed out on
+/// another device) and the member still exists — as the 2024-01-01 API
+/// writes it, and as the older one does.
+http.Response _sessionEnded({required bool legacy}) => legacy
+    ? _json({
+        'code': 403,
+        'error_code': 'session_not_found',
+        'msg': 'Session from session_id claim in JWT does not exist',
+      }, 403)
+    : http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'code': 'session_not_found',
+            'message': 'Session from session_id claim in JWT does not exist',
+          }),
+        ),
+        403,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'x-supabase-api-version': '2024-01-01',
+        },
+      );
+
 class _Supabase {
   _Supabase(this.answer);
   final Future<http.Response> Function(http.Request) answer;
@@ -166,7 +189,7 @@ void main() {
     for (final status in [401, 403, 404]) {
       test('$status to the user read: gone', () async {
         final (auth, s) = await member((_) async => _noSuchUser(status));
-        expect(await auth.accountGone(), isTrue);
+        expect(await auth.accountGone(), AccountGone.gone);
         final read = s.to('user').single;
         expect(read.method, 'GET');
         expect(read.headers['Authorization'], 'Bearer token-m1');
@@ -174,11 +197,45 @@ void main() {
       });
     }
 
+    // The web does not take this for a deleted account: supabase-js turns
+    // the code into AuthSessionMissingError (status 400) and only drops the
+    // browser's sign-in (auth-js lib/fetch.js handleError).
+    for (final legacy in [false, true]) {
+      test('session_not_found (${legacy ? 'error_code' : 'code'}): the '
+          'session ended, the member is not gone — and nothing is changed '
+          'here', () async {
+        final (auth, s) = await member(
+          (_) async => _sessionEnded(legacy: legacy),
+        );
+        expect(await auth.accountGone(), AccountGone.sessionEnded);
+        expect(s.to('user'), hasLength(1));
+        expect(s.to('logout'), isEmpty);
+        expect(auth.userId, 'm1', reason: 'the caller decides');
+        expect(s.client.currentSession, isNotNull);
+        auth.dispose();
+      });
+    }
+
+    test(
+      'any other code with 403 stays gone, as on the web (bad_jwt)',
+      () async {
+        final (auth, _) = await member(
+          (_) async => _json({
+            'code': 403,
+            'error_code': 'bad_jwt',
+            'msg': 'invalid JWT: unable to parse or verify signature',
+          }, 403),
+        );
+        expect(await auth.accountGone(), AccountGone.gone);
+        auth.dispose();
+      },
+    );
+
     test('the member is still there: not gone', () async {
       final (auth, _) = await member(
         (_) async => _json(sessionJson('m1')['user'] as Object),
       );
-      expect(await auth.accountGone(), isFalse);
+      expect(await auth.accountGone(), AccountGone.no);
       auth.dispose();
     });
 
@@ -187,7 +244,7 @@ void main() {
         final (auth, _) = await member(
           (_) async => _json({'msg': 'no'}, status),
         );
-        expect(await auth.accountGone(), isFalse);
+        expect(await auth.accountGone(), AccountGone.no);
         auth.dispose();
       });
     }
@@ -196,7 +253,7 @@ void main() {
       final (auth, _) = await member(
         (_) async => throw http.ClientException('offline'),
       );
-      expect(await auth.accountGone(), isFalse);
+      expect(await auth.accountGone(), AccountGone.no);
       auth.dispose();
     });
 
@@ -205,11 +262,11 @@ void main() {
       () async {
         final s = _Supabase((_) async => _noSuchUser());
         final auth = AuthController(s.client);
-        expect(await auth.accountGone(), isFalse);
+        expect(await auth.accountGone(), AccountGone.no);
         expect(s.seen, isEmpty);
         auth.dispose();
         final none = AuthController(null);
-        expect(await none.accountGone(), isFalse);
+        expect(await none.accountGone(), AccountGone.no);
         none.dispose();
       },
     );
@@ -243,7 +300,7 @@ void main() {
         jsonEncode(sessionJson('m1')..['access_token'] = expired),
       );
       final auth = AuthController(s.client);
-      expect(await auth.accountGone(), isFalse);
+      expect(await auth.accountGone(), AccountGone.no);
       expect(s.to('token'), hasLength(1));
       expect(s.to('user').single.headers['Authorization'], 'Bearer $renewed');
       auth.dispose();

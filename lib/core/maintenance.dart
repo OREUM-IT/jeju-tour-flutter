@@ -20,7 +20,10 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../data/providers.dart' show apiClientProvider;
 import 'api/api_client.dart';
 
-/// MAINTENANCE_CODE — the `code` of the server's 503 envelope.
+/// MAINTENANCE_CODE — the `code` of the server's 503 envelope. Nothing in
+/// the app looks at it (a refused write shows the envelope's message like
+/// any other failure); the tests build the server's answer with it.
+@visibleForTesting
 const maintenanceCode = 'MAINTENANCE';
 
 /// MAINTENANCE_MESSAGE — verbatim: the notice strip, the account screen's

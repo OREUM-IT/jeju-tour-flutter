@@ -40,7 +40,13 @@ class TripsEntry extends ConsumerWidget {
       // when the pending return is course-save (savingCourse), never the
       // theme one.
       final stored = ref.read(accountReturnProvider).read();
+      // The web mounts the account screen anew whenever the view changes
+      // (App.tsx `view === 'saved' && !auth.session && <AccountPage …/>`):
+      // the form of an earlier visit — a ticked consent box, a typed
+      // password — is not there when 내 여행 is opened again. This tab stays
+      // alive behind the others, so the screen is keyed by the visit.
       return AccountEntry(
+        key: ValueKey('account-$reloadKey'),
         returnTo: stored == AccountReturn.courseSave
             ? AccountReturn.courseSave
             : AccountReturn.saved,

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../app/locations.dart' show isSharePath;
+import '../app/locations.dart' show isSharePath, queryOf;
 import '../core/api/api_config.dart';
 import '../core/api/cookie_jar.dart';
 
@@ -18,49 +18,78 @@ abstract final class AuthRedirect {
   /// Flutter web, the app scheme on devices.
   static String get url => kIsWeb ? '${Uri.base.origin}/?account=1' : native;
 
-  /// The SDK's default rule: any of access_token / code / error / error_code /
-  /// error_description in the query or fragment. On devices only links to
-  /// the callback (or the site with ?account) are treated as auth returns so
-  /// universal links for other routes are left to the router.
+  /// Whether [uri] is an auth return the SDK may act on — the one gate
+  /// between a received link and the SDK: supabase_flutter hands a link to
+  /// `getSessionFromUrl` only when this says yes
+  /// (`detectSessionInUriPredicate`), and the social sign-in listener asks
+  /// it too.
   ///
-  /// A shared link (https://www.oreumit.com/app/?…) is never an auth return,
-  /// whatever it carries: the web removes these values from such a link
-  /// before its auth client can see them (client/lib/share-link.ts
-  /// appLinkPath · AUTH_KEYS), and the router ignores them too
-  /// (lib/app/locations.dart shareRoot).
-  static bool isCallback(Uri uri) {
-    final fragment = _splitFragment(uri.fragment);
-    bool has(String k) =>
-        uri.queryParameters.containsKey(k) || fragment.containsKey(k);
-    final carries =
-        has('access_token') ||
+  /// **On devices** a link is an auth return only when
+  /// - it is the app's callback (`kr.oreumit.app://auth-callback`) or the
+  ///   site with `?account`, never a shared link
+  ///   (https://www.oreumit.com/app/?…: the web removes the auth values from
+  ///   such a link before its auth client can see them —
+  ///   client/lib/share-link.ts appLinkPath · AUTH_KEYS — and the router
+  ///   ignores them too, lib/app/locations.dart shareRoot);
+  /// - it carries `code`, or `error` / `error_code` / `error_description`;
+  /// - and it carries neither `access_token` nor `refresh_token`, in the
+  ///   query or the fragment.
+  ///
+  /// The app signs in with PKCE, so what comes back is a one-time code that
+  /// only this device's stored verifier can turn into a session. The SDK
+  /// would also store a session from tokens written into a link, whatever
+  /// the flow — anyone could then sign the app into their own account with
+  /// a link to tap. The web's Capacitor app passes on `code` and the error
+  /// values only (client/lib/app-auth.ts appReturnPath: 토큰은 넘기지
+  /// 않는다); a link with tokens is refused whole, also when it carries a
+  /// code as well.
+  ///
+  /// **On the web build** the page's own address is the return and the
+  /// SDK's default rule stays (any of access_token / code / error /
+  /// error_code / error_description), as the web site's own auth client
+  /// takes it: the e-mail confirmation return this build handles
+  /// ([isEmailSignIn], `#…&type=signup`) has its tokens in the fragment.
+  ///
+  /// Never throws: the query is read with [queryOf] and the fragment the
+  /// same way, so a broken percent-escape (`/?%FF=1`) neither stops the
+  /// start nor hides the other values.
+  static bool isCallback(Uri uri) => callbackOn(uri, web: kIsWeb);
+
+  /// [isCallback] for the web build ([web]) or for devices.
+  @visibleForTesting
+  static bool callbackOn(Uri uri, {required bool web}) {
+    final query = queryOf(uri);
+    final fragment = _fragmentOf(uri);
+    bool has(String k) => query.containsKey(k) || fragment.containsKey(k);
+    final returns =
         has('code') ||
         has('error') ||
         has('error_code') ||
         has('error_description');
-    if (!carries) return false;
-    if (kIsWeb) return true;
+    if (web) return returns || has('access_token');
+    if (!returns || has('access_token') || has('refresh_token')) return false;
     return (uri.scheme == scheme && uri.host == host) ||
         (uri.scheme == 'https' &&
             uri.host == 'www.oreumit.com' &&
             !isSharePath(uri.path) &&
-            uri.queryParameters.containsKey('account'));
+            query.containsKey('account'));
   }
 
   /// An error return (`#error=…` or `?error=…`).
   static bool isFailure(Uri uri) =>
-      uri.queryParameters.containsKey('error') ||
-      _splitFragment(uri.fragment).containsKey('error');
+      queryOf(uri).containsKey('error') ||
+      _fragmentOf(uri).containsKey('error');
 
   /// The e-mail confirmation / magic link type (`#type=signup|magiclink`).
-  static bool isEmailSignIn(Uri uri) => const {
-    'signup',
-    'magiclink',
-  }.contains(_splitFragment(uri.fragment)['type']);
+  static bool isEmailSignIn(Uri uri) =>
+      const {'signup', 'magiclink'}.contains(_fragmentOf(uri)['type']);
 
-  static Map<String, String> _splitFragment(String f) {
+  /// The fragment's `key=value` pairs, read as [queryOf] reads a query: a
+  /// pair that cannot be decoded is kept as written and does not hide the
+  /// others.
+  static Map<String, String> _fragmentOf(Uri uri) {
     try {
-      return Uri.splitQueryString(f);
+      return queryOf(Uri(query: uri.fragment));
     } catch (_) {
       return const {};
     }

@@ -17,6 +17,11 @@ import '../../ui/pressable.dart';
 /// — an underlined caption link of its own (keyboard focus, screen-reader
 /// link) that opens the policy in the external browser. 44 px tall like the
 /// other text links of the form.
+///
+/// The node says it is a link but carries no `linkUrl`: on Flutter web the
+/// engine turns a link with an address into `<a href>` without a target, and
+/// the browser would then follow it in the app's own tab on top of the tap
+/// that opens it outside (the web's link is `target="_blank"`).
 class PrivacyPolicyLink extends StatelessWidget {
   const PrivacyPolicyLink({super.key, this.bold = false, this.color});
 
@@ -31,7 +36,6 @@ class PrivacyPolicyLink extends StatelessWidget {
     final c = color ?? context.tokens.fg;
     return Semantics(
       link: true,
-      linkUrl: Uri.parse(privacyUrl),
       child: Pressable(
         onTap: () => openLink(context, privacyUrl),
         borderRadius: BorderRadius.circular(8),
@@ -84,7 +88,10 @@ class PrivacyConsentCheck extends StatelessWidget {
   final bool enabled;
 
   /// A submit was refused because the box is not ticked (the browser's
-  /// `required` check): the box is drawn in the danger colour.
+  /// `required` check, which points at the box with a sentence of the
+  /// browser's own): the box is drawn in the danger colour and '필수' is
+  /// written under it and announced, so the refusal is not told by colour
+  /// alone.
   final bool invalid;
   final FocusNode? focusNode;
 
@@ -145,6 +152,21 @@ class PrivacyConsentCheck extends StatelessWidget {
             ),
           ),
         ),
+        if (invalid && !value)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              // Under the sentence: box 20 + gap 8.
+              padding: const EdgeInsets.only(left: 28),
+              child: Text(
+                context.t('필수'),
+                key: const ValueKey('signup-agree-required'),
+                style: OreumType.caption
+                    .weight(FontWeight.w600)
+                    .copyWith(color: k.danger),
+              ),
+            ),
+          ),
         const Align(
           alignment: Alignment.centerLeft,
           child: Padding(

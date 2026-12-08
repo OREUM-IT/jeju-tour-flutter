@@ -14,10 +14,12 @@ import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/core/maintenance.dart';
 import 'package:jeju_tour_flutter/features/account/account_delete.dart';
 import 'package:jeju_tour_flutter/features/account/entry.dart';
+import 'package:jeju_tour_flutter/i18n/i18n.dart';
 import 'package:jeju_tour_flutter/theme/tokens.dart';
 import 'package:jeju_tour_flutter/ui/buttons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../rules/harness.dart' show i18nFor, loadPretendard;
 import 'account_page_test.dart' show field;
 import 'wp9_harness.dart';
 
@@ -43,6 +45,36 @@ http.Response _noSuchUser() => jsonResponse({
   'error_code': 'user_not_found',
   'msg': 'User from sub claim in JWT does not exist',
 }, 403);
+
+/// Supabase's answer when the token's session was ended (signed out on
+/// another device) and the member still exists — as the 2024-01-01 API
+/// writes it, and as the older one does.
+http.Response _sessionEnded({required bool legacy}) => legacy
+    ? jsonResponse({
+        'code': 403,
+        'error_code': 'session_not_found',
+        'msg': 'Session from session_id claim in JWT does not exist',
+      }, 403)
+    : jsonResponse(
+        {
+          'code': 'session_not_found',
+          'message': 'Session from session_id claim in JWT does not exist',
+        },
+        403,
+        {'x-supabase-api-version': '2024-01-01'},
+      );
+
+/// A [FakeAuth] that counts [forgetSession] (and signs out, as the real one).
+class _CountingAuth extends FakeAuth {
+  _CountingAuth({super.user});
+  int forgotten = 0;
+
+  @override
+  Future<void> forgetSession() async {
+    forgotten++;
+    signOutNow();
+  }
+}
 
 /// The server with /api/member/account. [info] answers the GET, [onDelete]
 /// the DELETE, [user] Supabase's user read. A [getGate] / [deleteGate] holds
@@ -689,4 +721,155 @@ void main() {
       expectClean(tester);
     });
   }
+
+  // R6-1: the web does not take a revoked session for a deleted account —
+  // supabase-js reads `session_not_found` as "no session" (status 400) and
+  // only drops the browser's sign-in.
+  for (final legacy in [false, true]) {
+    testWidgets('a 401 after which Supabase says only the session ended '
+        '(session_not_found, ${legacy ? 'error_code' : 'code'}) is not a '
+        "deletion: this device's sign-in goes, with neither sentence", (
+      tester,
+    ) async {
+      final b = AccountBackend(
+        onDelete: () => jsonResponse({
+          'success': false,
+          'message': '로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.',
+        }, 401),
+        user: () => _sessionEnded(legacy: legacy),
+      );
+      // The local sign-out goes out with the dead token and gets the same
+      // answer, which the SDK takes for done.
+      b.routes.insert(
+        0,
+        (r) => r.url.path.endsWith('/auth/v1/logout')
+            ? _sessionEnded(legacy: legacy)
+            : null,
+      );
+      final h = await pumpWp9(
+        tester,
+        const AccountEntry(),
+        backend: b,
+        auth: await member(b),
+      );
+      await settle(tester, 20);
+      await _openPanel(tester);
+      await tapIn(tester, find.byKey(_agree));
+      await tapIn(tester, find.byKey(_submit));
+      await settle(tester, 20);
+
+      expect(b.deletes, hasLength(1));
+      expect(b.supabase('user'), hasLength(1));
+      expect(find.text(_done), findsNothing, reason: 'nothing was deleted');
+      expect(find.text(_notCompleted), findsNothing);
+      // Signed out on this device only, as after 로그아웃: the sign-in form.
+      expect(h.auth.session, isNull);
+      expect(b.supabase('logout').single.url.queryParameters['scope'], 'local');
+      expect(find.text('내 계정'), findsNothing);
+      expect(find.text('로그인'), findsWidgets);
+      expect(field('member-email'), findsOneWidget);
+      expect(find.byKey(_open), findsNothing);
+      // No setState on the panel that went away with the session.
+      expectClean(tester);
+    });
+  }
+
+  // R6-2: the delete request is never cut, so its answer can come after the
+  // member signed out and someone else signed in on this device.
+  testWidgets('a late answer does not sign out another member who signed in '
+      'meanwhile, and shows them no closing sentence', (tester) async {
+    final b = AccountBackend()..deleteGate = Completer<void>();
+    final auth = _CountingAuth(user: 'member-1');
+    await pumpWp9(tester, const AccountEntry(), backend: b, auth: auth);
+    await settle(tester, 20);
+    await _openPanel(tester);
+    await tapIn(tester, find.byKey(_agree));
+    await tapIn(tester, find.byKey(_submit));
+    await settle(tester);
+    expect(b.deletesStarted, 1);
+
+    auth.signOutNow();
+    await settle(tester);
+    auth.signIn('member-2');
+    await settle(tester, 20);
+    expect(find.text('내 계정'), findsOneWidget);
+
+    b.deleteGate!.complete();
+    await settle(tester, 20);
+    expect(b.deletes, hasLength(1), reason: 'the request reached the server');
+    expect(auth.forgotten, 0);
+    expect(auth.userId, 'member-2');
+    expect(find.text(_done), findsNothing);
+    expect(find.text(_notCompleted), findsNothing);
+    expect(find.text('내 계정'), findsOneWidget);
+    expectClean(tester);
+  });
+
+  testWidgets('a late answer after the member signed out (nobody signed in) '
+      'still ends with the closing sentence', (tester) async {
+    final b = AccountBackend()..deleteGate = Completer<void>();
+    final auth = _CountingAuth(user: 'member-1');
+    await pumpWp9(tester, const AccountEntry(), backend: b, auth: auth);
+    await settle(tester, 20);
+    await _openPanel(tester);
+    await tapIn(tester, find.byKey(_agree));
+    await tapIn(tester, find.byKey(_submit));
+    await settle(tester);
+    auth.signOutNow();
+    await settle(tester);
+    expect(find.text('로그인'), findsWidgets);
+
+    b.deleteGate!.complete();
+    await settle(tester, 20);
+    expect(auth.forgotten, 1);
+    expect(auth.userId, isNull);
+    expect(find.text(_done), findsOneWidget);
+    expectClean(tester);
+  });
+
+  // R6-3: `flex gap-2` stretches both buttons to the taller one.
+  testWidgets('취소 and 탈퇴하기 are equally tall when the delete label wraps '
+      '(Russian at 360 px)', (tester) async {
+    await loadPretendard();
+    i18nFor(AppLocale.ru);
+    addTearDown(() => I18n.install(I18n()));
+    final b = AccountBackend()..deleteGate = Completer<void>();
+    await pumpWp9(
+      tester,
+      const AccountEntry(),
+      backend: b,
+      auth: await member(b),
+      height: 2400,
+    );
+    await settle(tester, 20);
+    await _openPanel(tester);
+    expectClean(tester);
+    final cancel = tester.getRect(find.byKey(_cancel));
+    final submit = tester.getRect(find.byKey(_submit));
+    expect(
+      submit.height,
+      greaterThan(44),
+      reason: 'the Russian label takes two lines at this width',
+    );
+    expect(cancel.height, submit.height);
+    expect(cancel.width, submit.width);
+    expect(cancel.top, submit.top);
+    // Each label stays in the middle of its button.
+    final cancelLabel = tester.getRect(
+      find.descendant(of: find.byKey(_cancel), matching: find.byType(Text)),
+    );
+    expect(cancelLabel.center.dy, moreOrLessEquals(cancel.center.dy));
+
+    await tapIn(tester, find.byKey(_agree));
+    await tapIn(tester, find.byKey(_submit));
+    await settle(tester);
+    expect(
+      tester.getSize(find.byKey(_cancel)).height,
+      tester.getSize(find.byKey(_submit)).height,
+    );
+    expectClean(tester);
+    b.deleteGate!.complete();
+    await settle(tester, 20);
+    expectClean(tester);
+  });
 }

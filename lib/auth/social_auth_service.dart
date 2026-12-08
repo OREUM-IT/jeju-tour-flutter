@@ -155,13 +155,17 @@ class SocialAuthService extends ChangeNotifier {
   /// What the two sources have answered so far (the rules are there).
   SocialSwitches get switches => _switches;
 
-  /// Which providers can be pressed right now ([on] for each).
+  /// Which providers can be pressed right now ([on] for each). The screen
+  /// reads [switches]; this is for tests.
+  @visibleForTesting
   Map<SocialProvider, bool> get providers => _switches.enabled;
 
   /// SocialAuth.tsx on() — [provider] can be pressed.
   bool on(SocialProvider provider) => _switches.on(provider);
 
-  /// SocialAuth.tsx waiting() — shown, but not pressable yet.
+  /// SocialAuth.tsx waiting() — shown, but not pressable yet. The screen
+  /// reads [switches]; this is for tests.
+  @visibleForTesting
   bool waiting(SocialProvider provider) => _switches.waiting(provider);
   bool get settingsError => _switches.settingsError;
   SocialProvider? get busy => _busy;
@@ -175,9 +179,29 @@ class SocialAuthService extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Drops the last outcome's sentences. On the web they are the state of
+  /// one `<SocialAuth>` and go with it — the signed-in view and the sign-in
+  /// form each have their own, and leaving the screen ends both. This
+  /// service outlives the screens, so the account screen calls this when
+  /// the account the sentences were about is left (로그아웃, 회원 탈퇴, a
+  /// sign-in that ended).
   void clearMessages() {
+    if (_error.isEmpty && _message.isEmpty) return;
     _error = '';
     _message = '';
+    _notify();
+  }
+
+  /// Drops a 점검 refusal left from an earlier press — called when the
+  /// buttons are shown again (the web's `<SocialAuth>` starts without an
+  /// error every time it is mounted). Only that sentence: the outcome of a
+  /// return from the provider is classified here, possibly before the
+  /// buttons exist, and must still be there when they appear. Nothing is
+  /// dropped while an attempt is running or waiting for its return.
+  void clearStaleMaintenance() {
+    if (_error != maintenanceMessage) return;
+    if (_busy != null || readAttempt() != null) return;
+    _error = '';
     _notify();
   }
 

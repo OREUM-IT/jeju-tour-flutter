@@ -50,7 +50,10 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
     _service.addListener(_changed);
     // After the first frame: loading notifies listeners at once.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _service.loadProviders();
+      if (!mounted) return;
+      // A 점검 sentence from an earlier visit is not this one's.
+      _service.clearStaleMaintenance();
+      _service.loadProviders();
     });
   }
 

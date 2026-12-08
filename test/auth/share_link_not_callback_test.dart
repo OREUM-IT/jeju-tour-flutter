@@ -66,7 +66,6 @@ void main() {
       'https://www.oreumit.com/?account=1&code=c',
       'https://www.oreumit.com?account=1&code=c',
       'https://www.oreumit.com/?account=1&error=x',
-      'https://www.oreumit.com/?account=1#access_token=t',
       'kr.oreumit.app://auth-callback?code=c',
       'kr.oreumit.app://auth-callback#error=access_denied',
       // The app scheme has no share path: its path is not looked at.
@@ -80,6 +79,14 @@ void main() {
         Uri.parse('https://www.oreumit.com/apple?account=1&code=c'),
       ),
       isTrue,
+    );
+    // Tokens in a link are not an auth return on a device, on any path
+    // (callback_links_test.dart): the app signs in with PKCE.
+    expect(
+      AuthRedirect.isCallback(
+        Uri.parse('https://www.oreumit.com/?account=1#access_token=t'),
+      ),
+      isFalse,
     );
     // As before: no ?account, or nothing to exchange, is not a callback.
     expect(

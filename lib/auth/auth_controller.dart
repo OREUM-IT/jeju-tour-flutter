@@ -50,6 +50,19 @@ class AuthSnapshot {
 /// state when `previous != null` (store.ts subscribeAuth).
 typedef UserChanged = void Function(String? previous, String? next);
 
+/// What Supabase says about the signed-in member after the delete request
+/// was refused with 401 ([AuthController.accountGone]).
+enum AccountGone {
+  /// There is no such member: an earlier request deleted the account.
+  gone,
+
+  /// The member exists; only this device's session was ended.
+  sessionEnded,
+
+  /// Neither: the member is there, or nothing could be learnt.
+  no,
+}
+
 /// Account-form modes (AccountPage.tsx).
 enum AccountMode { login, signup, reset, verify }
 
@@ -230,23 +243,38 @@ class AuthController extends ChangeNotifier {
 
   /// accountGone (client/features/auth/AccountDelete.tsx) — after a 401 on
   /// the delete request: was the account already deleted by an earlier
-  /// request whose answer was lost? True only when Supabase itself answers
-  /// that there is no such member (401 · 403 · 404 to the user read with the
-  /// session's token, refreshed first when it ran out, as the web SDK's
-  /// getUser does). No session, a connection failure or any other answer is
-  /// not "gone".
-  Future<bool> accountGone() async {
+  /// request whose answer was lost? Supabase is asked for the member with
+  /// the session's token (refreshed first when it ran out, as the web SDK's
+  /// getUser does) and answers one of three things:
+  ///
+  /// - [AccountGone.gone] — 401 · 403 · 404: there is no such member.
+  /// - [AccountGone.sessionEnded] — `session_not_found`: the member exists
+  ///   and only this sign-in was ended (signed out on another device).
+  ///   supabase-js reads that code as "no session" (AuthSessionMissingError,
+  ///   status 400), so the web does not count it as gone and only drops the
+  ///   browser's sign-in; the Dart SDK passes the 403 on, so the code is
+  ///   looked at here.
+  /// - [AccountGone.no] — the member is there, there is no session, the
+  ///   connection failed, or any other answer.
+  ///
+  /// Nothing is changed here: the caller decides what to do with the answer.
+  Future<AccountGone> accountGone() async {
     final a = auth;
-    if (a == null) return false;
+    if (a == null) return AccountGone.no;
     try {
       final session = await a.getSession();
-      if (session == null) return false;
+      if (session == null) return AccountGone.no;
       await a.getUser(session.accessToken);
-      return false;
+      return AccountGone.no;
     } on AuthException catch (e) {
-      return const {'401', '403', '404'}.contains(e.statusCode);
+      if (e.code == ErrorCode.sessionNotFound.code) {
+        return AccountGone.sessionEnded;
+      }
+      return const {'401', '403', '404'}.contains(e.statusCode)
+          ? AccountGone.gone
+          : AccountGone.no;
     } catch (_) {
-      return false;
+      return AccountGone.no;
     }
   }
 

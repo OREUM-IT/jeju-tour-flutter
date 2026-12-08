@@ -213,8 +213,9 @@ enum RecordKind { certs, sessions, routes }
 
 /// RecordAccess — GET /records/access: what differs per viewer. The ids are
 /// the records this viewer left (this device's owner cookie or the signed-in
-/// account), within the recent records the lists show. [admin] and
-/// [RecordKind.routes] are read but not used by the app (no review screens,
+/// account), within the recent records the lists show. [admin],
+/// [RecordKind.certs] and [RecordKind.routes] mirror the web's type and are
+/// read, but no screen uses them yet (no review or delete-my-record screens,
 /// routes stay on the device).
 class RecordAccess {
   const RecordAccess(this.raw);
