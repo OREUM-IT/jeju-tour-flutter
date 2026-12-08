@@ -1,6 +1,18 @@
 # 검증 기록
 
-2026-11-28 · Windows · Flutter 3.47.6 / Dart 3.13.5 · 웹 소스 기준 이식 통합 후
+## 2026-12-08 · 웹 2cb10b1 기준
+
+Linux · Flutter 3.47.6 / Dart 3.13.5
+
+- `dart format --output=none --set-exit-if-changed lib test`: 변경 없음.
+- `flutter analyze`: 문제 없음.
+- `flutter test`: 1021개 통과, 1개 건너뜀.
+- `flutter build web --release --no-web-resources-cdn --no-wasm-dry-run`: 성공. WASM 빌드는 검증하지 않았습니다.
+- 수행하지 않음: 운영 서비스에 연결한 실제 기기·브라우저 동작, 서울 프로젝트 로그인(앱 리디렉션 주소가 아직 등록되지 않음), 운영 서버에 대한 기록 쓰기, Android/iOS 빌드·서명, Vercel 프록시 뒤의 Flutter 웹 빌드(`vercel.json`의 보안 헤더 포함).
+
+## 2026-11-28 · 웹 소스 기준 이식 통합 후
+
+Windows · Flutter 3.47.6 / Dart 3.13.5
 
 - `dart format --output=none --set-exit-if-changed lib test`: 변경 없음.
 - `flutter analyze`: 문제 없음.
