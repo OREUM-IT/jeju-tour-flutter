@@ -1,5 +1,5 @@
 /// The app: MaterialApp.router with the OREUM theme (화이트 · 블랙 · 한라봉),
-/// the nine languages, the i18n scope and the start-up layer (intro splash,
+/// the twelve languages, the i18n scope and the start-up layer (intro splash,
 /// welcome modal, guide slides, universal links, password recovery).
 library;
 
@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,8 +17,6 @@ import '../auth/auth_providers.dart';
 import '../core/maintenance.dart';
 import '../core/warmup.dart';
 import '../data/providers.dart';
-import '../features/questionnaire/data/agent_recommendation.dart'
-    show AgentClient;
 import '../i18n/i18n.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
@@ -65,20 +64,19 @@ class OreumApp extends ConsumerWidget {
   }
 }
 
-/// The app's warm-up (App.tsx `warmServers()`): index · member · ai. On
-/// Android · iOS the AI function is woken only when the build calls it at
-/// all (README 결정 3, `AGENT_NATIVE_ORIGIN`).
+/// The app's warm-up (App.tsx `warmServers()`): index · member · ai, on
+/// every platform like the web and its Capacitor app.
 final serverWarmUpProvider = Provider<ServerWarmUp>(
   (ref) => ServerWarmUp(
     ref.watch(apiClientProvider),
     prefs: ref.watch(sharedPreferencesProvider),
-    paths: ServerWarmUp.pathsFor(agent: kIsWeb || AgentClient.nativeAllowed),
   ),
 );
 
 /// Intro over everything, then the daily welcome modal; the guide slides on
 /// request; universal links and the password-recovery jump. Start-up also
-/// asks whether the service is in maintenance and wakes the server.
+/// asks whether the service is in maintenance (and says so once to a screen
+/// reader when it is) and wakes the server.
 class StartupLayer extends ConsumerStatefulWidget {
   const StartupLayer({
     super.key,
@@ -136,6 +134,26 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
     widget.router.go(loc);
   }
 
+  /// The 점검 안내 띠's `role="status"` (src/shared/maintenance.ts
+  /// maintenanceBannerHtml): both sentences are said once, when the server's
+  /// answer turns maintenance on. Said from here because this layer lives as
+  /// long as the app; the strip is rebuilt with every page (lib/app/shell.dart).
+  ///
+  /// SemanticsService: not every platform takes announcements — Android has
+  /// deprecated them — so [MediaQuery.supportsAnnounceOf] is asked first.
+  /// Where it says no, the live region in [build] speaks instead.
+  void _onMaintenance(bool? before, bool on) {
+    if (!on || before == true || !mounted) return;
+    if (!MediaQuery.supportsAnnounceOf(context)) return;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        '$maintenanceMessage\n$maintenanceMessageEn',
+        Directionality.of(context),
+      ).catchError((Object _) {}),
+    );
+  }
+
   void _onShell() {
     if (!mounted) return;
     _maybeWelcome();
@@ -182,16 +200,59 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
       );
     }
     _recovery = recovery;
+    ref.listen(maintenanceProvider.select((m) => m.on), _onMaintenance);
+    final maintenance = ref.watch(maintenanceProvider.select((m) => m.on));
     return Stack(
       children: [
         Positioned.fill(
           child: ExcludeSemantics(excluding: introOpen, child: widget.child),
         ),
+        if (maintenance && !MediaQuery.supportsAnnounceOf(context))
+          const Positioned(
+            left: 0,
+            top: 0,
+            width: 1,
+            height: 1,
+            child: _MaintenanceSpoken(),
+          ),
         if (introOpen)
           Positioned.fill(child: IntroSplash(onDone: _shell.closeIntro)),
       ],
     );
   }
+}
+
+/// Where the platform takes no announcement (Android): the two sentences of
+/// the 점검 안내 띠 as a live region, which the screen reader speaks when it
+/// appears — once, because this node stays while maintenance is on, whatever
+/// page is open. Nothing to see and nothing to move to: the readable text is
+/// the strip on the page (the pattern of Flutter's own CalendarDatePicker).
+class _MaintenanceSpoken extends StatelessWidget {
+  const _MaintenanceSpoken();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    key: const ValueKey('maintenance-spoken'),
+    container: true,
+    liveRegion: true,
+    accessibilityFocusBlockType: AccessibilityFocusBlockType.blockNode,
+    attributedLabel: AttributedString(
+      '$maintenanceMessage\n$maintenanceMessageEn',
+      attributes: [
+        LocaleStringAttribute(
+          range: const TextRange(start: 0, end: maintenanceMessage.length),
+          locale: const Locale('ko', 'KR'),
+        ),
+        LocaleStringAttribute(
+          range: const TextRange(
+            start: maintenanceMessage.length + 1,
+            end: maintenanceMessage.length + 1 + maintenanceMessageEn.length,
+          ),
+          locale: const Locale('en'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// https://www.oreumit.com/… (and the apex) — links the app opens itself.

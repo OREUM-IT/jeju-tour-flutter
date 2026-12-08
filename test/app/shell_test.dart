@@ -163,6 +163,16 @@ void main() {
     await unpumpApp(tester);
   });
 
+  testWidgets('a web address with a broken percent-escape still opens its '
+      'screen (the web reads it with URLSearchParams)', (tester) async {
+    await pumpApp(tester, width: 1280, location: '/?%FF=1&community=5');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final post = tester.widget<CommunityEntry>(find.byType(CommunityEntry));
+    expect(post.postId, '5');
+    await unpumpApp(tester);
+  });
+
   testWidgets('guide slides open from 설명 and page through 9 slides', (
     tester,
   ) async {

@@ -160,6 +160,48 @@ final _authFragment = RegExp(
   r'(?:^|[#&])(?:access_token|refresh_token|error|code)=',
 );
 
+/// One key or value of a query, decoded; text that cannot be decoded (a
+/// cut-off or non-UTF-8 percent-escape such as `%FF` or `%E0%A4`) stays as
+/// written.
+String _decodeQueryPart(String text) {
+  try {
+    return Uri.decodeQueryComponent(text);
+  } catch (_) {
+    return text;
+  }
+}
+
+/// The query of a link as key → value. Equal to [Uri.queryParameters] for a
+/// well-formed query, but it never throws: the web reads an address with
+/// URLSearchParams, which cannot fail (App.tsx deepView, share-link.ts
+/// cleanQuery), so a broken percent-escape must not stop the app from
+/// starting. A key or value that cannot be decoded is kept as written and
+/// does not hide the other pairs (`/?%FF=1&theme` still opens 테마).
+Map<String, String> queryOf(Uri uri) {
+  final out = <String, String>{};
+  for (final part in uri.query.split('&')) {
+    final eq = part.indexOf('=');
+    if (eq < 0) {
+      if (part.isNotEmpty) out[_decodeQueryPart(part)] = '';
+    } else if (eq > 0) {
+      out[_decodeQueryPart(part.substring(0, eq))] = _decodeQueryPart(
+        part.substring(eq + 1),
+      );
+    }
+  }
+  return out;
+}
+
+/// Whether [Uri.queryParameters] can read the query of [uri].
+bool _queryReadable(Uri uri) {
+  try {
+    uri.queryParameters;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// The address of the screen a shared link opens: `/app/?…#…` → `/?…#…`
 /// without the auth-return values (share-link.ts rootPathFor · appLinkPath).
 /// Null when [uri] is not on the share path. Only the path is looked at; the
@@ -171,9 +213,7 @@ Uri? shareRoot(Uri uri) {
       .where((part) {
         if (part.isEmpty) return false;
         final eq = part.indexOf('=');
-        final key = Uri.decodeQueryComponent(
-          eq < 0 ? part : part.substring(0, eq),
-        );
+        final key = _decodeQueryPart(eq < 0 ? part : part.substring(0, eq));
         return !_authKeys.contains(key);
       })
       .join('&');
@@ -197,7 +237,7 @@ bool isDeepStart(Uri uri) {
   if (path.isNotEmpty && path != '/' && path != AppPaths.home) {
     return AppPaths.isAppPath(path);
   }
-  final q = uri.queryParameters;
+  final q = queryOf(uri);
   if (TravelInfoKind.tryParse(q['info']) != null) return true;
   return _deepKeys.skip(1).any(q.containsKey);
 }
@@ -206,20 +246,27 @@ bool isDeepStart(Uri uri) {
 /// #eco-stamps` …) to a router location; app paths pass through. A shared
 /// link `/app/?…` maps like `/?…`, without its auth-return values
 /// ([shareRoot]). Returns null when [uri] is not one of ours (keeps the
-/// current location).
+/// current location). The query is read with [queryOf], so no address makes
+/// this throw; an app path whose query the router's pages could not read
+/// (`/course?tab=%FF`) comes back with the query as [queryOf] reads it.
 String? webLocation(Uri uri) {
   uri = shareRoot(uri) ?? uri;
   final path = uri.path.isEmpty ? '/' : uri.path;
+  final q = queryOf(uri);
   if (path != '/') {
     if (!AppPaths.isAppPath(path)) return AppPaths.home;
     // /home?info=x (old shape) → the info sub-route.
     if (path == AppPaths.home) {
-      final kind = TravelInfoKind.tryParse(uri.queryParameters['info']);
+      final kind = TravelInfoKind.tryParse(q['info']);
       if (kind != null) return AppPaths.info(kind);
     }
-    return null;
+    if (_queryReadable(uri)) return null;
+    return Uri(
+      path: path,
+      queryParameters: q.isEmpty ? null : q,
+      fragment: uri.fragment.isEmpty ? null : uri.fragment,
+    ).toString();
   }
-  final q = uri.queryParameters;
   final info = TravelInfoKind.tryParse(q['info']);
   if (info != null) return AppPaths.info(info);
   if (q.containsKey('account')) return AppPaths.account;
@@ -245,6 +292,7 @@ String? webLocation(Uri uri) {
 Uri webAddressOf(Uri location, {String origin = 'https://www.oreumit.com'}) {
   final base = Uri.parse(origin);
   final s = location.pathSegments;
+  final lq = queryOf(location);
   Map<String, String>? q;
   String? fragment;
   if (s.isNotEmpty) {
@@ -255,17 +303,13 @@ Uri webAddressOf(Uri location, {String origin = 'https://www.oreumit.com'}) {
         if (s.length >= 2 && s[1] == 'bike') {
           q = {'bike': ''};
         } else if (s.length == 1) {
-          q = {
-            'theme': '',
-            if (location.queryParameters['quiz'] == '1') 'quiz': '1',
-          };
+          q = {'theme': '', if (lq['quiz'] == '1') 'quiz': '1'};
         }
       case 'community':
         q = {'community': s.length >= 2 ? s[1] : ''};
       case 'account':
         q = {'account': ''};
       case 'rules':
-        final lq = location.queryParameters;
         q = {
           'rules': lq['tab'] ?? '',
           for (final k in RulesQuery.keys)

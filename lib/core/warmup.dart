@@ -17,17 +17,15 @@ class ServerWarmUp {
   ServerWarmUp(
     this._api, {
     SharedPreferences? prefs,
-    this.paths = warmPaths,
     DateTime Function()? clock,
   }) : _prefs = prefs,
        _now = clock ?? DateTime.now;
 
-  /// WARM_PATHS.
+  /// WARM_PATHS — sent on every platform, as the web and its Capacitor app
+  /// do. `/agent/warm` wakes the whole `ai` function (the Halla planner, the
+  /// course assistant, the taste chat, place search …), not only the agent
+  /// route, and the server answers it without an Origin.
   static const warmPaths = ['/warm', '/member/warm', '/agent/warm'];
-
-  /// The AI function's path — left out where the app does not call the AI
-  /// function at all ([pathsFor]).
-  static const agentPath = '/agent/warm';
 
   /// KEY — the time of the last warm-up (epoch ms as text).
   static const prefKey = 'oreum-warm-at';
@@ -35,16 +33,9 @@ class ServerWarmUp {
   /// EVERY_MS.
   static const every = Duration(minutes: 4);
 
-  /// [warmPaths], without the AI function when [agent] is false.
-  static List<String> pathsFor({required bool agent}) => [
-    for (final p in warmPaths)
-      if (agent || p != agentPath) p,
-  ];
-
   final ApiClient _api;
   final SharedPreferences? _prefs;
   final DateTime Function() _now;
-  final List<String> paths;
   Future<void>? _inflight;
 
   /// warmServers — wakes the functions at the same time. Ends at once when
@@ -64,7 +55,9 @@ class ServerWarmUp {
     } catch (_) {
       // Blocked storage: the warm-up is still sent.
     }
-    final sent = Future.wait([for (final p in paths) _wake(p)]).then((_) {});
+    final sent = Future.wait([
+      for (final p in warmPaths) _wake(p),
+    ]).then((_) {});
     return _inflight = sent.whenComplete(() {
       _inflight = null;
     });

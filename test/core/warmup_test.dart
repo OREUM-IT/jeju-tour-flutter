@@ -37,11 +37,9 @@ void main() {
     ApiClient? client,
     SharedPreferences? store,
     bool storage = true,
-    List<String> paths = ServerWarmUp.warmPaths,
   }) => ServerWarmUp(
     client ?? api(),
     prefs: storage ? store ?? prefs : null,
-    paths: paths,
     clock: () => DateTime.fromMillisecondsSinceEpoch(nowMs),
   );
 
@@ -144,18 +142,5 @@ void main() {
     nowMs = 12000000;
     await warm(storage: false).run();
     expect(calls, hasLength(3));
-  });
-
-  test('without the AI function (Android · iOS until the server admits the '
-      'app): index and member only', () async {
-    nowMs = 15000000;
-    expect(ServerWarmUp.pathsFor(agent: true), ServerWarmUp.warmPaths);
-    final paths = ServerWarmUp.pathsFor(agent: false);
-    expect(paths, ['/warm', '/member/warm']);
-    await warm(paths: paths).run();
-    expect(urls(), [
-      'https://www.oreumit.com/api/member/warm',
-      'https://www.oreumit.com/api/warm',
-    ]);
   });
 }

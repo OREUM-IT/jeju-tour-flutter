@@ -141,6 +141,34 @@ void main() {
     }
   });
 
+  // The web reads an address with URLSearchParams, which cannot fail; a
+  // percent-escape cut off by a messenger must not stop the app either.
+  test('a broken percent-escape in a shared link hides only its own pair', () {
+    expect(_map('/app/?%FF=1&theme'), '/theme');
+    expect(_deep('/app/?%FF=1&theme'), isTrue);
+    expect(_map('/app/?theme&x=%E0%A4'), '/theme');
+    expect(_deep('/app/?theme&x=%E0%A4'), isTrue);
+    expect(_map('$_site/app/?x=%E0%A4&community=123'), '/community/123');
+    // Nothing else in it: the home screen, with the intro.
+    expect(_map('/app/?%FF=1'), '/home');
+    expect(_deep('/app/?%FF=1'), isFalse);
+    // The auth-return values still go, the unreadable pair stays as written.
+    expect(_root('/app/?x=%E0%A4&code=c&rules=eco'), '/?x=%E0%A4&rules=eco');
+    expect(_root('/app/?%FF=1&c%6Fde=c&theme'), '/?%FF=1&theme');
+    expect(_map('/app/?x=%E0%A4&code=c&rules=eco'), '/rules?tab=eco');
+  });
+
+  testWidgets('the router opens a shared link with a broken percent-escape '
+      'on its screen', (tester) async {
+    ShellState.resetForTest(deep: true);
+    await pumpApp(tester, width: 1280, location: '/app/?%FF=1&theme&quiz=1');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final theme = tester.widget<ThemeEntry>(find.byType(ThemeEntry));
+    expect(theme.openQuiz, isTrue);
+    await unpumpApp(tester);
+  });
+
   testWidgets('the router opens a shared link on its screen', (tester) async {
     ShellState.resetForTest(deep: true);
     await pumpApp(tester, width: 1280, location: '/app/?theme&quiz=1');

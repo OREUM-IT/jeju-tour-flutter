@@ -1,7 +1,7 @@
 /// 세그먼트 (components/ui.tsx Segmented) whose labels may wrap onto a second
 /// line instead of being cut — the web's report-scope / audience / map-layer
 /// segments (buttons without `whitespace-nowrap`) must fit at 360 px in all
-/// nine languages.
+/// twelve languages.
 library;
 
 import 'package:flutter/material.dart';

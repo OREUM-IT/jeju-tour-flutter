@@ -3,6 +3,7 @@
 // starts; a second start inside the 4-minute window sends no warm-up.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -42,10 +43,12 @@ void main() {
     await tester.pump();
     // Sent while the intro is still showing.
     expect(find.byType(IntroSplash), findsOneWidget);
-    // Tests run as the device app without AGENT_NATIVE_ORIGIN: the AI
-    // function is not woken (the app would not call it either).
+    // Tests run as the device app without AGENT_NATIVE_ORIGIN: the `ai`
+    // function is woken all the same, as the web and its Capacitor app do
+    // (it also serves the planner, the assistant and the taste chat).
+    expect(kIsWeb, isFalse);
     expect(AgentClient.nativeAllowed, isFalse);
-    expect(warm(), ['/api/member/warm', '/api/warm']);
+    expect(warm(), ['/api/agent/warm', '/api/member/warm', '/api/warm']);
     expect(maintenance(), 1);
     for (final r in requests.where(
       (r) => r.url.path.endsWith('/warm') || r.url.path == '/api/maintenance',
@@ -58,7 +61,7 @@ void main() {
     expect(int.tryParse(stamp ?? ''), isNotNull);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    expect(warm(), hasLength(2), reason: 'once per start');
+    expect(warm(), hasLength(3), reason: 'once per start');
     await unpumpApp(tester);
 
     // The next start of the app a moment later: the stored time holds the
@@ -86,7 +89,7 @@ void main() {
       prefs: {ServerWarmUp.prefKey: '$old'},
     );
     await tester.pumpAndSettle();
-    expect(warm(), ['/api/member/warm', '/api/warm']);
+    expect(warm(), ['/api/agent/warm', '/api/member/warm', '/api/warm']);
     await unpumpApp(tester);
   });
 
@@ -111,18 +114,18 @@ void main() {
     await unpumpApp(tester);
   });
 
-  test('the app warms index · member · ai on the web build, index · member '
-      'on a device until AGENT_NATIVE_ORIGIN', () async {
+  test('the app warms index · member · ai on a device build too '
+      '(no AGENT_NATIVE_ORIGIN), each with a GET without a token', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final seen = <String>[];
+    final seen = <http.BaseRequest>[];
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         apiClientProvider.overrideWithValue(
           ApiClient(
             client: MockClient((request) async {
-              seen.add(request.url.path);
+              seen.add(request);
               return http.Response(jsonEncode({'success': true}), 200);
             }),
             baseUri: Uri.parse('https://www.oreumit.com/api/'),
@@ -132,9 +135,19 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final warmUp = container.read(serverWarmUpProvider);
-    expect(warmUp.paths, ServerWarmUp.pathsFor(agent: false));
-    await warmUp.run();
-    expect(seen..sort(), ['/api/member/warm', '/api/warm']);
+    expect(kIsWeb, isFalse);
+    expect(AgentClient.nativeAllowed, isFalse);
+    // A signed-in member: the warm-up still carries no Bearer.
+    container.read(apiClientProvider).bearer = () async => 'member-token';
+    await container.read(serverWarmUpProvider).run();
+    expect([for (final r in seen) r.url.path]..sort(), [
+      '/api/agent/warm',
+      '/api/member/warm',
+      '/api/warm',
+    ]);
+    for (final r in seen) {
+      expect(r.method, 'GET');
+      expect(r.headers.containsKey('Authorization'), isFalse);
+    }
   });
 }

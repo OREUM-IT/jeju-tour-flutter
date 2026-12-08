@@ -5,7 +5,9 @@
 /// sign-in go from the app straight to Supabase, so the app asks
 /// `GET /api/maintenance` — at start, when it comes back to the foreground,
 /// and right before each account action — and refuses to start them while
-/// it is on. The shell shows the notice strip (lib/app/shell.dart).
+/// it is on. Every page starts with the notice strip while it is on
+/// (lib/app/shell.dart); a screen reader is told once, when it turns on
+/// (lib/app/app.dart).
 library;
 
 import 'dart:async';
@@ -114,8 +116,8 @@ class MaintenanceNotifier extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-/// The app's one maintenance state: the shell watches `on`, the account
-/// actions await `check()`.
+/// The app's one maintenance state: the notice strip and the start-up
+/// layer's announcement watch `on`, the account actions await `check()`.
 final maintenanceProvider = ChangeNotifierProvider<MaintenanceNotifier>(
   (ref) => MaintenanceNotifier(ref.watch(apiClientProvider)),
 );

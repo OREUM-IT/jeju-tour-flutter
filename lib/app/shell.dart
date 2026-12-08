@@ -1,7 +1,7 @@
-/// The page frame around every screen (App.tsx layout): header, the 점검
-/// notice strip, the meta error banner, the screen (with the footer at the
-/// end of its scroll via PageChrome) and the bottom nav below 1280. Android
-/// back: a screen's own stack first, then 홈, then exit.
+/// The page frame around every screen (App.tsx layout): header, the meta
+/// error banner, the screen (with the 점검 notice strip at the start and the
+/// footer at the end of its scroll via PageChrome) and the bottom nav below
+/// 1280. Android back: a screen's own stack first, then 홈, then exit.
 library;
 
 import 'package:flutter/material.dart';
@@ -49,13 +49,12 @@ class AppShell extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SafeArea(bottom: false, child: AppHeader(view: view)),
-            const _MaintenanceBanner(),
             _MetaErrorBanner(view: view),
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: PageChrome(footer: _footer, child: child),
+                child: PageChrome(top: _top, footer: _footer, child: child),
               ),
             ),
           ],
@@ -65,13 +64,23 @@ class AppShell extends ConsumerWidget {
     );
   }
 
+  static Widget _top(BuildContext context) => const _MaintenanceBanner();
+
   static Widget _footer(BuildContext context) => const AppFooter();
 }
 
 /// 점검 안내 띠 (src/shared/maintenance.ts maintenanceBannerHtml) while the
 /// server says maintenance is on: the fixed Korean sentence and the fixed
-/// English line, centred, announced like the web's `role="status"`. Fixed
-/// text on the web too — not a dictionary key.
+/// English line, centred. Fixed text on the web too — not a dictionary key.
+///
+/// As on the web, where the strip is the first child of `<body>` above the
+/// sticky header, it is in the page flow: the start of every page's scroll
+/// ([PageChrome.top]), so it scrolls away and takes no room from a page
+/// squeezed by large text, landscape or the keyboard. It is ordinary content
+/// for a screen reader, not a live region — every page has its own strip, so
+/// each move between pages would speak it again. The web's `role="status"`
+/// (said once, when it appears) is the start-up layer's announcement
+/// (lib/app/app.dart).
 class _MaintenanceBanner extends ConsumerWidget {
   const _MaintenanceBanner();
 
@@ -82,7 +91,6 @@ class _MaintenanceBanner extends ConsumerWidget {
     final k = context.tokens;
     final screen = context.screen;
     return Semantics(
-      liveRegion: true,
       container: true,
       child: Container(
         key: const ValueKey('maintenance-banner'),
@@ -93,18 +101,27 @@ class _MaintenanceBanner extends ConsumerWidget {
         ),
         padding: EdgeInsets.symmetric(horizontal: screen.gutter, vertical: 10),
         alignment: Alignment.center,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: Breakpoints.contentMax),
-          child: Text.rich(
-            const TextSpan(
-              children: [
-                TextSpan(text: maintenanceMessage, locale: Locale('ko', 'KR')),
-                TextSpan(text: '\n'),
-                TextSpan(text: maintenanceMessageEn, locale: Locale('en')),
-              ],
+        // Landscape: the text keeps clear of a notch or a rounded corner; the
+        // colour still runs from edge to edge.
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: Breakpoints.contentMax),
+            child: Text.rich(
+              const TextSpan(
+                children: [
+                  TextSpan(
+                    text: maintenanceMessage,
+                    locale: Locale('ko', 'KR'),
+                  ),
+                  TextSpan(text: '\n'),
+                  TextSpan(text: maintenanceMessageEn, locale: Locale('en')),
+                ],
+              ),
+              textAlign: TextAlign.center,
+              style: OreumType.caption.copyWith(color: k.fg),
             ),
-            textAlign: TextAlign.center,
-            style: OreumType.caption.copyWith(color: k.fg),
           ),
         ),
       ),
