@@ -4,7 +4,7 @@
 /// 만 14세 · 개인정보처리방침 consent → e-mail code) / e-mail verification /
 /// password reset, and the password-recovery form after a reset link.
 /// Signed in: e-mail, 내 여행 sync status, social linking, the member
-/// profile, AI history, 내 여행 보기 and 로그아웃.
+/// profile, AI history, 내 여행 보기, 로그아웃 and 회원 탈퇴.
 library;
 
 import 'dart:async';
@@ -33,6 +33,7 @@ import '../../ui/containers.dart';
 import '../../ui/feedback.dart';
 import '../questionnaire/entry.dart' show AgentHistoryEntry;
 import '../../app/saved_plans.dart';
+import 'account_delete.dart';
 import 'form_kit.dart';
 import 'member_profile_form.dart';
 import 'privacy_consent.dart';
@@ -327,6 +328,20 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     }
   }
 
+  /// AccountDelete onDeleted — the account is gone and this device's sign-in
+  /// was removed: the sign-in form with the closing sentence.
+  void _accountDeleted() {
+    if (!mounted) return;
+    setState(() {
+      _signupComplete = false;
+      _mode = AccountMode.login;
+      _clearPasswords();
+      _email.clear();
+      _error = '';
+      _message = '회원 탈퇴가 완료됐어요. 그동안 이용해 주셔서 감사합니다.';
+    });
+  }
+
   void _switchMode(AccountMode m) => setState(() {
     _mode = m;
     _token.clear();
@@ -585,6 +600,13 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           variant: ButtonVariant.soft,
           onPressed: _busy ? null : _signOut,
           child: Text(context.t('로그아웃')),
+        ),
+        const SizedBox(height: 16),
+        AccountDelete(
+          key: ValueKey('delete-$userId'),
+          userId: userId,
+          disabled: _busy,
+          onDeleted: _accountDeleted,
         ),
       ],
     );

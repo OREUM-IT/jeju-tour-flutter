@@ -57,7 +57,11 @@ enum AccountMode { login, signup, reset, verify }
 /// Works without Supabase ([auth] null — tests, or before initialisation):
 /// signed out, not loading.
 class AuthController extends ChangeNotifier {
-  AuthController(this.auth, {Uri? launchUri}) {
+  AuthController(
+    this.auth, {
+    Uri? launchUri,
+    Future<void> Function()? removeStoredSession,
+  }) : _removeStoredSession = removeStoredSession ?? removeStoredSignIn {
     final link = launchUri ?? AuthRedirectStartup.initial;
     final failed = link != null && AuthRedirect.isFailure(link);
     _state = AuthSnapshot(
@@ -80,6 +84,9 @@ class AuthController extends ChangeNotifier {
 
   /// The Supabase auth client (null when not initialised).
   final GoTrueClient? auth;
+
+  /// Deletes the sign-in kept on this device ([forgetSession]'s fallback).
+  final Future<void> Function() _removeStoredSession;
 
   late AuthSnapshot _state;
   String? _owner;
@@ -190,12 +197,78 @@ class AuthController extends ChangeNotifier {
 
   Future<void> signOut() => _auth.signOut();
 
+  /// forgetSession (client/lib/auth.ts) — removes this device's sign-in
+  /// only, for when the server has no session left to end (after 회원 탈퇴).
+  /// Never throws. A local-scope sign-out drops the SDK's session and tells
+  /// the listeners first and asks Supabase afterwards; when that does not
+  /// finish (no answer from Supabase, storage failure) the stored sign-in is
+  /// deleted directly and the state is set to signed out here, with the same
+  /// account-change notice a normal sign-out gives the member stores.
+  Future<void> forgetSession() async {
+    final a = auth;
+    if (a == null) return;
+    try {
+      await a.signOut(scope: SignOutScope.local);
+    } catch (_) {
+      try {
+        await _removeStoredSession();
+      } catch (_) {
+        // 저장소 접근 불가
+      }
+    }
+    if (_state.session == null && _owner == null) return;
+    _state = const AuthSnapshot();
+    final previous = _owner;
+    _owner = null;
+    if (previous != null) {
+      for (final f in [..._userChanged]) {
+        f(previous, null);
+      }
+    }
+    _notify();
+  }
+
+  /// accountGone (client/features/auth/AccountDelete.tsx) — after a 401 on
+  /// the delete request: was the account already deleted by an earlier
+  /// request whose answer was lost? True only when Supabase itself answers
+  /// that there is no such member (401 · 403 · 404 to the user read with the
+  /// session's token, refreshed first when it ran out, as the web SDK's
+  /// getUser does). No session, a connection failure or any other answer is
+  /// not "gone".
+  Future<bool> accountGone() async {
+    final a = auth;
+    if (a == null) return false;
+    try {
+      final session = await a.getSession();
+      if (session == null) return false;
+      await a.getUser(session.accessToken);
+      return false;
+    } on AuthException catch (e) {
+      return const {'401', '403', '404'}.contains(e.statusCode);
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _sub?.cancel();
     super.dispose();
   }
+}
+
+/// The sign-in the SDK keeps on this device: the storage
+/// [SupabaseBootstrap.initialize] gives it — secure storage on devices, the
+/// browser's localStorage under the same `sb-<project>-auth-token` key on
+/// Flutter web (auth.ts forgetSession removes the keys with that prefix).
+Future<void> removeStoredSignIn() async {
+  if (!kIsWeb) return SecureSessionStorage().removePersistedSession();
+  final storage = SharedPreferencesLocalStorage(
+    persistSessionKey: SecureSessionStorage.key,
+  );
+  await storage.initialize();
+  await storage.removePersistedSession();
 }
 
 /// AccountPage.tsx error copy (i18n keys) for a Supabase error [code].
