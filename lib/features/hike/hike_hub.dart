@@ -52,15 +52,27 @@ class HikeHub extends ConsumerStatefulWidget {
 class _HikeHubState extends ConsumerState<HikeHub> {
   final _planScroll = ScrollController();
 
+  /// [ShellState.hikeVisit] as the last build saw it.
+  int _visit = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _visit = ref.read(shellStateProvider).hikeVisit;
+  }
+
   @override
   void didUpdateWidget(HikeHub old) {
     super.didUpdateWidget(old);
     // Tab tap → go(tab) scrolls to the top (App.tsx go()).
-    if (old.tab != widget.tab && widget.tab == HikeTab.plan) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_planScroll.hasClients) _planScroll.jumpTo(0);
-      });
-    }
+    if (old.tab != widget.tab && widget.tab == HikeTab.plan) _planToTop();
+  }
+
+  /// After the frame: the planner may be laid out in it for the first time.
+  void _planToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_planScroll.hasClients) _planScroll.jumpTo(0);
+    });
   }
 
   @override
@@ -73,6 +85,15 @@ class _HikeHubState extends ConsumerState<HikeHub> {
   Widget build(BuildContext context) {
     final shell = ref.watch(shellStateProvider);
     final tab = widget.tab;
+    // 한라산 opened again from another menu (App.tsx go() scrolls to the top
+    // every time): the hub was kept, so the pane on stage goes back to its
+    // top — the planner here, the other tabs in [_HubChrome]. Not at the
+    // first build, and not for the shell's other changes.
+    final visit = shell.hikeVisit;
+    if (visit != _visit) {
+      _visit = visit;
+      if (tab == HikeTab.plan) _planToTop();
+    }
     Widget pane(HikeTab t) => switch (t) {
       HikeTab.plan =>
         widget.alive.contains(t)
@@ -93,6 +114,7 @@ class _HikeHubState extends ConsumerState<HikeHub> {
             ? _HubChrome(
                 tab: t,
                 active: tab == t,
+                visit: visit,
                 child: RouteEntry(lastPlan: shell.lastPlan),
               )
             : const SizedBox.shrink(),
@@ -101,12 +123,18 @@ class _HikeHubState extends ConsumerState<HikeHub> {
             ? _HubChrome(
                 tab: t,
                 active: true,
+                visit: visit,
                 child: CertEntry(prefill: shell.certPrefill),
               )
             : const SizedBox.shrink(),
       HikeTab.weather =>
         tab == t
-            ? _HubChrome(tab: t, active: true, child: const WeatherLiveEntry())
+            ? _HubChrome(
+                tab: t,
+                active: true,
+                visit: visit,
+                child: const WeatherLiveEntry(),
+              )
             : const SizedBox.shrink(),
     };
     return IndexedStack(
@@ -130,6 +158,7 @@ class _HubChrome extends StatefulWidget {
   const _HubChrome({
     required this.tab,
     required this.active,
+    required this.visit,
     required this.child,
   });
 
@@ -138,6 +167,9 @@ class _HubChrome extends StatefulWidget {
 
   /// This pane is the one on stage (a kept-alive pane can be hidden).
   final bool active;
+
+  /// [ShellState.hikeVisit]: another value means 한라산 was opened again.
+  final int visit;
   final Widget child;
 
   @override
@@ -155,8 +187,10 @@ class _HubChromeState extends State<_HubChrome> {
     super.didUpdateWidget(old);
     if (old.tab != widget.tab) _top = null;
     // Tab tap → go(tab) scrolls to the top (App.tsx go()): a kept-alive pane
-    // keeps its offset while hidden, and the tab strip is in its scroll.
-    if (widget.active && !old.active) {
+    // keeps its offset while hidden, and the tab strip is in its scroll. The
+    // same when 한라산 is opened again from another menu: the whole hub was
+    // kept meanwhile, every tab with its offset.
+    if (widget.active && (!old.active || old.visit != widget.visit)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final header = _header.currentContext;
         if (header == null) return;

@@ -3,8 +3,8 @@
 // the start of every page's scroll (the web puts it in the page flow above
 // the sticky header, so it scrolls away) — on the 한라산 tabs before the hub
 // header, which scrolls with the tab —, said once to a screen reader when
-// maintenance turns on (after the intro, when one is up), and taken down when
-// the app comes back after the maintenance ended.
+// maintenance turns on (a second after the intro has closed, when there was
+// one), and taken down when the app comes back after the maintenance ended.
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -746,13 +746,17 @@ void main() {
           : 'a platform that takes none';
 
       /// Whether the notice has been given, the way of this platform.
-      void expectNotice(List<String> said, {required bool given}) {
+      void expectNotice(
+        List<String> said, {
+        required bool given,
+        String? reason,
+      }) {
         if (announce) {
-          expect(said, given ? [bothSentences] : isEmpty);
+          expect(said, given ? [bothSentences] : isEmpty, reason: reason);
           expect(spoken, findsNothing);
         } else {
           expect(said, isEmpty);
-          expect(spoken, given ? findsOneWidget : findsNothing);
+          expect(spoken, given ? findsOneWidget : findsNothing, reason: reason);
         }
       }
 
@@ -820,7 +824,155 @@ void main() {
         expect(tester.takeException(), isNull);
         await unpumpApp(tester);
       });
+
+      // The answer can also come just after the intro: a slow one at a cold
+      // start (the request may take 4 s), or an ordinary one when the intro
+      // was skipped. The second after the close is kept clear as well.
+      testWidgets('$platform: an answer in the second after the intro '
+          'closed is not announced at once, but when that second is over', (
+        tester,
+      ) async {
+        if (!announce) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures();
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        withIntro();
+        final said = recordAnnouncements(tester);
+        await pumpApp(
+          tester,
+          client: backend(on: () => true, delay: ms * 3500),
+        );
+        await pass(tester, ms * 3400);
+        expect(intro, findsNothing, reason: 'closed at 3.3 s');
+        expect(containerOf(tester).read(maintenanceProvider).on, isFalse);
+        await pass(tester, ms * 200);
+        // 3.6 s: the answer is here, 300 ms after the close.
+        expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+        expect(banner, findsOneWidget);
+        expectNotice(said, given: false);
+        await pass(tester, ms * 600);
+        expectNotice(said, given: false);
+        // 4.4 s: the second after the close (3.3 s) is over.
+        await pass(tester, ms * 200);
+        expectNotice(said, given: true);
+        await pass(tester, const Duration(seconds: 3));
+        expectNotice(said, given: true);
+        expect(tester.takeException(), isNull);
+        await unpumpApp(tester);
+      });
+
+      testWidgets('$platform: 건너뛰기 at once and the answer 200 ms after '
+          'the intro closed: announced a second after the close', (
+        tester,
+      ) async {
+        if (!announce) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures();
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        withIntro();
+        final said = recordAnnouncements(tester);
+        await pumpApp(
+          tester,
+          client: backend(on: () => true, delay: ms * 500),
+        );
+        await tester.tap(find.text('건너뛰기'));
+        // The 300 ms fade, then the intro is closed.
+        await pass(tester, ms * 250);
+        expect(intro, findsOneWidget);
+        await pass(tester, ms * 100);
+        expect(intro, findsNothing);
+        expect(containerOf(tester).read(maintenanceProvider).on, isFalse);
+        // 0.6 s: the answer came at 0.5 s.
+        await pass(tester, ms * 250);
+        expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+        expect(banner, findsOneWidget);
+        expectNotice(said, given: false);
+        await pass(tester, ms * 600);
+        expectNotice(said, given: false, reason: '0.9 s after the close');
+        // 1.4 s: a second after the close (0.3 s).
+        await pass(tester, ms * 200);
+        expectNotice(said, given: true);
+        await pass(tester, const Duration(seconds: 3));
+        expectNotice(said, given: true);
+        expect(tester.takeException(), isNull);
+        await unpumpApp(tester);
+      });
+
+      // Off and on again inside that second: the second notice waits like
+      // the first, and is the only one.
+      testWidgets('$platform: a maintenance that ends and starts again in '
+          'the second after the intro closed is announced once, when the '
+          'second is over', (tester) async {
+        if (!announce) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures();
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        withIntro();
+        final said = recordAnnouncements(tester);
+        var on = true;
+        await pumpApp(tester, client: backend(on: () => on));
+        await pass(tester, ms * 3400);
+        expect(intro, findsNothing, reason: 'closed at 3.3 s');
+        on = false;
+        resume(tester);
+        await pass(tester, ms * 200);
+        expect(containerOf(tester).read(maintenanceProvider).on, isFalse);
+        on = true;
+        resume(tester);
+        await pass(tester, ms * 200);
+        // 3.8 s.
+        expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+        expectNotice(said, given: false);
+        await pass(tester, ms * 400);
+        expectNotice(said, given: false);
+        await pass(tester, ms * 200);
+        expectNotice(said, given: true);
+        await pass(tester, const Duration(seconds: 3));
+        expectNotice(said, given: true);
+        expect(tester.takeException(), isNull);
+        await unpumpApp(tester);
+      });
     }
+
+    // REPLAY in the second after the close, and that intro skipped: the
+    // second starts again at the new close.
+    testWidgets('REPLAY and 건너뛰기 in the second after the intro closed: '
+        'the notice comes a second after the second close', (tester) async {
+      withIntro();
+      final said = recordAnnouncements(tester);
+      await pumpApp(tester, client: backend(on: () => true));
+      await pass(tester, ms * 3400);
+      expect(intro, findsNothing, reason: 'closed at 3.3 s');
+      await pass(tester, ms * 400);
+      expect(said, isEmpty);
+
+      // 3.8 s: the intro again, skipped at once; closed at 4.1 s.
+      containerOf(tester).read(shellStateProvider).replayIntro();
+      await tester.pump();
+      expect(intro, findsOneWidget);
+      await tester.tap(find.text('건너뛰기'));
+      await pass(tester, ms * 350);
+      expect(intro, findsNothing);
+      // 4.9 s: more than a second after the first close, less than one
+      // after the second.
+      await pass(tester, ms * 750);
+      expect(said, isEmpty);
+      await pass(tester, ms * 400);
+      expect(said, [bothSentences]);
+      await pass(tester, const Duration(seconds: 3));
+      expect(said, [bothSentences]);
+      expect(tester.takeException(), isNull);
+      await unpumpApp(tester);
+    });
 
     // REPLAY while the live region is mounted: the region goes when the
     // maintenance ends, and the layer in front of it — the intro — must stay

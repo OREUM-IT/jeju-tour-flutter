@@ -33,6 +33,13 @@ class ShellState extends ChangeNotifier {
   /// view stays 'saved').
   int savedVisit = 0;
 
+  /// How often 한라산 was opened through AppIntents.go — also while it is
+  /// already open, and whatever the tab. The hub stays mounted, with its
+  /// scroll offsets, while another menu is shown; it watches this and opens
+  /// at its top again (App.tsx go: `window.scrollTo(0, 0)`). Never a key:
+  /// only the scroll moves.
+  int hikeVisit = 0;
+
   /// HikeHub planKey — loadSaved() remounts the planner with the request.
   int planKey = 0;
 

@@ -111,9 +111,15 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   /// false only when maintenance turns off.
   bool _noticeGiven = false;
 
-  /// Runs for [maintenanceNoticeDelay] after the intro has closed while a
-  /// notice is waiting.
-  Timer? _noticeTimer;
+  /// [ShellState.introOpen] as [_onShell] last saw it: the shell also tells
+  /// about the guide and other changes, and only the intro going from open to
+  /// closed starts [_settling].
+  bool _introWasOpen = false;
+
+  /// Runs for [maintenanceNoticeDelay] from the moment the intro has closed,
+  /// whether or not maintenance is on yet. While it runs no notice is given;
+  /// when it ends, the notice of a maintenance that is on is.
+  Timer? _settling;
 
   BuildContext? get _navContext =>
       widget.router.routerDelegate.navigatorKey.currentContext;
@@ -121,6 +127,7 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   @override
   void initState() {
     super.initState();
+    _introWasOpen = _shell.introOpen;
     _shell.addListener(_onShell);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onShell());
     // main.tsx installAppMaintenance(): 점검 중인지 — now and on every return
@@ -142,7 +149,7 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   void dispose() {
     _shell.removeListener(_onShell);
     _links?.cancel();
-    _noticeTimer?.cancel();
+    _settling?.cancel();
     super.dispose();
   }
 
@@ -158,35 +165,40 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   /// long as the app; the strip is rebuilt with every page (lib/app/shell.dart).
   ///
   /// With no intro on stage (a deep start, or maintenance that starts later)
-  /// that is at once. While the intro is up the notice waits: at a cold start
-  /// the answer arrives a moment into the 3 s intro, and what is said then is
-  /// cut off when the intro closes. [_onShell] gives it
-  /// [maintenanceNoticeDelay] after the intro has closed; a maintenance that
-  /// ends before that takes its notice with it.
+  /// that is at once. While the intro is up, and for [maintenanceNoticeDelay]
+  /// after it has closed, the notice waits: at a cold start the answer
+  /// arrives a moment into the 3 s intro — or just after it, when the answer
+  /// is slow or the intro was skipped —, and what is said then is cut off by
+  /// the intro closing. [_introChanged] gives it when that time is over; a
+  /// maintenance that ends before that takes its notice with it.
   void _onMaintenance(bool? before, bool on) {
     if (!mounted) return;
     if (!on) {
-      _noticeTimer?.cancel();
-      _noticeTimer = null;
+      // [_settling] runs on: a maintenance that is on again before it ends
+      // waits for it like the first one.
       _noticeGiven = false;
       return;
     }
-    if (before == true || _shell.introOpen) return;
+    if (before == true || _shell.introOpen || _settling != null) return;
     _giveNotice();
   }
 
-  /// A notice is waiting and the intro is closed: gives it after
-  /// [maintenanceNoticeDelay]. An intro that is up again by then (REPLAY)
-  /// makes it wait for the next close.
-  void _maybeNotice() {
-    if (_noticeGiven || _noticeTimer != null || _shell.introOpen) return;
-    if (!ref.read(maintenanceProvider).on) return;
-    _noticeTimer = Timer(maintenanceNoticeDelay, () {
-      _noticeTimer = null;
-      if (!mounted || _noticeGiven || _shell.introOpen) return;
-      if (!ref.read(maintenanceProvider).on) return;
-      _giveNotice();
-    });
+  /// The intro has closed (the first time, or after REPLAY): no notice for
+  /// [maintenanceNoticeDelay], then the one that is waiting, if any. An intro
+  /// that is up again by then makes it wait for the next close.
+  void _introChanged() {
+    final open = _shell.introOpen;
+    if (open == _introWasOpen) return;
+    _introWasOpen = open;
+    _settling?.cancel();
+    _settling = open
+        ? null
+        : Timer(maintenanceNoticeDelay, () {
+            _settling = null;
+            if (!mounted || _noticeGiven || _shell.introOpen) return;
+            if (!ref.read(maintenanceProvider).on) return;
+            _giveNotice();
+          });
   }
 
   /// SemanticsService: not every platform takes announcements — Android has
@@ -209,7 +221,7 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
     if (!mounted) return;
     _maybeWelcome();
     _maybeGuide();
-    _maybeNotice();
+    _introChanged();
   }
 
   void _maybeWelcome() {

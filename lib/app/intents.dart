@@ -160,6 +160,8 @@ class ShellIntents implements AppIntents {
     _leaving(view);
     final s = _shell;
     if (view.isHikeTab) s.hikeTab = view.hikeTab!;
+    // window.scrollTo(0, 0): the hub is kept with its scroll offsets.
+    if (view == AppView.hike || view.isHikeTab) s.hikeVisit++;
     if (view == AppView.saved) {
       s.savedKey++;
       // A visit, not a press: read where we are before navigating (App.tsx
