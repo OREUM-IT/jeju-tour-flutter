@@ -15,6 +15,7 @@ import '../../../models/course_place.dart';
 import '../../../models/transport.dart';
 import '../../../models/weather.dart';
 import 'course_leg.dart';
+import 'rentals.dart';
 import 'stable_sort.dart';
 import 'transport_selection.dart';
 
@@ -213,6 +214,18 @@ class Chain {
 GatewayHub hubOf(CourseDraft d) => d.wide == WideMode.air ? hubAir : hubPort;
 bool isResident(CourseDraft d) => d.wide == WideMode.own && d.resident == true;
 
+/// rentalLeg — 렌터카로 다니고 업체를 골랐으면 그 업체와 관문(공항·항구) 사이
+/// 거리. 자가용(카페리) · 대중교통이면 없음.
+({RentalChoice rental, double km})? rentalLeg(CourseDraft d, GatewayHub hub) {
+  final rental = d.rental;
+  if (d.wide == WideMode.own ||
+      d.local != LocalMode.driving ||
+      rental == null) {
+    return null;
+  }
+  return (rental: rental, km: kmBetween(hub, rental));
+}
+
 /// Jeju arrival (KST) → estimated origin departure (local time abroad).
 String departureFor(Origin origin, String arriveHm) => clockHM(
   math.max(0, hmToMinutes(arriveHm) - origin.dur - behindKst(origin)),
@@ -237,8 +250,11 @@ Chain? inboundChain(CourseDraft d, String today) {
       ? math.max(0, arrive - dur)
       : hmToMinutes(d.depTime) + behind;
   final prep = mode == 'air' ? (intl ? internationalArrivalPrep : 25) : 20;
+  final leg = rentalLeg(d, hub);
   final pickup = carFerry
       ? 15
+      : leg != null
+      ? pickupMinutes(leg.km)
       : d.local == LocalMode.driving
       ? 35
       : 15;
@@ -246,6 +262,17 @@ Chain? inboundChain(CourseDraft d, String today) {
   final arrivalPrep = mode == 'air'
       ? (intl ? _tt(airCopy.arrivalPrep, {'n': prep}) : _tt('하기·수하물 25분'))
       : _tt('하선 20분');
+  final pickupNote = carFerry
+      ? _tt('차량 하선 15분')
+      : leg != null
+      ? _tt('렌터카 인수 {n}분 · {name} (사무소까지 약 {km}km)', {
+          'n': pickup,
+          'name': leg.rental.name,
+          'km': leg.km.toStringAsFixed(1),
+        })
+      : d.local == LocalMode.driving
+      ? _tt('렌터카 인수 35분')
+      : _tt('버스·택시 이동 준비 15분');
   final localNote = behind != 0
       ? ' · ${_tt(airCopy.localTime, {'hm': clockHM(depart)})}'
       : '';
@@ -267,20 +294,14 @@ Chain? inboundChain(CourseDraft d, String today) {
       name: _tt(hub.name),
       note:
           '${_tt(mode == 'air' ? '항공 {d} 후 도착' : '여객선 {d} 후 도착', {'d': durLabel(dur)})}'
-          ' · $arrivalPrep · '
-          '${_tt(carFerry
-              ? '차량 하선 15분'
-              : d.local == LocalMode.driving
-              ? '렌터카 인수 35분'
-              : '버스·택시 이동 준비 15분')}',
+          ' · $arrivalPrep · $pickupNote',
     ),
   ];
   if (air) {
     steps[0].note = _tt('출발 시각 추정 · 비행 소요시간 기준') + localNote;
     steps[1].note =
         '${transport!.name} · ${_tt(transport.planned ? airCopy.plannedArrival : '공항공사 제주 도착 시각 반영')}'
-        ' · $arrivalPrep · '
-        '${_tt(d.local == LocalMode.driving ? '렌터카 인수 35분' : '버스·택시 이동 준비 15분')}';
+        ' · $arrivalPrep · $pickupNote';
   }
   return Chain(
     mode: d.wide,
@@ -309,27 +330,38 @@ Chain? outboundChain(CourseDraft d, String today) {
   final behind = behindKst(origin);
   final dur = origin.dur + (carFerry ? 30 : 0);
   final driving = d.local == LocalMode.driving;
+  // 렌터카 업체를 골랐으면 반납(점검·셔틀 대기·이동)을 그 업체 사무소 거리로,
+  // 국내선·여객선 수속 40분은 그대로 더한다. 국제선은 출국 수속 여유가 커서
+  // 기존 값을 쓴다.
+  final leg = rentalLeg(d, hub);
+  final driveBuffer = leg != null ? returnMinutes(leg.km) + 40 : 60;
   final buffer = mode == 'air'
-      ? (intl ? internationalDepartureBuffer(driving) : (driving ? 60 : 40))
+      ? (intl
+            ? internationalDepartureBuffer(driving)
+            : (driving ? driveBuffer : 40))
       : carFerry
       ? 45
       : driving
-      ? 60
+      ? driveBuffer
       : 40;
   final steps = [
     ChainStep(
       at: depart,
       name: _tt(hub.name),
-      note: _tt(
-        mode == 'air'
-            ? (intl
-                  ? airCopy.returnBoard
-                  : '여행지 출발 · 항공 탑승 (렌터카 반납·수속 여유 {n}분)')
-            : carFerry
-            ? '여행지 출발 · 카페리 승선 (차량 선적 여유 {n}분)'
-            : '여행지 출발 · 여객선 승선 (반납·승선 여유 {n}분)',
-        {'n': buffer},
-      ),
+      note:
+          _tt(
+            mode == 'air'
+                ? (intl
+                      ? airCopy.returnBoard
+                      : '여행지 출발 · 항공 탑승 (렌터카 반납·수속 여유 {n}분)')
+                : carFerry
+                ? '여행지 출발 · 카페리 승선 (차량 선적 여유 {n}분)'
+                : '여행지 출발 · 여객선 승선 (반납·승선 여유 {n}분)',
+            {'n': buffer},
+          ) +
+          (leg != null
+              ? ' · ${_tt('{name} 반납', {'name': leg.rental.name})}'
+              : ''),
     ),
     ChainStep(
       at: depart + dur,

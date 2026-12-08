@@ -165,7 +165,7 @@ class CourseTransport extends ConsumerWidget {
       (v: WideMode.own, label: '자가용'),
     ];
     const local = [
-      (v: LocalMode.driving, label: '렌트카', desc: '공항·항 인수 35분 반영'),
+      (v: LocalMode.driving, label: '렌트카', desc: '공항·항 인수 시간 반영'),
       (v: LocalMode.transit, label: '대중교통', desc: '버스·택시 — 정류장 대기 포함'),
     ];
     final airLine = intl ? FlightLine.international : FlightLine.domestic;

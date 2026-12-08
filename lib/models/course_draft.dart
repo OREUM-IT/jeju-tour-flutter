@@ -23,6 +23,68 @@ const maxPlanName = 40;
 
 const _unset = Object();
 
+/// 일정에 고른 렌터카 업체 — 저장 플랜에 그대로 남는 최소 정보
+/// (src/shared/rentals.ts RentalChoice). [lat]/[lon] are the company office.
+class RentalChoice extends LatLon {
+  const RentalChoice({
+    required this.id,
+    required this.name,
+    this.phone,
+    required double lat,
+    required double lon,
+  }) : super(lat, lon);
+
+  /// `rent-` + 12 hex digits (GET /api/course/rentals).
+  final String id;
+  final String name;
+  final String? phone;
+
+  static final _id = RegExp(r'^rent-[a-f0-9]{12}$');
+  static final _phone = RegExp(r'^[\d-]{7,20}$');
+
+  /// parseRentalChoice — a stored value that fails any check counts as none.
+  static RentalChoice? parse(Object? v) {
+    if (v is! Map) return null;
+    final x = asMap(v);
+    final id = x['id'], name = x['name'], phone = x['phone'];
+    final lat = x['lat'], lon = x['lon'];
+    if (id is! String || !_id.hasMatch(id)) return null;
+    if (name is! String || name.trim().isEmpty || name.length > 80) return null;
+    if (lat is! num || !lat.isFinite || lon is! num || !lon.isFinite) {
+      return null;
+    }
+    if (lat < 33 || lat > 34.1 || lon < 126 || lon > 127.1) return null;
+    return RentalChoice(
+      id: id,
+      name: name.trim(),
+      phone: phone is String && _phone.hasMatch(phone) ? phone : null,
+      lat: lat.toDouble(),
+      lon: lon.toDouble(),
+    );
+  }
+
+  /// Same keys/order as the web object (`phone` is null when unknown).
+  @override
+  JsonMap toJson() => {
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'lat': lat,
+    'lon': lon,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is RentalChoice &&
+      other.id == id &&
+      other.name == name &&
+      other.phone == phone &&
+      other.lat == lat &&
+      other.lon == lon;
+  @override
+  int get hashCode => Object.hash(id, name, phone, lat, lon);
+}
+
 /// 담은 코스 (client/features/course/store.ts CourseDraft).
 class CourseDraft {
   const CourseDraft({
@@ -38,6 +100,7 @@ class CourseDraft {
     this.local = LocalMode.driving,
     this.inboundTransport,
     this.outboundTransport,
+    this.rental,
     this.resident,
     this.stayOv = const {},
     this.planId,
@@ -56,6 +119,9 @@ class CourseDraft {
   final LocalMode local;
   final AppliedTransport? inboundTransport;
   final AppliedTransport? outboundTransport;
+
+  /// 렌터카로 다닐 때 고른 업체 — 인수·반납 시간 추정에 쓴다 (없으면 일반 추정).
+  final RentalChoice? rental;
 
   /// Own car: true resident (island-only) · false car ferry · null undecided.
   final bool? resident;
@@ -105,6 +171,7 @@ class CourseDraft {
       retTime: hhmm(r['retTime'], '19:00'),
       inboundTransport: AppliedTransport.parse(r['inboundTransport']),
       outboundTransport: AppliedTransport.parse(r['outboundTransport']),
+      rental: RentalChoice.parse(r['rental']),
       local: wide == WideMode.own
           ? LocalMode.own
           : local == LocalMode.own
@@ -116,7 +183,8 @@ class CourseDraft {
     );
   }
 
-  /// Same keys/order as the web object (undefined transports omitted).
+  /// Same keys/order as the web object (undefined transports and rental
+  /// omitted).
   JsonMap toJson() => {
     'placeIds': placeIds,
     'name': name,
@@ -131,6 +199,7 @@ class CourseDraft {
       'inboundTransport': inboundTransport!.toJson(),
     if (outboundTransport != null)
       'outboundTransport': outboundTransport!.toJson(),
+    if (rental != null) 'rental': rental!.toJson(),
     'local': local.name,
     'resident': resident,
     'stayOv': stayOv,
@@ -151,6 +220,7 @@ class CourseDraft {
     LocalMode? local,
     Object? inboundTransport = _unset,
     Object? outboundTransport = _unset,
+    Object? rental = _unset,
     Object? resident = _unset,
     Map<String, num>? stayOv,
     Object? planId = _unset,
@@ -175,17 +245,20 @@ class CourseDraft {
     outboundTransport: identical(outboundTransport, _unset)
         ? this.outboundTransport
         : outboundTransport as AppliedTransport?,
+    rental: identical(rental, _unset) ? this.rental : rental as RentalChoice?,
     resident: identical(resident, _unset) ? this.resident : resident as bool?,
     stayOv: stayOv ?? this.stayOv,
     planId: identical(planId, _unset) ? this.planId : planId as String?,
   );
 
-  /// store.ts planKey — equal keys mean 「저장됨」.
+  /// store.ts planKey — equal keys mean 「저장됨」. `rc` (the rental company
+  /// id) is there only when one is chosen, as JSON.stringify drops undefined.
   String get planKey {
     final keys = stayOv.keys.toList()..sort();
     return jsonEncode({
       'ti': inboundTransport?.toJson(),
       'to': outboundTransport?.toJson(),
+      if (rental != null) 'rc': rental!.id,
       'ids': placeIds,
       's': startDate,
       'e': endDate,
