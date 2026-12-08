@@ -358,7 +358,7 @@ class CourseTransport extends ConsumerWidget {
                   const SizedBox(height: 12),
                   Text(
                     '${details.isNotEmpty ? '$details. ' : ''}'
-                    '${t(mode == 'air' ? (intlTrip ? AirUiCopy.intlNote : '마지막 날은 여행지 출발 시각에서 렌터카 반납·탑승 수속 여유를 뺀 시각까지 일정을 마쳐요.') : '마지막 날은 여행지 출발 시각에서 반납·승선 여유를 뺀 시각까지 일정을 마쳐요.')}',
+                    '${t(mode == 'air' ? (intlTrip ? AirUiCopy.intlNote : '마지막 날은 반납·탑승 수속 여유를 빼고 일정을 마쳐요.') : '마지막 날은 반납·승선 여유를 빼고 일정을 마쳐요.')}',
                     style: caption(context, color: k.fgSubtle),
                   ),
                   const SizedBox(height: 12),
@@ -531,7 +531,7 @@ class _LiveTransportState extends ConsumerState<LiveTransport> {
             Text(
               t(
                 air
-                    ? '여행일의 제주 출도착 시각을 조회하고 일정에 반영해요.'
+                    ? '제주 출도착 시각을 조회해 일정에 반영해요.'
                     : '제주·가파도·마라도 등 제공되는 항로의 시간표와 운항예보를 확인해요.',
               ),
               style: caption(context),
@@ -696,7 +696,7 @@ class _LiveTransportState extends ConsumerState<LiveTransport> {
             Text(
               t(
                 air
-                    ? '제주 도착 시각을 반영하면 출발지 시각은 소요시간으로 추정해요. 귀가편은 지연돼도 예정 시각을 기준으로 수속 여유를 확보해요.'
+                    ? '출발지 시각은 소요시간으로 추정 · 귀가편은 예정 시각 기준'
                     : '도착 시각은 예상 소요시간으로 계산해요. 제주항과 선택한 출발지를 연결하는 편만 일정에 반영할 수 있어요. 성산–우도는 아래 우도 배편에서 공식 게시 시간표를 확인하세요.',
               ),
               style: caption(context, color: k.fgSubtle),

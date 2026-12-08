@@ -445,11 +445,6 @@ class CoursePageState extends ConsumerState<CoursePage> {
                     ],
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  t('날짜와 이동 수단을 정하고, 가고 싶은 곳을 담아 일정을 생성하세요.'),
-                  style: caption(context),
-                ),
               ],
             ),
           ),

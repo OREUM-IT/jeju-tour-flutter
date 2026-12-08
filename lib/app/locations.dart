@@ -19,7 +19,8 @@
 ///
 /// [webLocation] turns any web address (Flutter web start URL, a universal
 /// link https://www.oreumit.com/?…, the auth return /?account=1) into the
-/// matching path, keeping the web's query keys.
+/// matching path, keeping the web's query keys. A shared link
+/// https://www.oreumit.com/app/?… is read as /?… ([shareRoot]).
 library;
 
 import 'menus.dart';
@@ -129,12 +130,69 @@ AppView viewOfLocation(Uri uri) {
   }
 }
 
+/// 공유 링크 경로 (client/lib/share-link.ts SHARE_PATH): the web publishes
+/// shared links as `https://www.oreumit.com/app/?…` and opens them as `/?…`
+/// (share-path-install.ts).
+const sharePath = '/app/';
+
+/// client/lib/share-link.ts isSharePath — 공유 링크의 경로인가 (/app · /app/…).
+bool isSharePath(String path) => path == '/app' || path.startsWith(sharePath);
+
+/// 로그인 복귀 값 (share-link.ts AUTH_KEYS) — never taken over from a shared
+/// link.
+const _authKeys = {
+  'code',
+  'error',
+  'error_code',
+  'error_description',
+  'access_token',
+  'refresh_token',
+  'provider_token',
+  'token_hash',
+  'type',
+  'expires_at',
+  'expires_in',
+  'token_type',
+};
+
+/// share-link.ts cleanHash: a fragment carrying auth-return values is dropped.
+final _authFragment = RegExp(
+  r'(?:^|[#&])(?:access_token|refresh_token|error|code)=',
+);
+
+/// The address of the screen a shared link opens: `/app/?…#…` → `/?…#…`
+/// without the auth-return values (share-link.ts rootPathFor · appLinkPath).
+/// Null when [uri] is not on the share path. Only the path is looked at; the
+/// caller decides which hosts it follows.
+Uri? shareRoot(Uri uri) {
+  if (!isSharePath(uri.path)) return null;
+  final query = uri.query
+      .split('&')
+      .where((part) {
+        if (part.isEmpty) return false;
+        final eq = part.indexOf('=');
+        final key = Uri.decodeQueryComponent(
+          eq < 0 ? part : part.substring(0, eq),
+        );
+        return !_authKeys.contains(key);
+      })
+      .join('&');
+  final fragment = _authFragment.hasMatch(uri.fragment) ? '' : uri.fragment;
+  return Uri(
+    path: '/',
+    query: query.isEmpty ? null : query,
+    fragment: fragment.isEmpty ? null : fragment,
+  );
+}
+
 /// Query keys that open a screen directly on the web (App.tsx deepView).
 const _deepKeys = ['info', 'account', 'community', 'bike', 'theme', 'rules'];
 
 /// Whether [uri] (a start address) opens a screen directly — the web's
 /// deepView() != null; then the intro and welcome modal are skipped.
+/// A shared link `/app/?…` counts as `/?…`.
 bool isDeepStart(Uri uri) {
+  uri = shareRoot(uri) ?? uri;
   final path = uri.path;
   if (path.isNotEmpty && path != '/' && path != AppPaths.home) {
     return AppPaths.isAppPath(path);
@@ -145,9 +203,12 @@ bool isDeepStart(Uri uri) {
 }
 
 /// Maps a web address (`/?theme&quiz=1`, `/?community=<id>`, `/?rules=eco
-/// #eco-stamps` …) to a router location; app paths pass through. Returns
-/// null when [uri] is not one of ours (keeps the current location).
+/// #eco-stamps` …) to a router location; app paths pass through. A shared
+/// link `/app/?…` maps like `/?…`, without its auth-return values
+/// ([shareRoot]). Returns null when [uri] is not one of ours (keeps the
+/// current location).
 String? webLocation(Uri uri) {
+  uri = shareRoot(uri) ?? uri;
   final path = uri.path.isEmpty ? '/' : uri.path;
   if (path != '/') {
     if (!AppPaths.isAppPath(path)) return AppPaths.home;
@@ -177,8 +238,10 @@ String? webLocation(Uri uri) {
   return AppPaths.home;
 }
 
-/// The web address for a location (share links, universal links):
-/// the inverse of [webLocation] where the web has one, else the site root.
+/// The web address of the screen at a location: the inverse of
+/// [webLocation] where the web has one, else the site root. The link the web
+/// hands out for sharing is this query under [sharePath] (share-link.ts
+/// shareLinkFor); the app has no share action yet.
 Uri webAddressOf(Uri location, {String origin = 'https://www.oreumit.com'}) {
   final base = Uri.parse(origin);
   final s = location.pathSegments;

@@ -140,10 +140,7 @@ void main() {
       prefs: draftPrefs(),
     );
     expect(find.text('로그인하고 저장 계속하기'), findsOneWidget);
-    expect(
-      find.text('장소 담기와 일정 생성은 로그인 없이 가능해요. 계정에 저장할 때만 로그인해 주세요.'),
-      findsOneWidget,
-    );
+    expect(find.text('이름을 비우면 날짜로 붙여요 · 로그인은 저장할 때만 필요해요'), findsOneWidget);
     await unpump(tester);
   });
 
@@ -184,7 +181,7 @@ void main() {
   ) async {
     await pumpCourse(tester, width: 360, tab: CourseTab.course);
     expect(find.text('당일'), findsWidgets);
-    expect(find.textContaining('출발일과 귀가일을 차례로 고르면'), findsOneWidget);
+    expect(find.text('출발일 → 귀가일 순으로 누르세요 · 같은 날 두 번이면 당일 여행'), findsOneWidget);
     await unpump(tester);
   });
 }

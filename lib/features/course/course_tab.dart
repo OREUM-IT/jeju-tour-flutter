@@ -300,19 +300,14 @@ class _CourseTabViewState extends ConsumerState<CourseTabView> {
                 ),
               ),
             ),
-          if (!saved)
+          if (!saved || !plans.signedIn)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                t('이름을 비우면 날짜로 이름을 붙여요. 저장하면 내 여행에서 다시 볼 수 있어요.'),
-                style: caption(context),
-              ),
-            ),
-          if (!plans.signedIn)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                t('장소 담기와 일정 생성은 로그인 없이 가능해요. 계정에 저장할 때만 로그인해 주세요.'),
+                [
+                  if (!saved) t('이름을 비우면 날짜로 붙여요'),
+                  if (!plans.signedIn) t('로그인은 저장할 때만 필요해요'),
+                ].join(' · '),
                 style: caption(context),
               ),
             ),
@@ -499,11 +494,6 @@ class _CourseTabViewState extends ConsumerState<CourseTabView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(t('선택한 숙소'), style: sectionTitle(context)),
-              const SizedBox(height: 8),
-              Text(
-                t('숙소 지정은 예약 확정이 아닙니다. 예약한 숙소를 선택해 주세요.'),
-                style: label(context, color: k.fgMuted),
-              ),
               for (final p in coursePlaces.where(
                 (p) => p.cat == CourseCat.stay,
               ))
@@ -530,7 +520,10 @@ class _CourseTabViewState extends ConsumerState<CourseTabView> {
               if (!coursePlaces.any((p) => p.cat == CourseCat.stay))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(t('아직 선택한 숙소가 없어요.'), style: label(context)),
+                  child: Text(
+                    t('아직 없어요 · 예약한 숙소를 고르세요'),
+                    style: label(context, color: k.fgMuted),
+                  ),
                 ),
               const SizedBox(height: 12),
               Align(

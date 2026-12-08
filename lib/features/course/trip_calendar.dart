@@ -170,9 +170,7 @@ class _TripCalendarState extends State<TripCalendar> {
                     'max': maxDays,
                     'until': Kst.addDays(s, maxDays - 1),
                   })
-                : context.t(
-                    '출발일과 귀가일을 차례로 고르면 n박 m일 일정으로 나뉘어요. 같은 날을 두 번 누르면 당일 여행이에요.',
-                  ),
+                : context.t('출발일 → 귀가일 순으로 누르세요 · 같은 날 두 번이면 당일 여행'),
             style: caption(context, color: k.fgSubtle),
           ),
         ],

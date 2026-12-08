@@ -670,10 +670,7 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
               if (!mode.inRange)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    t('섬 배편은 오늘부터 6일 뒤까지 조회할 수 있어요. 그 뒤 날짜는 선사·매표소에 확인해 주세요.'),
-                    style: cap,
-                  ),
+                  child: Text(t('6일 뒤까지만 조회돼요 · 이후는 매표소에 확인하세요'), style: cap),
                 ),
               if (mode.inRange && !mode.auto && current == null)
                 Padding(
@@ -719,10 +716,7 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
                 if (res.status == TransportStatus.empty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      t('이 날짜의 제공 자료가 없어요. 운항하지 않는다는 뜻은 아니니 매표소에 확인해 주세요.'),
-                      style: cap,
-                    ),
+                    child: Text(t('이 날짜 자료가 없어요 · 매표소에 확인하세요'), style: cap),
                   ),
                 for (final (id, labels) in _groups)
                   if (labels[_island] != null)
@@ -797,11 +791,6 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
                   child: Text(t(n), style: cap),
                 ),
               const SizedBox(height: 8),
-              Text(
-                t('기상·현장 상황에 따라 운항이 바뀔 수 있어요. 승선 예약을 뜻하지 않습니다.'),
-                style: cap,
-              ),
-              const SizedBox(height: 8),
               Wrap(
                 spacing: 16,
                 runSpacing: 4,
@@ -809,17 +798,22 @@ class _IslandFerryCardState extends ConsumerState<IslandFerryCard> {
                   for (final c in info.contacts) _tel(context, c.name, c.phone),
                 ],
               ),
-              SheetLink(
-                label: t('제주도청 도립공원 안내·문의처'),
-                url: info.infoUrl,
-                external: false,
-                underline: true,
-                minHeight: 44,
-                style: OreumType.caption.weight(FontWeight.w400),
-              ),
-              Text(
-                '${t('문의처 확인일')}: ${info.infoVerifiedOn}',
-                style: OreumType.micro.copyWith(color: k.fgSubtle),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SheetLink(
+                    label: t('제주도청 안내'),
+                    url: info.infoUrl,
+                    external: false,
+                    underline: true,
+                    minHeight: 44,
+                    style: OreumType.micro.weight(FontWeight.w400),
+                  ),
+                  Text(
+                    ' · ${info.infoVerifiedOn}',
+                    style: OreumType.micro.copyWith(color: k.fgSubtle),
+                  ),
+                ],
               ),
             ],
           ),
