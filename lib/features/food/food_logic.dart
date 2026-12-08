@@ -367,15 +367,32 @@ bool? openNow(CoursePlace p, KstNow at) {
 /// - Russian: Cyrillic comes before Latin; ё sorts with е (a tie-break
 ///   only), й is the letter after и.
 /// - Spanish: ñ is the letter after n.
+/// - Korean: Hangul comes before Latin.
+/// - Thai: Thai comes before Latin. A leading vowel (เ แ โ ใ ไ) sorts
+///   behind the consonant that follows it (เกาะ under ก); the tone and
+///   other marks above a letter only break ties; spaces and punctuation
+///   are ignored altogether (Intl.Collator('th') has ignorePunctuation
+///   on, and only it); Thai digits are the digits 0-9.
 ///
-/// Checked against Node's Intl.Collator('vi-VN' · 'ru-RU' · 'es-ES') on name
-/// samples (test/features/food/name_order_test.dart). What stays
-/// approximate: the order *among* punctuation marks and symbols is by code
-/// unit; accented letters outside Latin-1 and Vietnamese are not folded;
-/// Hangul, kana, Thai and Cyrillic sort by code unit, which is their own
-/// order, but scripts follow each other by code unit after Latin (ICU puts
-/// Hangul before kana and Han) and mixed kanji/hanzi ordering can differ
-/// from the browser's.
+/// Checked against Node's Intl.Collator('vi-VN' · 'ru-RU' · 'es-ES' · 'ko' ·
+/// 'th') on name samples (test/features/food/name_order_test.dart).
+///
+/// What still differs from the browser:
+/// - The order *among* punctuation marks and symbols is by code unit, and
+///   accented letters outside Latin-1 and Vietnamese are not folded.
+/// - Japanese screens: hiragana and katakana sort by code unit (all hiragana
+///   before all katakana), where the browser treats あ and ア, か and が as
+///   the same letter and interleaves them; kanji sort by code unit, not in
+///   the browser's JIS order.
+/// - Chinese screens (简体 · 繁體 · 廣東話): hanzi sort by code unit, not by
+///   pinyin or stroke count, and after Latin where the browser lists them
+///   before it.
+/// - Korean screens: hanja sort by code unit after Latin (the browser lists
+///   them among the Hangul names, by their reading), and a lone jamo (ㄱ)
+///   comes before every syllable (the browser: ㄱ · 가 … 깋 · ㄴ · 나).
+/// - On every screen the scripts that are not the screen language's own
+///   follow Latin by code unit (Cyrillic · Thai · kana · Han · Hangul); the
+///   browser's order is Cyrillic · Thai · Hangul · kana · Han.
 int nameCompare(String a, String b, [AppLocale? locale]) {
   final ka = _NameKey(a, locale), kb = _NameKey(b, locale);
   var c = _compareWeights(ka.primary, kb.primary);
@@ -478,6 +495,75 @@ const _esLetters = <(int, int), int>{
   (0x6E, 0x303): 1, // ñ
 };
 
+/// Thai marks that only break ties (the second level), in ICU's order:
+/// yamakkan · thanthakhat · maitaikhu · mai ek · mai tho · mai tri ·
+/// mai chattawa. Nikhahit (U+0E4D) is a letter there, see [_thaiLetter].
+const _thaiMarkRank = <int, int>{
+  0x0E4E: 1,
+  0x0E4C: 2,
+  0x0E47: 3,
+  0x0E48: 4,
+  0x0E49: 5,
+  0x0E4A: 6,
+  0x0E4B: 7,
+};
+
+/// What Intl.Collator('th') skips at every level: spaces and punctuation
+/// (not symbols: $ + < = > ^ ` | ~ keep their place before the digits), and
+/// the Thai signs ฯ ๆ ๏ ๚ ๛.
+bool _thaiIgnores(int c) {
+  if (c < 0x80) {
+    return _isPunctuation(c) &&
+        !const {
+          0x24,
+          0x2B,
+          0x3C,
+          0x3D,
+          0x3E,
+          0x5E,
+          0x60,
+          0x7C,
+          0x7E,
+        }.contains(c);
+  }
+  if (c >= 0xA0 && c <= 0xBF) {
+    // no-break space ¡ § « soft hyphen ¶ · » ¿
+    return const {
+      0xA0,
+      0xA1,
+      0xA7,
+      0xAB,
+      0xAD,
+      0xB6,
+      0xB7,
+      0xBB,
+      0xBF,
+    }.contains(c);
+  }
+  if (c >= 0x2000 && c <= 0x206F) return c != 0x2044 && c != 0x2052;
+  return c == 0x0E2F ||
+      c == 0x0E46 ||
+      c == 0x0E4F ||
+      c == 0x0E5A ||
+      c == 0x0E5B;
+}
+
+/// The place of a Thai letter at the first level: code-unit order, except
+/// that nikhahit (ํ) comes between the consonants and the vowels (the slot
+/// of the ignored ฯ), lakkhangyao (ๅ) is sara aa (า), and phinthu (ฺ) comes
+/// after the last vowel (the slot ๅ left).
+int _thaiLetter(int c) => switch (c) {
+  0x0E4D => 0x0E2F,
+  0x0E45 => 0x0E32,
+  0x0E3A => 0x0E45,
+  _ => c,
+};
+
+bool _isHangul(int c) =>
+    (c >= 0xAC00 && c <= 0xD7A3) ||
+    (c >= 0x1100 && c <= 0x11FF) ||
+    (c >= 0x3131 && c <= 0x318E);
+
 /// Spaces, punctuation and symbols (before digits in ICU).
 bool _isPunctuation(int c) {
   if (c < 0x80) {
@@ -507,6 +593,8 @@ class _NameKey {
   _NameKey(String s, AppLocale? locale) {
     final vi = locale == AppLocale.vi;
     final ru = locale == AppLocale.ru;
+    final ko = locale == AppLocale.ko;
+    final th = locale == AppLocale.th;
     final letters = vi
         ? _viLetters
         : locale == AppLocale.es
@@ -525,29 +613,75 @@ class _NameKey {
       }
     }
 
+    // The weights of the letter at [i] of [lower].
+    void letter(int i) {
+      final c = lower.codeUnitAt(i);
+      final d = _decomposed[c];
+      base = d == null ? c : d[0];
+      var symbol = _isPunctuation(base);
+      var third = sameLength && s.codeUnitAt(i) != c ? 1 : 0;
+      if (th && base >= 0x0E01 && base <= 0x0E59) {
+        if (base >= 0x0E50) {
+          base = 0x30 + base - 0x0E50; // ๐-๙ are 0-9
+        } else if (base == 0x0E3F) {
+          symbol = true; // ฿, a currency sign
+        } else {
+          // ๅ after า, ำ after ํ + า (equal letters, told apart last).
+          if (base == 0x0E45 || base == 0x0E33) third = 1;
+          base = _thaiLetter(base);
+        }
+      }
+      final group = symbol
+          ? 0
+          : base < 0x61
+          ? 1 // digits
+          : (ru && base >= 0x400 && base <= 0x52F) ||
+                (ko && _isHangul(base)) ||
+                (th && base >= 0x0E01 && base <= 0x0E4F)
+          ? 2 // the screen language's own script before Latin
+          : 3;
+      primary.add((group << 24) | (base << 2));
+      secondary.add(0);
+      tertiary.add(third);
+      if (d != null) {
+        for (var j = 1; j < d.length; j++) {
+          mark(d[j]);
+        }
+      }
+    }
+
     for (var i = 0; i < lower.length; i++) {
       final c = lower.codeUnitAt(i);
       if (c >= 0x300 && c <= 0x36F && base >= 0) {
         mark(c); // a combining mark typed after its letter
         continue;
       }
-      final d = _decomposed[c];
-      base = d == null ? c : d[0];
-      final group = _isPunctuation(base)
-          ? 0
-          : base < 0x61
-          ? 1 // digits
-          : ru && base >= 0x400 && base <= 0x52F
-          ? 2 // Cyrillic first on Russian screens
-          : 3;
-      primary.add((group << 24) | (base << 2));
-      secondary.add(0);
-      tertiary.add(sameLength && s.codeUnitAt(i) != c ? 1 : 0);
-      if (d != null) {
-        for (var j = 1; j < d.length; j++) {
-          mark(d[j]);
+      if (th) {
+        if (_thaiIgnores(c)) continue;
+        final rank = _thaiMarkRank[c];
+        if (rank != null) {
+          secondary.add(rank);
+          continue;
+        }
+        final next = i + 1 < lower.length ? lower.codeUnitAt(i + 1) : 0;
+        // เ แ โ ใ ไ are written before the consonant they are read after.
+        if (c >= 0x0E40 && c <= 0x0E44 && next >= 0x0E01 && next <= 0x0E2E) {
+          letter(i + 1);
+          letter(i);
+          i++;
+          continue;
+        }
+        // ํ + า typed as two signs is the letter ำ.
+        if (c == 0x0E4D && next == 0x0E32) {
+          base = 0x0E33;
+          primary.add((2 << 24) | (base << 2));
+          secondary.add(0);
+          tertiary.add(0);
+          i++;
+          continue;
         }
       }
+      letter(i);
     }
   }
 

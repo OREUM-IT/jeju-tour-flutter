@@ -1,10 +1,11 @@
 /// 좁은 화면의 하단 탭 (components/BottomNav.tsx) — the same five menus, the
 /// centre 코스 만들기 cell on primary-weak (primary when current). Hidden from
 /// 1280. At least 56 px (`min-h-14`) + the bottom safe area; max width 640.
-/// A label that does not fit its cell wraps onto a second line as on the web
-/// (the cell has no truncation there; Russian 'Составить маршрут', Vietnamese
+/// A label that does not fit its cell wraps as on the web (the cell has no
+/// truncation there; Russian 'Составить маршрут', Vietnamese
 /// 'Chuyến đi của tôi' …): two 15 px lines under the 22 px icon are exactly
-/// 56 px, and with a larger system text size the bar grows instead.
+/// 56 px; a third or fourth line (a larger system text size, a 320 px
+/// screen) makes the bar grow with its tallest cell. Only a fifth line is cut.
 library;
 
 import 'package:flutter/material.dart';
@@ -111,10 +112,12 @@ class _NavCell extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               // `max-w-full text-center`, wrapping (body: overflow-wrap
-              // break-word); the ellipsis is only the last resort on line two.
+              // break-word). The web has no line limit; four lines cover
+              // the measured languages up to text scale 1.5 from 320 px, and
+              // the ellipsis is only the last resort beyond them.
               Text(
                 context.t(item.short),
-                maxLines: 2,
+                maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: OreumType.micro

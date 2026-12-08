@@ -207,11 +207,17 @@ void main() {
         }),
       },
     );
-    expect(h.currency.annotate('Latte 8,000 won', 'en'), 'Latte 8,000 won');
+    // The kept copy is in use from the repository's creation (the web takes
+    // it on the first call and re-renders; in Flutter that first call is
+    // inside a build): the very first amount has its estimate.
+    final v0 = h.currency.version;
     expect(
       h.currency.annotate('Latte 8,000 won', 'en'),
       'Latte 8,000 won (≈ \$6)',
     );
+    expect(h.currency.version, v0, reason: 'nothing announced');
+    expect(h.currency.basisDate, '2026-11-19');
+    expect(h.repo.fetched, isFalse);
     expect(h.calls, isEmpty, reason: 'cached currency: no request');
     expect(h.currency.annotate('Dewasa 12,000 won', 'ms'), 'Dewasa 12,000 won');
     await settle();

@@ -360,6 +360,13 @@ Widget _ctrlLabel(BuildContext context, List<String> words) {
 
 /// A small menu under its button (usePopover): Esc and an outside tap close
 /// it. Below 640 [narrowRight] pins it to the header's right edge.
+///
+/// From the keyboard it behaves as the web's list, which follows its button
+/// in the page (Header.tsx: Escape on `window`, the list right after the
+/// button): the open menu takes the focus, Tab goes from the button through
+/// the menu's rows in reading order and on to the next header control
+/// (it is not kept inside), Esc closes it from the button or from a row, and
+/// the focus is then back on the button.
 class HeaderPopover extends StatefulWidget {
   const HeaderPopover({
     super.key,
@@ -386,78 +393,138 @@ class _HeaderPopoverState extends State<HeaderPopover> {
   final _link = LayerLink();
   final _group = Object();
 
+  /// The panel itself: it takes the focus when the menu opens, so that Esc
+  /// and Tab start from the menu and no row is activated by a stray Enter.
+  final _panelFocus = FocusNode(debugLabel: 'header menu', skipTraversal: true);
+
+  /// Around the button, to know whether it holds the focus and to find it.
+  final _anchorFocus = FocusNode(
+    debugLabel: 'header menu button',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// Whether the button held the focus when the menu opened (Enter / Space).
+  bool _openedByKey = false;
+
+  @override
+  void dispose() {
+    _panelFocus.dispose();
+    _anchorFocus.dispose();
+    super.dispose();
+  }
+
   void _toggle() {
+    if (_controller.isShowing) {
+      _close();
+      return;
+    }
+    _openedByKey = _anchorFocus.hasFocus;
     setState(() {
-      if (_controller.isShowing) {
-        _controller.hide();
-      } else {
-        _controller.show();
-        widget.onOpen?.call();
+      _controller.show();
+      widget.onOpen?.call();
+    });
+    // The panel's node joins the focus tree when the overlay child is
+    // built: ask after this frame, never during a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.isShowing && _panelFocus.context != null) {
+        _panelFocus.requestFocus();
       }
     });
   }
 
-  void _close() {
-    if (!_controller.isShowing) return;
+  void _close({bool byKey = false}) {
+    if (!mounted || !_controller.isShowing) return;
+    // The focus moves only while it is still inside the menu (an outside tap
+    // on a field keeps the focus that tap gives). It returns to the button
+    // for a keyboard user: Esc, a menu opened from the focused button, or a
+    // row reached with Tab. After pointer-only use nothing stays focused, so
+    // no focus ring appears on the button.
+    final inside = _panelFocus.hasFocus;
+    final keyboard = byKey || _openedByKey || !_panelFocus.hasPrimaryFocus;
     setState(_controller.hide);
+    if (!inside) return;
+    final button = keyboard
+        ? _anchorFocus.traversalDescendants.firstOrNull
+        : null;
+    if (button != null) {
+      button.requestFocus();
+    } else {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _link,
-      child: OverlayPortal(
-        controller: _controller,
-        overlayChildBuilder: (ctx) {
-          final k = ctx.tokens;
-          final size = MediaQuery.sizeOf(ctx);
-          final header = Breakpoints.headerHeight(size.width);
-          final panel = TapRegion(
-            groupId: _group,
-            onTapOutside: (_) => _close(),
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _close,
-              },
-              child: Focus(
-                autofocus: true,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Container(
-                    width: widget.width,
-                    constraints: BoxConstraints(maxHeight: size.height - 72),
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: k.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: k.line),
-                    ),
-                    child: SingleChildScrollView(
-                      child: widget.menu(ctx, _close),
+    // One traversal group for the button and its menu (the overlay child
+    // keeps this place in the focus tree): Tab reaches the rows right after
+    // the button and leaves for the next header control after the last row.
+    return FocusTraversalGroup(
+      child: CallbackShortcuts(
+        bindings: {
+          if (_controller.isShowing)
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                _close(byKey: true),
+        },
+        child: CompositedTransformTarget(
+          link: _link,
+          child: OverlayPortal(
+            controller: _controller,
+            overlayChildBuilder: (ctx) {
+              final k = ctx.tokens;
+              final size = MediaQuery.sizeOf(ctx);
+              final header = Breakpoints.headerHeight(size.width);
+              final panel = TapRegion(
+                groupId: _group,
+                onTapOutside: (_) => _close(),
+                child: FocusTraversalGroup(
+                  child: Focus(
+                    focusNode: _panelFocus,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Container(
+                        width: widget.width,
+                        constraints: BoxConstraints(
+                          maxHeight: size.height - 72,
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: k.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: k.line),
+                        ),
+                        child: SingleChildScrollView(
+                          child: widget.menu(ctx, _close),
+                        ),
+                      ),
                     ),
                   ),
                 ),
+              );
+              if (widget.narrowRight && size.width < Breakpoints.sm) {
+                return Positioned(right: 12, top: header, child: panel);
+              }
+              return Positioned(
+                left: 0,
+                top: 0,
+                child: CompositedTransformFollower(
+                  link: _link,
+                  targetAnchor: Alignment.bottomRight,
+                  followerAnchor: Alignment.topRight,
+                  offset: const Offset(0, 4),
+                  child: panel,
+                ),
+              );
+            },
+            child: TapRegion(
+              groupId: _group,
+              child: Focus(
+                focusNode: _anchorFocus,
+                includeSemantics: false,
+                child: widget.anchor(context, _controller.isShowing, _toggle),
               ),
             ),
-          );
-          if (widget.narrowRight && size.width < Breakpoints.sm) {
-            return Positioned(right: 12, top: header, child: panel);
-          }
-          return Positioned(
-            left: 0,
-            top: 0,
-            child: CompositedTransformFollower(
-              link: _link,
-              targetAnchor: Alignment.bottomRight,
-              followerAnchor: Alignment.topRight,
-              offset: const Offset(0, 4),
-              child: panel,
-            ),
-          );
-        },
-        child: TapRegion(
-          groupId: _group,
-          child: widget.anchor(context, _controller.isShowing, _toggle),
+          ),
         ),
       ),
     );

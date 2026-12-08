@@ -10,10 +10,21 @@ import '../models/json.dart';
 /// Approximate KRW rates for home-currency annotations
 /// (client/lib/home-currency.ts ensureRates): cached 12 h in prefs
 /// 'oreum-krw-rates'. A failure leaves only won amounts on screen.
+///
+/// The kept copy is read when the repository is created, not by the first
+/// [ensure] as on the web (cachedRates + emit inside the first render):
+/// [ensure] is first called from a build (HomeCurrency.annotate inside t()),
+/// and announcing rates there is an error in Flutter and left that first
+/// amount without its estimate. Read here, the first amount is drawn with
+/// it and nothing is announced.
 class ExchangeRatesRepository extends ChangeNotifier
     implements ValueListenable<KrwRates?> {
   ExchangeRatesRepository(this._api, this._prefs, {DateTime Function()? clock})
-    : _now = clock ?? DateTime.now;
+    : _now = clock ?? DateTime.now {
+    // Neither [_fetched] nor [_loading] is touched: rates kept without the
+    // chosen currency are still re-fetched once.
+    _rates = _cachedRates();
+  }
 
   static const key = 'oreum-krw-rates';
   static const ttl = Duration(hours: 12);
@@ -43,17 +54,10 @@ class ExchangeRatesRepository extends ChangeNotifier
     return null;
   }
 
-  /// Loads once; [fresh] skips the cached copy and asks the server.
+  /// Asks the server once, when no kept copy younger than 12 h was found at
+  /// creation; [fresh] asks even though rates are in use.
   Future<void> ensure({bool fresh = false}) async {
     if ((_rates != null && !fresh) || _loading) return;
-    if (!fresh) {
-      final c = _cachedRates();
-      if (c != null) {
-        _rates = c;
-        notifyListeners();
-        return;
-      }
-    }
     _loading = true;
     _fetched = true;
     try {
