@@ -217,12 +217,12 @@ void main() {
   }
 
   testWidgets('only an entry moves the scroll: the hub stays where it is '
-      'when the shell changes for something else, and is at its top at the '
-      'first build whatever was opened before', (tester) async {
+      'when the shell changes for something else, and a tab change by '
+      'address still opens at its top', (tester) async {
     await pumpApp(tester, width: 360, height: 640, location: '/home');
     await tester.pumpAndSettle();
     final intents = intentsOf(tester);
-    // 한라산 was entered a few times before the hub is built at all.
+    // 한라산 is entered once, from 홈: the hub is built for the first time.
     final shell = containerOf(tester).read(shellStateProvider);
     intents.goHike(HikeTab.route);
     await tester.pumpAndSettle();
