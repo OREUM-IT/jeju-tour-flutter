@@ -195,10 +195,9 @@ class _CertPageState extends ConsumerState<CertPage> {
     }
     setState(() => submitting = true);
     try {
-      // The owner cookie first (the access answer mints it); the post goes
-      // out by that cookie alone (postOutcome).
-      await widget.access.beforeWrite();
-      if (!mounted) return;
+      // No await between the checks above and this body (CertPage.tsx
+      // submit): the form stays live while the request is on its way. The
+      // post goes out by the owner cookie alone (postOutcome).
       final o = await postOutcome(
         api,
         '/certs',

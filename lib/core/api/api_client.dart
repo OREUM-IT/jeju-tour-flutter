@@ -89,7 +89,9 @@ class ApiClient {
   final CommunityCookieJar? cookies;
 
   /// Native record-owner cookie jar (null on web: the browser keeps the
-  /// cookie). Sent on every call to [baseUri], read from every response.
+  /// server's cookie). Its token is made on the device and sent on every
+  /// call to [baseUri], from the first one; a `Set-Cookie` in a response is
+  /// still read, for a server that sends one.
   final RecordOwnerCookieJar? recordOwner;
 
   /// Set by F5 once Supabase is initialised.
@@ -453,8 +455,9 @@ class ApiClient {
       }
     }
     // Native only (both jars are null on web). Longest path first, as a
-    // browser orders them: the community cookie on /community paths, the
-    // record-owner cookie on every call to the API base.
+    // browser orders them: the community cookie on /community paths (once
+    // the server has issued one), the device-made record-owner cookie on
+    // every call to the API base.
     final community = ApiConfig.isCommunityPath(path) ? cookies : null;
     final owner = ApiConfig.isUnderBase(baseUri, target) ? recordOwner : null;
     final ownerSent = await owner?.token();

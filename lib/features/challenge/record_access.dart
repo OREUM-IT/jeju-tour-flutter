@@ -35,8 +35,11 @@ abstract interface class RecordPermissions {
 /// token, for what this device's cookie left. [reload] asks again after a
 /// record was made.
 ///
-/// This first call is also what makes the server mint the owner cookie
-/// (`oreum_record_owner_v1`) before the first write: see [beforeWrite].
+/// No write waits for this call: on Android and iOS the owner cookie
+/// (`oreum_record_owner_v1`) is made on the device and goes out with the
+/// first request (RecordOwnerCookieJar), and on the web build the browser
+/// keeps the server's. As on the web, the call only tells which records are
+/// the viewer's.
 ///
 /// Unlike the web hook, an answer is kept while it is asked again and when
 /// asking again fails (as `Fetch` keeps its list), so a reload does not flip
@@ -92,20 +95,6 @@ class RecordAccessStore extends ChangeNotifier implements RecordPermissions {
   /// 인증 at once, also when asking again fails.
   void startedHere(int id) {
     if (_started.add(id)) _notify();
-  }
-
-  /// Waits for the answer in flight when this device holds no owner cookie
-  /// yet — call it before a write that creates a record.
-  ///
-  /// The server mints a different cookie for every request that comes
-  /// without one, and only one of them is kept (RecordOwnerCookieJar): a
-  /// write overtaking the first /records/access call could lose its author
-  /// and be refused at the finish. With a cookie held, and on the web build
-  /// (no jar: the browser keeps the cookie), nothing is waited for.
-  Future<void> beforeWrite() async {
-    final jar = _api.recordOwner;
-    if (jar == null || await jar.hasToken()) return;
-    await _pending;
   }
 
   Future<void> _load(int gen) async {

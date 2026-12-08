@@ -323,13 +323,9 @@ class ChallengePageState extends ConsumerState<ChallengePage> {
       final url = act == null
           ? '/challenge/start'
           : '/challenge/sessions/${act.id}/finish';
-      // The owner cookie is minted by the access answer before the first
-      // write; start and finish then go out by that cookie alone
-      // (postOutcome).
-      if (act == null) {
-        await widget.access.beforeWrite();
-        if (!mounted) return;
-      }
+      // Sent at once, as on the web: start and finish go out by the owner
+      // cookie alone (postOutcome), which the device holds from its first
+      // request.
       final o = await postOutcome(api, url, body);
       final r = stageResultOf(o, phase);
       if (!mounted) return;

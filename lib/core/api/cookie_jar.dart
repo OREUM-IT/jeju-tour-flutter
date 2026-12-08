@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Minimal async key/value storage for credentials.
@@ -7,21 +10,29 @@ abstract interface class SecretStorage {
   Future<void> delete(String key);
 }
 
-/// A [SecretStorage] that can also list its keys (one-off clean-ups, see
-/// `SecureSessionStorage.dropOtherProjects`).
-abstract interface class ListableSecretStorage implements SecretStorage {
-  Future<Set<String>> keys();
+/// A [SecretStorage] that can tell "nothing stored" from "could not read".
+///
+/// [SecretStorage.read] answers null for both. A guest-token jar must not
+/// take a read that failed (Keychain locked, Keystore not ready) for an
+/// empty storage: it would replace the identity that is still stored.
+abstract interface class CheckedSecretStorage implements SecretStorage {
+  /// The stored value, or null when nothing is stored. Throws when the
+  /// storage could not be read.
+  Future<String?> readOrThrow(String key);
 }
 
 /// Secure storage (Keychain / Keystore) — the guest cookie is a credential.
-class SecureSecretStorage implements ListableSecretStorage {
+class SecureSecretStorage implements CheckedSecretStorage {
   SecureSecretStorage([FlutterSecureStorage? storage])
     : _storage = storage ?? const FlutterSecureStorage();
   final FlutterSecureStorage _storage;
   @override
+  Future<String?> readOrThrow(String key) => _storage.read(key: key);
+
+  @override
   Future<String?> read(String key) async {
     try {
-      return await _storage.read(key: key);
+      return await readOrThrow(key);
     } catch (_) {
       return null;
     }
@@ -42,20 +53,11 @@ class SecureSecretStorage implements ListableSecretStorage {
       await _storage.delete(key: key);
     } catch (_) {}
   }
-
-  @override
-  Future<Set<String>> keys() async {
-    try {
-      return (await _storage.readAll()).keys.toSet();
-    } catch (_) {
-      return const {};
-    }
-  }
 }
 
 /// In-memory storage for tests and Flutter web (where the browser keeps the
 /// HttpOnly cookie itself).
-class MemorySecretStorage implements ListableSecretStorage {
+class MemorySecretStorage implements SecretStorage {
   final Map<String, String> values = {};
   @override
   Future<String?> read(String key) async => values[key];
@@ -63,17 +65,22 @@ class MemorySecretStorage implements ListableSecretStorage {
   Future<void> write(String key, String value) async => values[key] = value;
   @override
   Future<void> delete(String key) async => values.remove(key);
-  @override
-  Future<Set<String>> keys() async => values.keys.toSet();
 }
 
-/// Native jar for one server-issued guest token cookie.
+/// Native jar for one guest token cookie.
 ///
 /// The server identifies an anonymous author by an HttpOnly cookie holding 32
 /// random bytes as 43 base64url characters and stores only its SHA-256
 /// (src/community.ts, src/record-access.ts). Browsers keep such a cookie on
 /// their own; native Dart HTTP does not, so the app parses `Set-Cookie`,
 /// keeps the token in secure storage and sends it back in `Cookie`.
+///
+/// When the storage cannot be read (as opposed to: holds nothing), the jar
+/// works in memory for the rest of this run and neither writes nor deletes
+/// the stored value — the token that may still be there is the device's
+/// identity, and the next start can read it again. The web's Capacitor app
+/// has the same rule (client/lib/app-guest.ts guestToken: 저장소를 못 쓰면
+/// 앱을 켜 둔 동안만 같은 값을 쓴다).
 abstract class GuestTokenCookieJar {
   GuestTokenCookieJar({
     required this.name,
@@ -87,7 +94,10 @@ abstract class GuestTokenCookieJar {
   final String _storageKey;
   final SecretStorage _storage;
   String? _value;
-  bool _loaded = false;
+
+  /// The storage could not be read: nothing is written to or deleted from it
+  /// in this run.
+  bool _memoryOnly = false;
   Future<void>? _loading;
 
   /// The server's `TOKEN` rule: anything else is not a token it would read.
@@ -112,21 +122,25 @@ abstract class GuestTokenCookieJar {
 
   /// The token held on this device, or null.
   Future<String?> token() async {
-    if (!_loaded) await (_loading ??= _load());
+    await _ensureLoaded();
     return _value;
   }
 
-  /// One storage read per jar; a token taken or cleared while it runs wins.
-  Future<void> _load() async {
-    final stored = await _storage.read(_storageKey);
-    if (_loaded) return;
-    _value = stored != null && _token.hasMatch(stored) ? stored : null;
-    _loaded = true;
-  }
+  /// One storage read per jar, shared by everyone who asks before it ends.
+  /// Nothing is held, written or deleted before it has ended.
+  Future<void> _ensureLoaded() => _loading ??= _load();
 
-  /// Whether a token is already held (the server mints one in its response
-  /// only for a request that came without it).
-  Future<bool> hasToken() async => await token() != null;
+  Future<void> _load() async {
+    try {
+      final storage = _storage;
+      final stored = storage is CheckedSecretStorage
+          ? await storage.readOrThrow(_storageKey)
+          : await storage.read(_storageKey);
+      _value = stored != null && _token.hasMatch(stored) ? stored : null;
+    } catch (_) {
+      _memoryOnly = true;
+    }
+  }
 
   /// `Cookie` header value (`name=token`) for a request, or null.
   Future<String?> cookieHeader() async {
@@ -138,19 +152,30 @@ abstract class GuestTokenCookieJar {
   /// clears it.
   Future<void> absorb(String? setCookie) async {
     final change = parse(name, setCookie);
-    if (change != null) await _hold(change.token);
+    if (change == null) return;
+    await _ensureLoaded();
+    await _hold(change.token);
   }
 
-  Future<void> clear() => _hold(null);
+  Future<void> clear() async {
+    await _ensureLoaded();
+    await _hold(null);
+  }
 
-  /// Holds [token] from now on (null: none): in memory before this returns,
-  /// then in storage.
-  Future<void> _hold(String? token) {
+  /// Holds [token] from now on (null: none): in memory before the first
+  /// await, then in storage. A storage that could not be read is left as it
+  /// is, and one that cannot be written leaves the token in memory for this
+  /// run.
+  Future<void> _hold(String? token) async {
     _value = token;
-    _loaded = true;
-    return token == null
-        ? _storage.delete(_storageKey)
-        : _storage.write(_storageKey, token);
+    if (_memoryOnly) return;
+    try {
+      await (token == null
+          ? _storage.delete(_storageKey)
+          : _storage.write(_storageKey, token));
+    } catch (_) {
+      // Kept in memory for this run.
+    }
   }
 }
 
@@ -170,32 +195,66 @@ class CommunityCookieJar extends GuestTokenCookieJar {
 /// 정상 인증, bike stamps) and, from 2026-12-09, the person AI / translation
 /// usage is counted for (src/ai-limits.ts aiWho).
 ///
-/// The server sets `oreum_record_owner_v1=<43 base64url chars>; HttpOnly;
-/// Path=/api; Max-Age=1 year` in the response to a request that came without
-/// it: a record write, GET /api/records/access, an AI call
-/// (src/record-access.ts ensureOwnerCookie). The app sends it on every call
-/// to the API base. The Capacitor app's `X-Record-Owner` header is not used:
-/// the server reads it only for that app's origins (src/app-origins.ts).
+/// The token is made on the device, as the web's Capacitor app makes its
+/// guest token (client/lib/app-guest.ts newGuestToken · guestToken): 32
+/// random bytes as 43 base64url characters, kept in secure storage and sent
+/// as the cookie `oreum_record_owner_v1` on every call to the API base, from
+/// the first one. The server takes any value of that shape for the author
+/// and stores only its SHA-256 (src/record-access.ts ownerToken), so it
+/// never has to mint a cookie for this device — an answer that is lost, or
+/// that arrives after another one, can no longer leave a record with an
+/// author the device does not hold (403 at the challenge finish).
+///
+/// The Capacitor app sends the same kind of token as `X-Record-Owner`; the
+/// server reads that header only for that app's origins
+/// (src/app-origins.ts) and reads the cookie from anyone, so here it stays
+/// the cookie.
 class RecordOwnerCookieJar extends GuestTokenCookieJar {
-  RecordOwnerCookieJar({super.storage})
-    : super(name: cookieName, storageKey: 'oreum-record-owner-cookie');
+  /// [random] replaces `Random.secure()` (tests).
+  RecordOwnerCookieJar({super.storage, Random? random})
+    : _random = random,
+      super(name: cookieName, storageKey: 'oreum-record-owner-cookie');
 
   static const cookieName = 'oreum_record_owner_v1';
+  final Random? _random;
+
+  /// client/lib/app-guest.ts newGuestToken — 32 random bytes as base64url
+  /// without padding: 43 characters, the form of the server's cookie value.
+  static String newToken([Random? random]) {
+    final r = random ?? Random.secure();
+    final bytes = [for (var i = 0; i < 32; i++) r.nextInt(256)];
+    return base64Url.encode(bytes).replaceAll('=', '');
+  }
+
+  /// client/lib/app-guest.ts guestToken — the token stored on this device;
+  /// when none is stored (or the stored value is not a token) one is made,
+  /// held and stored. When the storage could not be read, the one made is
+  /// used for this run only and the stored one is left alone.
+  @override
+  Future<String> token() async {
+    await _ensureLoaded();
+    // Decided and held without an await in between: callers that asked
+    // together all get the token the first of them made.
+    final held = _value;
+    if (held != null) return held;
+    final made = newToken(_random);
+    await _hold(made);
+    return made;
+  }
 
   /// Like [GuestTokenCookieJar.absorb], for the response to a request that
-  /// carried [sent] (null: none).
+  /// carried [sent] (null: none) — the fallback for a server that does send
+  /// a cookie; the server at hand never does for a request that carried a
+  /// token (src/record-access.ts ensureOwnerCookie).
   ///
-  /// The server mints a different token for every request that arrives
-  /// without one, so requests in flight before the first token was stored
-  /// come back with tokens of their own. Such a late answer must not replace
-  /// the token already held — the records written with the held token would
-  /// lose their author (403 at the challenge finish). A new token is kept
-  /// only when none is held, or when the request carried the held one.
+  /// A token from the server is kept only when none is held, or when the
+  /// request carried the held one: an answer to a request that left with
+  /// another token must not replace the token the records were written with.
   @override
   Future<void> absorb(String? setCookie, {String? sent}) async {
     final change = GuestTokenCookieJar.parse(name, setCookie);
     if (change == null) return;
-    await token();
+    await _ensureLoaded();
     // Judged and held without an await in between: answers that arrive
     // together are taken one after another.
     final minted = change.token;

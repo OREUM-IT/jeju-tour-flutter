@@ -3,7 +3,9 @@
 // tests/record-access.spec.ts): "my challenge in progress" is the one this
 // viewer can continue, not the one with the same name; start, finish, weather
 // evidence and 정상 인증 go out by the owner cookie alone, without the member
-// token.
+// token — a cookie the device makes itself, so the first write waits for
+// nothing (as on the web, where the post leaves at the tap).
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -28,7 +30,23 @@ const _nick = 'Tester';
 const _notYours = '이 도전을 시작한 브라우저에서만 이어서 인증할 수 있습니다.';
 const _attachNote = '2026-11-24 09:00에 출발한 구간이 있어, 이 증빙은 그 기록에 붙어 하산으로 처리됩니다.';
 const _ownerCookie = 'oreum_record_owner_v1';
-final _token = 'kZ3_x-${'A' * 37}';
+
+/// `oreum_record_owner_v1=<43 base64url characters>` and nothing else.
+final _ownerOnly = RegExp('^$_ownerCookie=[A-Za-z0-9_-]{43}\$');
+
+/// What the server does for a request without the owner cookie
+/// (src/record-access.ts ensureOwnerCookie): a new one in the answer.
+/// [minted] counts them.
+Map<String, String>? Function(Sent sent) _mintWhenAbsent(List<String> minted) =>
+    (sent) {
+      if ((sent.cookie ?? '').contains('$_ownerCookie=')) return null;
+      minted.add('${sent.method} ${sent.url.path}');
+      return {
+        'set-cookie':
+            '$_ownerCookie=${'M' * 43}; Max-Age=31536000; Path=/api; '
+            'HttpOnly; Secure; SameSite=Lax',
+      };
+    };
 final _elsewhere = find.byKey(const ValueKey('challenge-started-elsewhere'));
 final _progress = find.byKey(const ValueKey('active-progress'));
 
@@ -263,13 +281,16 @@ void main() {
     expect(_button('날씨 증빙'), findsNothing);
   });
 
-  testWidgets('start → finish: both carry the owner cookie the access answer '
-      'minted and no Authorization header, for a signed-in member too', (
-    tester,
-  ) async {
+  testWidgets('first start on a device with empty storage: the POST leaves '
+      'while the access call is unanswered, with a 43-character owner cookie '
+      'and no Authorization; the access calls and the finish carry the same '
+      'cookie, for a signed-in member too', (tester) async {
     _hooks();
     final auth = FakeAuth(user: 'u1');
     final storage = MemorySecretStorage();
+    final minted = <String>[];
+    final gate = Completer<void>();
+    var held = false;
     var started = false, finished = false;
     final log = await pumpFeature(
       tester,
@@ -278,15 +299,13 @@ void main() {
       overrides: [authControllerProvider.overrideWith((ref) => auth)],
       bearer: auth.accessToken,
       recordOwner: RecordOwnerCookieJar(storage: storage),
-      // The server: a cookie for a /records/access call that came without it.
-      responseHeaders: (sent) =>
-          sent.url.path == '/api/records/access' && sent.cookie == null
-          ? {
-              'set-cookie':
-                  '$_ownerCookie=$_token; Max-Age=31536000; Path=/api; '
-                  'HttpOnly; Secure; SameSite=Lax',
-            }
-          : null,
+      responseHeaders: _mintWhenAbsent(minted),
+      // The hub's first access call stays unanswered (weak signal).
+      hold: (sent) {
+        if (held || sent.url.path != '/api/records/access') return null;
+        held = true;
+        return gate.future;
+      },
       route: _route(
         sessions: () => [
           if (started)
@@ -307,45 +326,211 @@ void main() {
       ),
     );
     await settle(tester);
-    // The hub asked whose records these are before any write — as the
-    // member — and the answer brought the cookie.
+    // The hub asked whose records these are — as the member — already with
+    // the cookie this device made.
     final first = _accessCalls(log).single;
     expect(first.authorization, 'Bearer token-u1');
-    expect(first.cookie, isNull);
-    expect(storage.values['oreum-record-owner-cookie'], _token);
+    expect(first.cookie, matches(_ownerOnly));
+    final cookie = first.cookie!;
+    expect(storage.values, {
+      'oreum-record-owner-cookie': cookie.substring(_ownerCookie.length + 1),
+    });
     expect(_posts(log), isEmpty);
 
     await _submit(tester, '출발 인증');
+    // Sent although the access call has not been answered.
+    expect(gate.isCompleted, isFalse);
+    final start = _posts(log).single;
+    expect(start.url.path, '/api/challenge/start');
+    expect(start.cookie, cookie);
+    expect(start.authorization, isNull);
     expect(find.text('출발점 인증 결과'), findsOneWidget);
     expect(_button('도착 인증'), findsOneWidget);
     expect(_elsewhere, findsNothing);
-    final start = _posts(log).single;
-    expect(start.url.path, '/api/challenge/start');
-    expect(start.cookie, '$_ownerCookie=$_token');
-    expect(start.authorization, isNull);
-    // Asked again after the create, as the member, now with the cookie.
+    // Asked again after the create, as the member, with the same cookie.
     expect(_accessCalls(log), hasLength(2));
     expect(_accessCalls(log).last.authorization, 'Bearer token-u1');
-    expect(_accessCalls(log).last.cookie, '$_ownerCookie=$_token');
+    expect(_accessCalls(log).last.cookie, cookie);
+
+    // The first answer arrives late: nothing changes.
+    gate.complete();
+    await settle(tester);
+    expect(_button('도착 인증'), findsOneWidget);
 
     await _submit(tester, '도착 인증', consent: false);
     expect(find.text('도착점 인증 결과'), findsOneWidget);
     final finish = _posts(log).last;
     expect(_posts(log), hasLength(2));
     expect(finish.url.path, '/api/challenge/sessions/7/finish');
-    expect(finish.cookie, '$_ownerCookie=$_token');
+    expect(finish.cookie, cookie);
     expect(finish.authorization, isNull);
     expect(_accessCalls(log), hasLength(3));
+    expect(_accessCalls(log).last.cookie, cookie);
 
     // Only /records/access ever carried the member token (the lists are
-    // public reads, as on the web).
+    // public reads, as on the web), every request carried the one cookie,
+    // and the server never had to mint one.
     for (final s in log) {
       expect(
         s.authorization,
         s.url.path == '/api/records/access' ? 'Bearer token-u1' : isNull,
         reason: '${s.method} ${s.url.path}',
       );
+      expect(s.cookie, cookie, reason: '${s.method} ${s.url.path}');
     }
+    expect(minted, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('GET /records/access answers 503 from the start: the first '
+      'start still carries a 43-character owner cookie and no Authorization, '
+      'and the access calls and the finish after it carry the same cookie', (
+    tester,
+  ) async {
+    _hooks();
+    final auth = FakeAuth(user: 'u1');
+    final minted = <String>[];
+    var started = false, finished = false;
+    final log = await pumpFeature(
+      tester,
+      const CertHub(),
+      prefs: const {'peak-nick': _nick},
+      overrides: [authControllerProvider.overrideWith((ref) => auth)],
+      bearer: auth.accessToken,
+      recordOwner: RecordOwnerCookieJar(storage: MemorySecretStorage()),
+      responseHeaders: _mintWhenAbsent(minted),
+      route: _route(
+        sessions: () => [
+          if (started)
+            _session(id: 7, status: finished ? 'achieved' : 'active'),
+        ],
+        access: () => _down,
+        post: (p, b) {
+          if (p == '/challenge/start') {
+            started = true;
+            return (201, ok(_session(id: 7)));
+          }
+          if (p == '/challenge/sessions/7/finish') {
+            finished = true;
+            return (201, ok(_session(id: 7, status: 'achieved')));
+          }
+          return (404, failEnv('없음'));
+        },
+      ),
+    );
+    await settle(tester);
+    // Asked as the member, then by the cookie alone; neither was answered.
+    expect(_accessCalls(log).map((s) => s.authorization), [
+      'Bearer token-u1',
+      null,
+    ]);
+    final cookie = _accessCalls(log).first.cookie!;
+    expect(cookie, matches(_ownerOnly));
+    expect(_button('출발 인증'), findsOneWidget);
+
+    await _submit(tester, '출발 인증');
+    final start = _posts(log).single;
+    expect(start.url.path, '/api/challenge/start');
+    expect(start.cookie, cookie);
+    expect(start.authorization, isNull);
+    // The session the start was answered with is this device's own.
+    expect(_button('도착 인증'), findsOneWidget);
+    expect(_elsewhere, findsNothing);
+    expect(_accessCalls(log), hasLength(4));
+
+    await _submit(tester, '도착 인증', consent: false);
+    expect(_posts(log), hasLength(2));
+    final finish = _posts(log).last;
+    expect(finish.url.path, '/api/challenge/sessions/7/finish');
+    expect(finish.cookie, cookie);
+    expect(finish.authorization, isNull);
+    expect(find.text('도착점 인증 결과'), findsOneWidget);
+    expect(find.text(_notYours), findsNothing);
+    expect(_accessCalls(log), hasLength(6));
+    for (final s in log) {
+      expect(s.cookie, cookie, reason: '${s.method} ${s.url.path}');
+    }
+    expect(minted, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('정상 인증 and the weather claim leave at the tap, with the '
+      'form as it was then, while the access call is unanswered', (
+    tester,
+  ) async {
+    _hooks();
+    final gate = Completer<void>();
+    final minted = <String>[];
+    final log = await pumpFeature(
+      tester,
+      const CertHub(prefill: CertPrefill(targetId: 'baengnokdam', at: 1)),
+      prefs: const {'peak-nick': _nick},
+      recordOwner: RecordOwnerCookieJar(storage: MemorySecretStorage()),
+      responseHeaders: _mintWhenAbsent(minted),
+      hold: (sent) =>
+          sent.url.path == '/api/records/access' ? gate.future : null,
+      route: _route(
+        post: (p, b) => p == '/certs'
+            ? (
+                201,
+                ok({
+                  'id': 11,
+                  'certNo': 'HALLA-2026-00011',
+                  'nickname': _nick,
+                  'targetId': 'baengnokdam',
+                  'targetName': '한라산 정상',
+                  'route': '성판악 왕복',
+                  'submittedAt': '2026-11-24 10:00',
+                  'status': 'verified',
+                  'distance_m': 10,
+                  'checks': <Object?>[],
+                  'photoUrl': '/api/certs/11/photo',
+                }),
+              )
+            : (
+                201,
+                ok({
+                  ..._session(id: 31, status: 'weather_review'),
+                  'start': null,
+                  'attachedToActive': false,
+                }),
+              ),
+      ),
+    );
+    await settle(tester);
+    final cookie = _accessCalls(log).single.cookie!;
+    expect(cookie, matches(_ownerOnly));
+
+    await _submit(tester, '인증 제출');
+    expect(gate.isCompleted, isFalse);
+    final cert = _posts(log).single;
+    expect(cert.url.path, '/api/certs');
+    expect(cert.cookie, cookie);
+    expect(cert.authorization, isNull);
+    final certBody = cert.body as Map;
+    expect(certBody['nickname'], _nick);
+    expect(certBody['targetId'], 'baengnokdam');
+    expect(certBody['photo'], startsWith('data:image/jpeg;base64,'));
+    expect(certBody['lat'], 33.3615);
+    expect(certBody['demo'], isFalse);
+
+    await _tap(tester, find.text('안전 하산 인증').first);
+    await _submit(tester, '날씨 증빙 제출', locate: false);
+    expect(gate.isCompleted, isFalse);
+    expect(_posts(log), hasLength(2));
+    final claim = _posts(log).last;
+    expect(claim.url.path, '/api/challenge/weather-claim');
+    expect(claim.cookie, cookie);
+    expect(claim.authorization, isNull);
+    final claimBody = claim.body as Map;
+    expect(claimBody['nickname'], _nick);
+    expect(claimBody['courseId'], isNotNull);
+    expect(claimBody['photo'], startsWith('data:image/jpeg;base64,'));
+    expect(claimBody['demo'], isFalse);
+
+    expect(minted, isEmpty);
+    gate.complete();
+    await settle(tester);
     expect(tester.takeException(), isNull);
   });
 

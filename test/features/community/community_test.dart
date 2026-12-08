@@ -244,12 +244,23 @@ void main() {
       );
       final first = CommunityApi(app(), FakeAuth());
       await first.write('/posts', {'title': 't'});
-      expect(sent.last, 'oreum_community_guest_v1=$guestToken');
+      // Next to it the device-made record-owner cookie, which goes on every
+      // call to the API.
+      final both = sent.last!;
+      expect(
+        both,
+        matches(
+          RegExp(
+            '^oreum_community_guest_v1=$guestToken; '
+            r'oreum_record_owner_v1=[A-Za-z0-9_-]{43}$',
+          ),
+        ),
+      );
       // "Restart": a new client and jar over the same secure storage.
       final second = CommunityApi(app(), FakeAuth());
       sent.clear();
       await second.list();
-      expect(sent.single, 'oreum_community_guest_v1=$guestToken');
+      expect(sent.single, both);
     },
   );
 

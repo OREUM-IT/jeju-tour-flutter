@@ -1,8 +1,8 @@
 // client/lib/record-access.ts in Dart: canContinue with the web's cases
 // (tests/record-access.spec.ts — owned / legacy today / legacy earlier / not
 // owned) and the GET /records/access store (useRecordAccess): which auth it
-// asks with, the cookie-only fallback, reload, and the cookie-before-write
-// order on native.
+// asks with, the cookie-only fallback, reload, and — on native — that no
+// write has to wait for it: the owner cookie is made on the device.
 import 'dart:async';
 import 'dart:convert';
 
@@ -38,7 +38,6 @@ ChSession _session({
 });
 
 const _ownerCookie = 'oreum_record_owner_v1';
-final _token = 'kZ3_x-${'A' * 37}';
 
 http.Response _json(int status, Object? body, [Map<String, String>? headers]) =>
     http.Response.bytes(
@@ -418,55 +417,62 @@ void main() {
       expect(store.owns(RecordKind.sessions, 21), isTrue);
     });
 
-    test('beforeWrite: with no owner cookie on the device, a write waits for '
-        'the access answer that mints it', () async {
+    test('no write waits for the access answer: on a device with empty '
+        'storage the write leaves at once, with the cookie the access call '
+        'carries', () async {
       final gate = Completer<void>();
       final storage = MemorySecretStorage();
+      final seen = <String, String?>{};
       final api = _client((r) async {
-        await gate.future;
-        return _json(200, _access(), {
-          'set-cookie':
-              '$_ownerCookie=$_token; Max-Age=31536000; Path=/api; '
-              'HttpOnly; Secure; SameSite=Lax',
-        });
+        seen[r.url.path] = r.headers['cookie'];
+        if (r.url.path == '/api/records/access') {
+          await gate.future;
+          return _json(200, _access(sessions: [7]));
+        }
+        return _json(201, {'success': true, 'data': null});
       }, storage: storage);
       final store = RecordAccessStore(api);
       addTearDown(store.dispose);
 
-      var free = false;
-      final wait = store.beforeWrite().then((_) => free = true);
+      // The access call is on its way and unanswered.
       await pumpEventQueue();
-      expect(free, isFalse);
-      gate.complete();
-      await wait;
-      expect(await api.recordOwner!.token(), _token);
+      expect(seen.keys, ['/api/records/access']);
+      expect(store.ready, isFalse);
+      await api
+          .post('/challenge/start', {}, auth: ApiAuth.none)
+          .timeout(const Duration(seconds: 1));
+      final cookie = seen['/api/challenge/start'];
+      expect(cookie, matches(RegExp('^$_ownerCookie=[A-Za-z0-9_-]{43}\$')));
+      expect(seen['/api/records/access'], cookie);
+      expect(storage.values, {
+        'oreum-record-owner-cookie': cookie!.substring(_ownerCookie.length + 1),
+      });
 
-      // With the cookie held nothing is waited for, even while it is asked
-      // again.
-      final hang = Completer<void>();
-      final api2 = _client((r) async {
-        await hang.future;
-        return _json(200, _access());
-      }, storage: storage);
-      final store2 = RecordAccessStore(api2);
-      addTearDown(store2.dispose);
-      await store2.beforeWrite().timeout(const Duration(seconds: 1));
-      hang.complete();
-      await store2.settled;
+      gate.complete();
+      await store.settled;
+      expect(store.owns(RecordKind.sessions, 7), isTrue);
     });
 
-    test(
-      'beforeWrite does not wait for ever when the answer cannot be had',
-      () async {
-        final api = _client(
-          (r) async => _json(503, {'success': false, 'message': 'unavailable'}),
-        );
-        final store = RecordAccessStore(api);
-        addTearDown(store.dispose);
-        await store.beforeWrite().timeout(const Duration(seconds: 1));
-        expect(store.ready, isFalse);
-      },
-    );
+    test('when the access answer cannot be had, the write and the next ask '
+        'still carry the cookie of the first ask', () async {
+      final seen = <String?>[];
+      final api = _client((r) async {
+        seen.add(r.headers['cookie']);
+        return r.url.path == '/api/records/access'
+            ? _json(503, {'success': false, 'message': 'unavailable'})
+            : _json(201, {'success': true, 'data': null});
+      });
+      final store = RecordAccessStore(api);
+      addTearDown(store.dispose);
+      await store.settled;
+      expect(store.ready, isFalse);
+      await api.post('/challenge/start', {}, auth: ApiAuth.none);
+      await store.reload();
+      expect(seen, hasLength(3));
+      expect(seen[0], matches(RegExp('^$_ownerCookie=[A-Za-z0-9_-]{43}\$')));
+      expect(seen[1], seen[0]);
+      expect(seen[2], seen[0]);
+    });
 
     test('an answer after dispose is ignored', () async {
       final gate = Completer<void>();

@@ -257,15 +257,21 @@ void main() {
         );
       }, cookies: jar);
       await api.get('/community/posts');
-      expect(cookies['/api/community/posts'], isNull);
+      // No community cookie before the server issued one; the record-owner
+      // cookie is made on the device and goes on every call to the API.
+      final owner = cookies['/api/community/posts']!;
+      expect(
+        owner,
+        matches(RegExp(r'^oreum_record_owner_v1=[A-Za-z0-9_-]{43}$')),
+      );
       expect(storage.values.values.single, token);
       await api.post('/community/posts/1/like', {});
       await api.get('/meta');
       expect(
         cookies['/api/community/posts/1/like'],
-        'oreum_community_guest_v1=$token',
+        'oreum_community_guest_v1=$token; $owner',
       );
-      expect(cookies['/api/meta'], isNull);
+      expect(cookies['/api/meta'], owner);
       // A new jar reads the stored token.
       expect(
         await CommunityCookieJar(storage: storage).cookieHeader(),

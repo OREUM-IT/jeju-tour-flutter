@@ -50,11 +50,14 @@ Map<String, Object?> failEnv(String message, [Object? data]) => {
 };
 
 /// [responseHeaders] adds headers to an answer (`Set-Cookie`), given the
-/// request as recorded.
+/// request as recorded. [hold] keeps a request unanswered until the future
+/// it returns completes (null: answered at once); the request is in the log
+/// from the moment it left.
 MockClient mockApi(
   ApiRoute route,
   List<Sent> log, {
   Map<String, String>? Function(Sent sent)? responseHeaders,
+  Future<void>? Function(Sent sent)? hold,
 }) => MockClient((req) async {
   final path = req.url.path.replaceFirst(RegExp(r'^/api'), '');
   final body = req.body.isEmpty ? null : jsonDecode(req.body);
@@ -67,6 +70,8 @@ MockClient mockApi(
     },
   );
   log.add(sent);
+  final wait = hold?.call(sent);
+  if (wait != null) await wait;
   final (status, env) = route(req.method, path, req.url.queryParameters, body);
   return http.Response(
     jsonEncode(env),
@@ -82,7 +87,8 @@ MockClient mockApi(
 ///
 /// [bearer] is the member token of the API client (pass it together with an
 /// `authControllerProvider` override: the real provider hooks its own);
-/// [recordOwner] replaces the client's record-owner cookie jar.
+/// [recordOwner] replaces the client's record-owner cookie jar; [hold] as in
+/// [mockApi].
 Future<List<Sent>> pumpFeature(
   WidgetTester tester,
   Widget child, {
@@ -94,6 +100,7 @@ Future<List<Sent>> pumpFeature(
   BearerProvider? bearer,
   RecordOwnerCookieJar? recordOwner,
   Map<String, String>? Function(Sent sent)? responseHeaders,
+  Future<void>? Function(Sent sent)? hold,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -126,7 +133,12 @@ Future<List<Sent>> pumpFeature(
         sharedPreferencesProvider.overrideWithValue(preferences),
         apiClientProvider.overrideWithValue(
           ApiClient(
-            client: mockApi(route, log, responseHeaders: responseHeaders),
+            client: mockApi(
+              route,
+              log,
+              responseHeaders: responseHeaders,
+              hold: hold,
+            ),
             baseUri: Uri.parse('https://www.oreumit.com/api/'),
             bearer: bearer,
             recordOwner: recordOwner,

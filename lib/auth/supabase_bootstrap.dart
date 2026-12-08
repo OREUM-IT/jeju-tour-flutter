@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../app/locations.dart' show isSharePath;
 import '../core/api/api_config.dart';
 import '../core/api/cookie_jar.dart';
 
@@ -23,6 +22,12 @@ abstract final class AuthRedirect {
   /// error_description in the query or fragment. On devices only links to
   /// the callback (or the site with ?account) are treated as auth returns so
   /// universal links for other routes are left to the router.
+  ///
+  /// A shared link (https://www.oreumit.com/app/?…) is never an auth return,
+  /// whatever it carries: the web removes these values from such a link
+  /// before its auth client can see them (client/lib/share-link.ts
+  /// appLinkPath · AUTH_KEYS), and the router ignores them too
+  /// (lib/app/locations.dart shareRoot).
   static bool isCallback(Uri uri) {
     final fragment = _splitFragment(uri.fragment);
     bool has(String k) =>
@@ -38,6 +43,7 @@ abstract final class AuthRedirect {
     return (uri.scheme == scheme && uri.host == host) ||
         (uri.scheme == 'https' &&
             uri.host == 'www.oreumit.com' &&
+            !isSharePath(uri.path) &&
             uri.queryParameters.containsKey('account'));
   }
 
@@ -92,31 +98,6 @@ class SecureSessionStorage extends LocalStorage {
 
   static final key =
       'sb-${Uri.parse(ApiConfig.supabaseUrl).host.split('.').first}-auth-token';
-
-  /// `sb-<project ref>-auth-token`: the SDK's session key for any project.
-  static final _anyProject = RegExp(r'^sb-[a-z0-9]+-auth-token$');
-
-  /// Deletes sessions stored for a Supabase project other than the current
-  /// one and returns how many there were. The service moved from the Sydney
-  /// project to the Seoul one on 2026-11-30 (docs/supabase-seoul-migration.md
-  /// in the web source): the session an earlier build stored is never read
-  /// again, and it holds a refresh token. Found by the shape of its key, so
-  /// the old project's name stays out of the app. Best effort, never throws.
-  static Future<int> dropOtherProjects([ListableSecretStorage? storage]) async {
-    try {
-      final s = storage ?? SecureSecretStorage();
-      final stale = [
-        for (final k in await s.keys())
-          if (k != key && _anyProject.hasMatch(k)) k,
-      ];
-      for (final k in stale) {
-        await s.delete(k);
-      }
-      return stale.length;
-    } catch (_) {
-      return 0;
-    }
-  }
 
   final SecretStorage _storage;
 
@@ -176,8 +157,6 @@ abstract final class SupabaseBootstrap {
       ),
       debug: false,
     );
-    // Not awaited: start-up does not wait for the clean-up.
-    if (!kIsWeb) unawaited(SecureSessionStorage.dropOtherProjects());
     return _client = s.client;
   }();
 }

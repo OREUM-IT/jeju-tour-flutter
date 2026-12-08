@@ -437,10 +437,9 @@ class _WeatherClaimPageState extends ConsumerState<WeatherClaimPage> {
     setState(() => busy = true);
     try {
       final p = ck.pos;
-      // The owner cookie first (the access answer mints it), then the claim
-      // by that cookie alone (postAsBrowser).
-      await widget.access.beforeWrite();
-      if (!mounted) return;
+      // No await between the checks above and this body (Weather.tsx
+      // submit): the form stays live while the request is on its way. The
+      // claim goes out by the owner cookie alone (postAsBrowser).
       final s = await ref
           .read(apiClientProvider)
           .post('/challenge/weather-claim', {
