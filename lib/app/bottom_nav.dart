@@ -1,6 +1,10 @@
 /// 좁은 화면의 하단 탭 (components/BottomNav.tsx) — the same five menus, the
 /// centre 코스 만들기 cell on primary-weak (primary when current). Hidden from
-/// 1280. 56 px + the bottom safe area; max width 640.
+/// 1280. At least 56 px (`min-h-14`) + the bottom safe area; max width 640.
+/// A label that does not fit its cell wraps onto a second line as on the web
+/// (the cell has no truncation there; Russian 'Составить маршрут', Vietnamese
+/// 'Chuyến đi của tôi' …): two 15 px lines under the 22 px icon are exactly
+/// 56 px, and with a larger system text size the bar grows instead.
 library;
 
 import 'package:flutter/material.dart';
@@ -36,9 +40,14 @@ class AppBottomNav extends ConsumerWidget {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: SizedBox(
-              height: Breakpoints.bottomNavHeight,
+            constraints: const BoxConstraints(
+              maxWidth: 640,
+              minHeight: Breakpoints.bottomNavHeight,
+            ),
+            // The Scaffold offers the bar any height: the row takes the
+            // tallest cell's (never less than the minimum) and stretches the
+            // other cells to it.
+            child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -101,9 +110,11 @@ class _NavCell extends StatelessWidget {
                 strokeWidth: on ? 2.1 : 1.8,
               ),
               const SizedBox(height: 4),
+              // `max-w-full text-center`, wrapping (body: overflow-wrap
+              // break-word); the ellipsis is only the last resort on line two.
               Text(
                 context.t(item.short),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: OreumType.micro

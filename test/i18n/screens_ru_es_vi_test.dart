@@ -1,5 +1,5 @@
 // The twelve-language menu, the header and the trip calendar with Russian ·
-// Spanish · Vietnamese on screen (client/app/Header.tsx LocaleSwitch,
+// Spanish · Vietnamese on screen (client/components/Header.tsx LocaleSwitch,
 // features/course/TripCalendar.tsx). Text is measured with the bundled
 // Pretendard and the bundled dictionaries.
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ import 'package:jeju_tour_flutter/core/api/api_client.dart';
 import 'package:jeju_tour_flutter/data/providers.dart';
 import 'package:jeju_tour_flutter/features/course/trip_calendar.dart';
 import 'package:jeju_tour_flutter/i18n/i18n.dart';
+import 'package:jeju_tour_flutter/ui/pressable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_harness.dart';
@@ -85,67 +86,101 @@ void main() {
   });
   tearDown(() => I18n.install(I18n()));
 
-  testWidgets('the language menu lists the twelve languages in the web order '
-      'and scrolls on a 360 × 640 phone', (tester) async {
+  const names = [
+    '한국어',
+    'English',
+    '日本語',
+    '简体中文',
+    '繁體中文',
+    '廣東話',
+    'ไทย',
+    'Bahasa Indonesia',
+    'Bahasa Melayu',
+    'Русский',
+    'Español',
+    'Tiếng Việt',
+  ];
+
+  /// The tappable cell of a language.
+  Rect cell(WidgetTester tester, String name) => tester.getRect(
+    find.ancestor(of: find.text(name), matching: find.byType(Pressable)).first,
+  );
+
+  Rect panelRect(WidgetTester tester) => tester.getRect(
+    find
+        .ancestor(
+          of: find.text('English'),
+          matching: find.byType(SingleChildScrollView),
+        )
+        .first,
+  );
+
+  /// The web's grid (Header.tsx `w-72 grid-cols-2 gap-0.5`, rows `min-h-11`):
+  /// two equal columns in row-major order, 44 px rows 2 px apart.
+  void expectGrid(WidgetTester tester) {
+    for (final n in names) {
+      expect(find.text(n), findsOneWidget, reason: n);
+    }
+    final cells = [for (final n in names) cell(tester, n)];
+    for (var i = 0; i < cells.length; i += 2) {
+      final left = cells[i], right = cells[i + 1];
+      expect(left.top, right.top, reason: '${names[i]} | ${names[i + 1]}');
+      expect(left.left, cells[0].left, reason: names[i]);
+      expect(right.left, cells[1].left, reason: names[i + 1]);
+      expect(left.width, closeTo(right.width, 0.01), reason: names[i]);
+      expect(right.left - left.right, 2, reason: names[i]);
+      expect(left.height, 44, reason: names[i]);
+      expect(right.height, 44, reason: names[i + 1]);
+      if (i >= 2) {
+        expect(left.top - cells[i - 2].top, 46, reason: names[i]);
+      }
+    }
+    // The divider and the translation switch use both columns.
+    final mt = tester.getRect(
+      find
+          .ancestor(of: find.text('자동 번역'), matching: find.byType(Pressable))
+          .first,
+    );
+    expect(mt.left, cells[0].left);
+    expect(mt.right, cells[1].right);
+    expect(mt.top, greaterThan(cells.last.bottom));
+    expect(mt.height, greaterThanOrEqualTo(44));
+    final divider = tester.getRect(find.byType(Divider).last);
+    expect(divider.left, cells[0].left);
+    expect(divider.right, cells[1].right);
+    expect(divider.top, greaterThan(cells.last.bottom));
+    expect(divider.bottom, lessThan(mt.top));
+  }
+
+  testWidgets('the language menu is the web\'s two-column grid of the twelve '
+      'languages, all on screen on a 360 × 640 phone', (tester) async {
     final app = await _pump(tester, width: 360);
     await tester.tap(find.byType(LocaleSwitch));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    const names = [
-      '한국어',
-      'English',
-      '日本語',
-      '简体中文',
-      '繁體中文',
-      '廣東話',
-      'ไทย',
-      'Bahasa Indonesia',
-      'Bahasa Melayu',
-      'Русский',
-      'Español',
-      'Tiếng Việt',
-    ];
     expect([for (final l in AppLocale.values) l.nativeName], names);
-    for (final n in names) {
-      expect(find.text(n), findsOneWidget, reason: n);
-    }
-    // Top to bottom in that order, one 44 px row each.
-    final tops = [for (final n in names) tester.getTopLeft(find.text(n)).dy];
-    for (var i = 1; i < tops.length; i++) {
-      expect(tops[i] - tops[i - 1], 44, reason: names[i]);
-    }
+    expectGrid(tester);
 
-    // The panel stays on the screen and its list scrolls.
-    final panel = tester.getRect(
-      find
-          .ancestor(
-            of: find.text('English'),
-            matching: find.byType(SingleChildScrollView),
-          )
-          .first,
-    );
+    // A 288 px panel, 12 px from the right edge, wholly on the screen.
+    final panel = panelRect(tester);
+    // (The list sits inside the panel's 1 px border and 4 px padding.)
+    expect(panel.width, 288 - 2 * 5);
+    expect(panel.right, 360 - 12 - 5);
     expect(panel.left, greaterThanOrEqualTo(0));
-    expect(panel.right, lessThanOrEqualTo(360));
     expect(panel.bottom, lessThanOrEqualTo(640));
-    final scroll = _menuScroll(tester);
-    expect(scroll.maxScrollExtent, greaterThan(0));
-    expect(
-      tester.getRect(find.text('자동 번역')).bottom,
-      greaterThan(panel.bottom),
-      reason: 'the last row starts below the fold',
-    );
-
-    // The last language and the translation switch are reachable.
-    await tester.ensureVisible(find.text('자동 번역'));
-    await tester.pumpAndSettle();
-    expect(scroll.pixels, greaterThan(0));
+    // Nothing to scroll: the twelve languages and the switch are in view.
+    expect(_menuScroll(tester).maxScrollExtent, 0);
+    for (final n in names) {
+      expect(find.text(n).hitTestable(), findsOneWidget, reason: n);
+      expect(cell(tester, n).bottom, lessThanOrEqualTo(panel.bottom));
+    }
+    expect(find.text('자동 번역').hitTestable(), findsOneWidget);
     expect(
       tester.getRect(find.text('자동 번역')).bottom,
       lessThanOrEqualTo(panel.bottom),
     );
-    await tester.ensureVisible(find.text('Tiếng Việt'));
-    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Tiếng Việt'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -159,6 +194,50 @@ void main() {
     await unpumpApp(tester);
   });
 
+  testWidgets('on a phone held sideways (640 × 360) all twelve languages show '
+      'without scrolling and the translation switch is one scroll away', (
+    tester,
+  ) async {
+    final app = await _pump(tester, width: 640, height: 360);
+    await tester.tap(find.byType(LocaleSwitch));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expectGrid(tester);
+
+    final panel = panelRect(tester);
+    expect(panel.left, greaterThanOrEqualTo(0));
+    expect(panel.right, lessThanOrEqualTo(640));
+    expect(panel.bottom, lessThanOrEqualTo(360));
+    final scroll = _menuScroll(tester);
+    expect(scroll.pixels, 0);
+    for (final n in names) {
+      expect(find.text(n).hitTestable(), findsOneWidget, reason: n);
+      final c = cell(tester, n);
+      expect(c.top, greaterThanOrEqualTo(panel.top), reason: n);
+      expect(c.bottom, lessThanOrEqualTo(panel.bottom), reason: n);
+    }
+    // The panel is capped at the screen height − 72 and scrolls for the rest.
+    expect(scroll.maxScrollExtent, greaterThan(0));
+    await tester.ensureVisible(find.text('자동 번역'));
+    await tester.pumpAndSettle();
+    expect(scroll.pixels, greaterThan(0));
+    expect(find.text('자동 번역').hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(find.text('자동 번역')).bottom,
+      lessThanOrEqualTo(panel.bottom),
+    );
+
+    // A language of the last row is chosen straight away after scrolling
+    // back (no hunting below a fold).
+    await tester.ensureVisible(find.text('Русский'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Русский'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(app.i18n.locale, AppLocale.ru);
+    await unpumpApp(tester);
+  });
+
   testWidgets('on a tall screen the same menu needs no scrolling', (
     tester,
   ) async {
@@ -166,6 +245,7 @@ void main() {
     await tester.tap(find.byType(LocaleSwitch));
     await tester.pumpAndSettle();
     expect(_menuScroll(tester).maxScrollExtent, 0);
+    expectGrid(tester);
     expect(find.text('Tiếng Việt').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await unpumpApp(tester);

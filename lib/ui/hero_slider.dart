@@ -648,9 +648,18 @@ class _SlideView extends StatelessWidget {
                       onTap: slide.onPressed,
                       pressScale: .98,
                       borderRadius: BorderRadius.circular(12),
+                      // `inline-flex min-h-11 items-center gap-1.5 px-4`:
+                      // as wide as its text, and a sentence wider than the
+                      // slide wraps inside the button with the arrow kept
+                      // (Russian 'Места для активного отдыха и спорта' at
+                      // 360 px). One line stays 44 px; two lines get 8 px of
+                      // air above and below.
                       builder: (_, s) => Container(
                         constraints: const BoxConstraints(minHeight: 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(
                             alpha: s.hovered ? .9 : 1,
@@ -660,11 +669,13 @@ class _SlideView extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              t(slide.cta!),
-                              style: OreumType.label
-                                  .weight(FontWeight.w700)
-                                  .copyWith(color: OreumTokens.ink),
+                            Flexible(
+                              child: Text(
+                                t(slide.cta!),
+                                style: OreumType.label
+                                    .weight(FontWeight.w700)
+                                    .copyWith(color: OreumTokens.ink),
+                              ),
                             ),
                             const SizedBox(width: 6),
                             const OreumIcon(

@@ -3,6 +3,7 @@
 library;
 
 import '../../core/kst.dart';
+import '../../i18n/locales.dart';
 import '../../models/categories.dart';
 import '../../models/course_place.dart';
 
@@ -348,50 +349,209 @@ bool? openNow(CoursePlace p, KstNow at) {
   return !breakSpans(hours).any((s) => min % 1440 >= s.$1 && min % 1440 < s.$2);
 }
 
-/// 이름순 (FoodTourPage.tsx:169 localeCompare). Dart has no ICU collation, so
-/// this approximates it: case- and Latin-accent-insensitive first, code units
-/// to break ties. Hangul, kana and Thai already sort by code unit in their
-/// own order; mixed kanji/hanzi ordering can still differ from the browser.
-int nameCompare(String a, String b) {
-  final c = _collationKey(a).compareTo(_collationKey(b));
+/// 이름순 — FoodTourPage.tsx:169 `t(a.name).localeCompare(t(b.name), locale)`.
+/// Dart has no ICU collation, so this approximates the browser's with the
+/// three levels ICU compares in turn:
+///
+/// 1. Letters, ignoring case and accents. Spaces, punctuation and symbols
+///    come before digits, digits before letters, Latin before the other
+///    scripts.
+/// 2. Accents, where the letters are equal (ICU's order: none · acute ·
+///    grave · breve · circumflex · ring · diaeresis · tilde · cedilla …).
+/// 3. Case, lower before upper. Last, code units, so the order is total.
+///
+/// [locale] (the screen language) adds what its alphabet needs:
+/// - Vietnamese: ă â đ ê ô ơ ư are letters of their own, right after
+///   a a d e o o u (a ă â b c d đ e ê … o ô ơ … u ư); the tone marks only
+///   break ties, in the order huyền · hỏi · ngã · sắc · nặng.
+/// - Russian: Cyrillic comes before Latin; ё sorts with е (a tie-break
+///   only), й is the letter after и.
+/// - Spanish: ñ is the letter after n.
+///
+/// Checked against Node's Intl.Collator('vi-VN' · 'ru-RU' · 'es-ES') on name
+/// samples (test/features/food/name_order_test.dart). What stays
+/// approximate: the order *among* punctuation marks and symbols is by code
+/// unit; accented letters outside Latin-1 and Vietnamese are not folded;
+/// Hangul, kana, Thai and Cyrillic sort by code unit, which is their own
+/// order, but scripts follow each other by code unit after Latin (ICU puts
+/// Hangul before kana and Han) and mixed kanji/hanzi ordering can differ
+/// from the browser's.
+int nameCompare(String a, String b, [AppLocale? locale]) {
+  final ka = _NameKey(a, locale), kb = _NameKey(b, locale);
+  var c = _compareWeights(ka.primary, kb.primary);
+  if (c == 0) c = _compareWeights(ka.secondary, kb.secondary);
+  if (c == 0) c = _compareWeights(ka.tertiary, kb.tertiary);
   return c != 0 ? c : a.compareTo(b);
 }
 
-const _accents = {
-  'à': 'a',
-  'á': 'a',
-  'â': 'a',
-  'ã': 'a',
-  'ä': 'a',
-  'å': 'a',
-  'ç': 'c',
-  'è': 'e',
-  'é': 'e',
-  'ê': 'e',
-  'ë': 'e',
-  'ì': 'i',
-  'í': 'i',
-  'î': 'i',
-  'ï': 'i',
-  'ñ': 'n',
-  'ò': 'o',
-  'ó': 'o',
-  'ô': 'o',
-  'õ': 'o',
-  'ö': 'o',
-  'ù': 'u',
-  'ú': 'u',
-  'û': 'u',
-  'ü': 'u',
-  'ý': 'y',
-  'ÿ': 'y',
+int _compareWeights(List<int> a, List<int> b) {
+  final n = a.length < b.length ? a.length : b.length;
+  for (var i = 0; i < n; i++) {
+    if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+  }
+  return a.length.compareTo(b.length);
+}
+
+/// Lower-case accented Latin letters as base letter + marks (Unicode
+/// canonical decomposition): the Latin-1 letters and the Vietnamese ones.
+/// Marks: ` grave · ' acute · ^ circumflex · ~ tilde · ( breve · : diaeresis
+/// · ? hook above · o ring · + horn · . dot below · , cedilla.
+const _decompositions =
+    'àa` áa\' âa^ ãa~ äa: åao çc, èe` ée\' êe^ '
+    'ëe: ìi` íi\' îi^ ïi: ñn~ òo` óo\' ôo^ õo~ '
+    'öo: ùu` úu\' ûu^ üu: ýy\' ÿy: ăa( ĩi~ ũu~ '
+    'ơo+ ưu+ ạa. ảa? ấa^\' ầa^` ẩa^? ẫa^~ ậa.^ ắa(\' '
+    'ằa(` ẳa(? ẵa(~ ặa.( ẹe. ẻe? ẽe~ ếe^\' ềe^` ểe^? '
+    'ễe^~ ệe.^ ỉi? ịi. ọo. ỏo? ốo^\' ồo^` ổo^? ỗo^~ '
+    'ộo.^ ớo+\' ờo+` ởo+? ỡo+~ ợo+. ụu. ủu? ứu+\' ừu+` '
+    'ửu+? ữu+~ ựu+. ỳy` ỵy. ỷy? ỹy~';
+
+const _markSigns = {
+  '`': 0x300,
+  "'": 0x301,
+  '^': 0x302,
+  '~': 0x303,
+  '(': 0x306,
+  ':': 0x308,
+  '?': 0x309,
+  'o': 0x30A,
+  '+': 0x31B,
+  '.': 0x323,
+  ',': 0x327,
 };
 
-String _collationKey(String s) {
-  final lower = s.toLowerCase();
-  final b = StringBuffer();
-  for (final ch in lower.split('')) {
-    b.write(_accents[ch] ?? ch);
+/// đ has no decomposition; ICU sorts it as d with this (secondary) stroke.
+const _stroke = 0x335;
+
+final Map<int, List<int>> _decomposed = {
+  for (final e in _decompositions.split(' '))
+    e.codeUnitAt(0): [
+      e.codeUnitAt(1),
+      for (var i = 2; i < e.length; i++) _markSigns[e[i]]!,
+    ],
+  0x111: const [0x64, _stroke], // đ
+  0x451: const [0x435, 0x308], // ё = е + diaeresis
+};
+
+/// Accent order of the second level: ICU's default, and the Vietnamese one
+/// (tones first: huyền · hỏi · ngã · sắc · nặng).
+const _markRank = <int, int>{
+  0x301: 1,
+  0x300: 2,
+  0x306: 3,
+  0x302: 4,
+  0x30A: 5,
+  0x308: 6,
+  0x303: 7,
+  0x327: 8,
+  _stroke: 9,
+  0x309: 10,
+  0x31B: 11,
+  0x323: 12,
+};
+const _markRankVi = <int, int>{
+  0x300: 1,
+  0x309: 2,
+  0x303: 3,
+  0x301: 4,
+  0x323: 5,
+  0x306: 6,
+  0x302: 7,
+  0x30A: 8,
+  0x308: 9,
+  0x327: 10,
+  0x31B: 11,
+};
+
+/// Marks that make a letter of its own: (base letter, mark) → its place
+/// after the base letter.
+const _viLetters = <(int, int), int>{
+  (0x61, 0x306): 1, // ă
+  (0x61, 0x302): 2, // â
+  (0x64, _stroke): 1, // đ
+  (0x65, 0x302): 1, // ê
+  (0x6F, 0x302): 1, // ô
+  (0x6F, 0x31B): 2, // ơ
+  (0x75, 0x31B): 1, // ư
+};
+const _esLetters = <(int, int), int>{
+  (0x6E, 0x303): 1, // ñ
+};
+
+/// Spaces, punctuation and symbols (before digits in ICU).
+bool _isPunctuation(int c) {
+  if (c < 0x80) {
+    return !(c >= 0x30 && c <= 0x39) &&
+        !(c >= 0x41 && c <= 0x5A) &&
+        !(c >= 0x61 && c <= 0x7A);
   }
-  return b.toString();
+  if (c >= 0xA0 && c <= 0xBF) {
+    // ª º µ are letters, ² ³ ¹ ¼ ½ ¾ digits.
+    return !const {
+      0xAA,
+      0xB2,
+      0xB3,
+      0xB5,
+      0xB9,
+      0xBA,
+      0xBC,
+      0xBD,
+      0xBE,
+    }.contains(c);
+  }
+  return (c >= 0x2000 && c <= 0x206F) || (c >= 0x2190 && c <= 0x21FF);
+}
+
+/// The three weight rows of one name.
+class _NameKey {
+  _NameKey(String s, AppLocale? locale) {
+    final vi = locale == AppLocale.vi;
+    final ru = locale == AppLocale.ru;
+    final letters = vi
+        ? _viLetters
+        : locale == AppLocale.es
+        ? _esLetters
+        : const <(int, int), int>{};
+    final ranks = vi ? _markRankVi : _markRank;
+    final lower = s.toLowerCase();
+    final sameLength = lower.length == s.length;
+    var base = -1;
+    void mark(int m) {
+      final own = base < 0 ? null : letters[(base, m)];
+      if (own != null) {
+        primary[primary.length - 1] += own;
+      } else {
+        secondary.add(ranks[m] ?? 0x20 + (m & 0xFF));
+      }
+    }
+
+    for (var i = 0; i < lower.length; i++) {
+      final c = lower.codeUnitAt(i);
+      if (c >= 0x300 && c <= 0x36F && base >= 0) {
+        mark(c); // a combining mark typed after its letter
+        continue;
+      }
+      final d = _decomposed[c];
+      base = d == null ? c : d[0];
+      final group = _isPunctuation(base)
+          ? 0
+          : base < 0x61
+          ? 1 // digits
+          : ru && base >= 0x400 && base <= 0x52F
+          ? 2 // Cyrillic first on Russian screens
+          : 3;
+      primary.add((group << 24) | (base << 2));
+      secondary.add(0);
+      tertiary.add(sameLength && s.codeUnitAt(i) != c ? 1 : 0);
+      if (d != null) {
+        for (var j = 1; j < d.length; j++) {
+          mark(d[j]);
+        }
+      }
+    }
+  }
+
+  final primary = <int>[];
+  final secondary = <int>[];
+  final tertiary = <int>[];
 }

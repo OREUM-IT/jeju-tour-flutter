@@ -127,6 +127,24 @@ String weekdayName(int wd, [AppLocale? locale]) => switch (_l(locale)) {
   AppLocale.ko => '일월화수목금토'[wd],
 };
 
+const _thIntlWeekdays = [
+  'อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์', //
+];
+
+/// The browser's own short weekday for weekday index [wd] (0 = Sunday):
+/// `toLocaleDateString(LOCALE_TAG[locale], { weekday: 'short' })`, values of
+/// Node 22 (ICU 78, CLDR 48). The web uses it in one place, the crowd
+/// forecast's「가장 한산한 날」line (features/course/crowd.tsx); everything else
+/// takes format.ts's own table ([weekdayName]). Three languages differ from
+/// that table: Cantonese 週一 (not 星期一), Thai จันทร์ (not จ.) and Vietnamese
+/// Thứ 2 (not T2).
+String intlShortWeekday(int wd, [AppLocale? locale]) => switch (_l(locale)) {
+  AppLocale.yue => _twWeekdays[wd],
+  AppLocale.th => _thIntlWeekdays[wd],
+  AppLocale.vi => wd == 0 ? 'CN' : 'Thứ ${wd + 1}',
+  final l => weekdayName(wd, l),
+};
+
 /// Short weekday of an ISO date (format.ts weekday).
 String weekday(String iso, [AppLocale? locale]) =>
     weekdayName(Kst.weekdayOf(iso), locale);

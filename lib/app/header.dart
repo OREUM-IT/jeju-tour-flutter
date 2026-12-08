@@ -464,7 +464,9 @@ class _HeaderPopoverState extends State<HeaderPopover> {
   }
 }
 
-/// One menu row — 44 px, selected = primary-weak with a check.
+/// One menu row — 44 px, selected = primary-weak with a check. [dense]: a
+/// cell of the two-column language grid (`px-2.5 text-caption leading-tight`,
+/// a 14 px check).
 class _MenuRow extends StatelessWidget {
   const _MenuRow({
     required this.onTap,
@@ -472,12 +474,14 @@ class _MenuRow extends StatelessWidget {
     this.selected = false,
     this.leading,
     this.locale,
+    this.dense = false,
   });
   final VoidCallback onTap;
   final Widget child;
   final bool selected;
   final Widget? leading;
   final Locale? locale;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -488,7 +492,7 @@ class _MenuRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       builder: (_, s) => Container(
         constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 12),
         decoration: BoxDecoration(
           color: selected
               ? k.primaryWeak
@@ -498,9 +502,12 @@ class _MenuRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         child: DefaultTextStyle.merge(
-          style: OreumType.label
+          style: (dense ? OreumType.caption : OreumType.label)
               .weight(selected ? FontWeight.w600 : FontWeight.w500)
-              .copyWith(color: selected ? k.primaryStrong : k.fg),
+              .copyWith(
+                color: selected ? k.primaryStrong : k.fg,
+                height: dense ? 1.25 : null,
+              ),
           child: Row(
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 8)],
@@ -513,8 +520,14 @@ class _MenuRow extends StatelessWidget {
                         child: child,
                       ),
               ),
-              if (selected)
-                OreumIcon('check', size: 16, color: k.primaryStrong),
+              if (selected) ...[
+                if (dense) const SizedBox(width: 4),
+                OreumIcon(
+                  'check',
+                  size: dense ? 14 : 16,
+                  color: k.primaryStrong,
+                ),
+              ],
             ],
           ),
         ),
@@ -567,8 +580,12 @@ class ThemeSwitch extends ConsumerWidget {
   }
 }
 
-/// 언어 선택 (12 languages — the list scrolls inside [HeaderPopover] on short
-/// screens) + 자동 번역 switch with its status line.
+/// 언어 선택 (components/Header.tsx LocaleSwitch) — a 288 px panel with the
+/// twelve languages in two equal columns of small-type rows, in row-major
+/// order (한국어 | English, 日本語 | 简体中文 …), so all of them show even on a
+/// phone held sideways; the divider and the 자동 번역 switch with its status
+/// line use both columns. On a very short screen the panel scrolls inside
+/// [HeaderPopover].
 class LocaleSwitch extends ConsumerWidget {
   const LocaleSwitch({super.key});
 
@@ -587,7 +604,7 @@ class LocaleSwitch extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final i18n = ref.read(i18nProvider);
     return HeaderPopover(
-      width: 256,
+      width: 288,
       narrowRight: true,
       onOpen: () => i18n.mt?.probe(),
       anchor: (context, open, toggle) => _Ctrl(
@@ -613,24 +630,42 @@ class LocaleSwitch extends ConsumerWidget {
           final t = ref.watch(translatorProvider);
           final mt = ref.watch(mtInfoProvider);
           final on = mt?.on ?? false;
+          Widget languageRow(AppLocale l) => _MenuRow(
+            dense: true,
+            selected: l == locale,
+            locale: l.flutterLocale,
+            onTap: () {
+              ref.read(localeProvider.notifier).set(l);
+              close();
+            },
+            child: Text(l.nativeName, locale: l.flutterLocale),
+          );
           return Semantics(
             label: t('언어'),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final l in AppLocale.values)
-                  _MenuRow(
-                    selected: l == locale,
-                    locale: l.flutterLocale,
-                    onTap: () {
-                      ref.read(localeProvider.notifier).set(l);
-                      close();
-                    },
-                    child: Text(l.nativeName, locale: l.flutterLocale),
+                // `grid-cols-2 gap-0.5`: two languages a row.
+                for (var i = 0; i < AppLocale.values.length; i += 2) ...[
+                  if (i > 0) const SizedBox(height: 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var j = i; j < i + 2; j++) ...[
+                        if (j > i) const SizedBox(width: 2),
+                        Expanded(
+                          child: j < AppLocale.values.length
+                              ? languageRow(AppLocale.values[j])
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
                   ),
+                ],
+                // `col-span-2 my-1 border-t` between two 2 px grid gaps.
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Divider(height: 1, thickness: 1, color: k.line),
                 ),
                 Semantics(

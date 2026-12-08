@@ -365,6 +365,7 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
   ) {
     final k = context.tokens;
     final t = context.t;
+    final locale = context.appLocale;
     final word = _q.text.trim().toLowerCase();
     final base = [
       for (final p in foods)
@@ -391,7 +392,7 @@ class _FoodTourPageState extends ConsumerState<FoodTourPage> {
               final c = (b.pop ?? 0).compareTo(a.pop ?? 0);
               return c != 0 ? c : indexed[a.id]!.compareTo(indexed[b.id]!);
             }
-          : (a, b) => nameCompare(t(a.name), t(b.name)),
+          : (a, b) => nameCompare(t(a.name), t(b.name), locale),
     );
     final zoneKeys = zoneNames.keys.toList();
     final shownZones = _moreZones

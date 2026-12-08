@@ -55,6 +55,13 @@ List<CrowdDay> crowdDays(CrowdForecast f, String placeId, String from) {
   ];
 }
 
+/// The「가장 한산한 날」line of the forecast (crowd.tsx): the day as M/D, its
+/// weekday as the browser's Intl writes it ([intlShortWeekday] — Vietnamese
+/// 'Thứ 2', not the calendar's 'T2') and the rate.
+String quietestDayLine(Translator t, CrowdDay best) =>
+    '${t('가장 한산한 날')}: '
+    '${best.md}(${intlShortWeekday(best.wd, t.locale)}) ${jsNum(best.rate)}%';
+
 class CrowdSection extends ConsumerWidget {
   const CrowdSection({
     super.key,
@@ -118,10 +125,7 @@ class CrowdSection extends ConsumerWidget {
                     .weight(FontWeight.w700)
                     .copyWith(color: k.fg),
               ),
-              Text(
-                '${t('가장 한산한 날')}: ${best.md}(${weekdayName(best.wd, t.locale)}) ${jsNum(best.rate)}%',
-                style: micro,
-              ),
+              Text(quietestDayLine(t, best), style: micro),
             ],
           ),
           const SizedBox(height: 8),

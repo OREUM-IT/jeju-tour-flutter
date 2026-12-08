@@ -12,6 +12,15 @@ import 'tr.dart';
 /// The app's i18n engine. Creating it installs it as [I18n.instance] so the
 /// top-level `t()` follows the same state. main() calls
 /// `container.read(i18nProvider).boot()` before the first frame.
+///
+/// The engine is booted once and holds the loaded dictionaries, so it must
+/// live as long as its real dependencies (the preferences and the API
+/// client). The rate repository is a ChangeNotifierProvider: watching the
+/// provider itself would rebuild this one on every `notifyListeners()` and
+/// replace the engine with one that has no dictionaries — every language but
+/// Korean would turn Korean when GET /api/exchange-rates answers. Watching
+/// `.notifier` hands over the repository object and only rebuilds when that
+/// object is replaced; [HomeCurrency] listens to its notifications itself.
 final i18nProvider = Provider<I18n>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   final api = ref.watch(apiClientProvider);
@@ -21,7 +30,7 @@ final i18nProvider = Provider<I18n>((ref) {
     loader: DictionaryLoader(),
     mt: mt,
     currency: HomeCurrency(
-      rates: ref.watch(exchangeRatesRepositoryProvider),
+      rates: ref.watch(exchangeRatesRepositoryProvider.notifier),
       prefs: prefs,
     ),
   );
