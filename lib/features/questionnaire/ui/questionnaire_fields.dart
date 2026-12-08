@@ -299,9 +299,11 @@ class _InputFieldState extends State<_InputField> {
       children: [
         _Legend(f, choice: false),
         const SizedBox(height: 8),
-        // `<label htmlFor={field.id}>` — the legend above names the input.
+        // `<label htmlFor={field.id}>` — the legend above names the input,
+        // its '(입력 필요)' included: the web's input has no `required`
+        // attribute, so the name is where the field says it is required.
         FieldName(
-          t(f.label),
+          f.required ? '${t(f.label)} ${t('(입력 필요)')}' : t(f.label),
           child: TextField(
             key: ValueKey('input-${f.id}'),
             controller: _c,

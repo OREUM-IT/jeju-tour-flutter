@@ -384,11 +384,13 @@ bool? openNow(CoursePlace p, KstNow at) {
 /// - The order *among* punctuation marks and symbols is by code unit, and
 ///   accented letters outside Latin-1 and Vietnamese are not folded.
 /// - An emoji, and a symbol outside ASCII, Latin-1, general punctuation and
-///   arrows (☆ ✏ 「 」, fullwidth forms such as １), is placed like a letter
-///   of a foreign script, by its code unit behind Latin: a name that starts
-///   with one comes after the Latin names (and after the screen language's
-///   own), where the browser lists it before the digits. The same on every
-///   screen.
+///   arrows (☆ ✏ 「 」, fullwidth punctuation such as ！ （), is placed like
+///   a letter of a foreign script, by its code unit behind Latin: a name
+///   that starts with one comes after the Latin names (and after the screen
+///   language's own), where the browser lists it before the digits. A
+///   fullwidth digit or letter (１ ａ) is placed there too, where the browser
+///   files it with the plain digit or letter (１ between 1 and 2, ａ next to
+///   a). The same on every screen.
 /// - Japanese screens: hiragana and katakana sort by code unit (all hiragana
 ///   before all katakana), where the browser treats あ and ア, か and が as
 ///   the same letter and interleaves them; kanji sort by code unit, not in
@@ -401,9 +403,9 @@ bool? openNow(CoursePlace p, KstNow at) {
 /// - Korean screens: hanja sort by code unit after Latin (the browser lists
 ///   them among the Hangul names, by their reading), so hanja right after an
 ///   open syllable come after the same syllable closed (제줏 · 제주漢; the
-///   browser: 제주漢 · 제줏), and so does an emoji or a fullwidth digit there
-///   (각 · 가１; the browser: 가１ · 각). A lone jamo (ㄱ) comes before every
-///   syllable (the browser: ㄱ · 가 … 깋 · ㄴ · 나).
+///   browser: 제주漢 · 제줏), and so does an emoji, such a symbol or a
+///   fullwidth digit there (각 · 가１; the browser: 가１ · 각). A lone jamo
+///   (ㄱ) comes before every syllable (the browser: ㄱ · 가 … 깋 · ㄴ · 나).
 /// - On every screen the scripts that are not the screen language's own
 ///   follow Latin by code unit (Cyrillic · Thai · kana · Han · Hangul); the
 ///   browser's order is Cyrillic · Thai · Hangul · kana · Han.
