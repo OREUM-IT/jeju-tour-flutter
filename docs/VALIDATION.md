@@ -6,9 +6,10 @@ Linux · Flutter 3.47.6 / Dart 3.13.5
 
 - `dart format --output=none --set-exit-if-changed lib test`: 변경 없음.
 - `flutter analyze`: 문제 없음.
-- `flutter test`: 1021개 통과, 1개 건너뜀.
+- `flutter test`: 1360개 통과, 1개 건너뜀.
 - `flutter build web --release --no-web-resources-cdn --no-wasm-dry-run`: 성공. WASM 빌드는 검증하지 않았습니다.
-- 수행하지 않음: 운영 서비스에 연결한 실제 기기·브라우저 동작, 서울 프로젝트 로그인(앱 리디렉션 주소가 아직 등록되지 않음), 운영 서버에 대한 기록 쓰기, Android/iOS 빌드·서명, Vercel 프록시 뒤의 Flutter 웹 빌드(`vercel.json`의 보안 헤더 포함).
+- 브라우저: 웹 릴리스 빌드를 헤드리스 Chromium(Playwright)으로 열어 보았습니다. API와 Supabase 요청은 모두 가짜 응답으로 답했고 지도 타일과 외부 사진은 막았으며, Flutter 엔진이 받는 글꼴(`fonts.gstatic.com`)만 실제로 받았습니다. 운영 서비스에는 요청을 보내지 않았습니다. 폭 390px에서, 일부는 1280px에서도 본 것: 홈(한국어·러시아어·스페인어·베트남어)과 언어 메뉴, 환율이 들어온 뒤에도 고른 언어가 유지되는지, 로그아웃 상태의 계정 화면과 가입 동의, 화면 끝 줄과 링크, 점검 안내 띠(한라산 네 탭 포함), `/app/` 공유 링크, 회원 탈퇴, 화면 모드 세 가지, 시작 화면이 닫히는 때, 인코딩이 깨진 질의로 시작하기, 글 입력 칸의 테두리와 스크린 리더 이름, 키보드로 머리줄 메뉴 열고 닫기, 설문 시작 주소. 앱이 남긴 콘솔 오류는 없었습니다(가짜 응답을 준비하지 않은 API 주소의 404 줄만 남음).
+- 수행하지 않음: 실제 기기와 TalkBack·VoiceOver, 운영 서비스에 연결한 동작, 서울 프로젝트 로그인(앱 리디렉션 주소가 아직 등록되지 않음), 운영 서버에 대한 기록 쓰기, Android/iOS 빌드·서명, Vercel 프록시 뒤의 Flutter 웹 빌드(`vercel.json`의 보안 헤더 포함).
 
 ## 2026-11-28 · 웹 소스 기준 이식 통합 후
 
