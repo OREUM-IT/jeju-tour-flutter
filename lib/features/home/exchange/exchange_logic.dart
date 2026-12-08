@@ -4,7 +4,7 @@ library;
 
 import 'dart:math' as math;
 
-import '../../../i18n/home_currency.dart' show icuDecimal;
+import '../../../i18n/home_currency.dart' show icuNumber;
 import '../../../i18n/locales.dart';
 import '../../../models/exchange.dart';
 import '../../../models/json.dart';
@@ -34,6 +34,9 @@ const defaultCurrency = <AppLocale, String>{
   AppLocale.th: 'THB',
   AppLocale.id: 'IDR',
   AppLocale.ms: 'MYR',
+  AppLocale.ru: 'USD',
+  AppLocale.es: 'EUR',
+  AppLocale.vi: 'USD',
 };
 
 const currencyNames = <String, String>{
@@ -94,46 +97,40 @@ bool invalidAmount(String amount, double converted, {bool hasRate = true}) {
   return !n.isFinite || n < 0 || (!converted.isFinite && hasRate);
 }
 
-/// Intl currency KRW (symbol ₩, at most [decimals] fraction digits, grouped
-/// like the locale).
+/// Intl currency KRW (at most [decimals] fraction digits, grouped like the
+/// locale): ₩ in front, except ru-RU「1 330,8 ₩」· es-ES「1330,8 KRW」·
+/// vi-VN「1.330,8 ₩」(ICU 78, a no-break space before the symbol).
 String krwMoney(
   double value,
   AppLocale locale, {
   int decimals = 2,
   bool signed = false,
 }) {
-  final id = locale == AppLocale.id;
-  final body = icuDecimal(
-    value.abs(),
-    decimals,
-    group: id ? '.' : ',',
-    decimal: id ? ',' : '.',
-  );
+  final body = icuNumber(value.abs(), decimals, locale.tag);
   final sign = value < 0 || (value == 0 && value.isNegative)
       ? '-'
       : signed
       ? '+'
       : '';
-  return '$sign₩$body';
+  return switch (locale) {
+    AppLocale.ru || AppLocale.vi => '$sign$body\u00A0₩',
+    AppLocale.es => '$sign$body\u00A0KRW',
+    _ => '$sign₩$body',
+  };
 }
 
 /// Intl number with at most 2 fraction digits (axis labels).
 String axisNumber(double value, AppLocale locale) {
-  final id = locale == AppLocale.id;
-  final s = icuDecimal(
-    value.abs(),
-    2,
-    group: id ? '.' : ',',
-    decimal: id ? ',' : '.',
-  );
+  final s = icuNumber(value.abs(), 2, locale.tag);
   return value < 0 ? '-$s' : s;
 }
 
-/// Signed percent with at most 2 fraction digits ('+0.12%').
+/// Signed percent with at most 2 fraction digits ('+0.12%'; Russian and
+/// Spanish put a no-break space before the sign:「+0,12 %」).
 String signedPercent(double percent, AppLocale locale) {
-  final id = locale == AppLocale.id;
-  final s = icuDecimal(percent.abs(), 2, decimal: id ? ',' : '.');
-  return '${percent < 0 ? '-' : '+'}$s%';
+  final s = icuNumber(percent.abs(), 2, locale.tag);
+  final gap = locale == AppLocale.ru || locale == AppLocale.es ? '\u00A0' : '';
+  return '${percent < 0 ? '-' : '+'}$s$gap%';
 }
 
 // ── 추세 그래프 ─────────────────────────────────────────────────────────

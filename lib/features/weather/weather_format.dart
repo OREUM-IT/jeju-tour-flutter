@@ -150,6 +150,7 @@ String kstTimeLabel(String iso, AppLocale locale) {
     AppLocale.ms => '$h12:$m ${pm ? 'PTG' : 'PG'}',
     AppLocale.id => '$h24.$m',
     AppLocale.ja || AppLocale.zh || AppLocale.th => '$h24:$m',
+    AppLocale.ru || AppLocale.es || AppLocale.vi => '$h24:$m',
   };
 }
 

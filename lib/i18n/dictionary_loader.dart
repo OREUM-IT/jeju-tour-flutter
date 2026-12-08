@@ -15,9 +15,12 @@ typedef Dict = Map<String, String>;
 
 /// Loads the web dictionaries (client/i18n/index.tsx fetchDict).
 ///
-/// - A snapshot of all 16 files is bundled in `assets/i18n/` (8 screen
-///   dictionaries + 8 `places.*` dictionaries; zh-TW and places.zh-TW /
-///   places.yue are the web's OpenCC-built files).
+/// - A snapshot of all 22 files is bundled in `assets/i18n/` (11 screen
+///   dictionaries + 11 `places.*` dictionaries; zh-TW and places.zh-TW /
+///   places.yue are the web's OpenCC-built files). The Spanish and Vietnamese
+///   dictionaries are partial on purpose (1,312 screen strings, 28 places):
+///   a key they lack is looked up in the machine-translation cache and then
+///   in English by [I18n.tr], as on the web.
 /// - The first load of each file uses the disk copy of an earlier refresh, or
 ///   else the bundled snapshot. If neither exists it downloads the file.
 /// - Each file is then refreshed once per session in the background from

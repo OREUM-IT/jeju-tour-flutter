@@ -13,7 +13,8 @@ AppLocale _l(AppLocale? l) => l ?? currentLocale();
 
 /// Duration — ko 1시간 30분 · en 1h 30m · ja 1時間30分 · zh 1小时30分 ·
 /// zh-TW 1小時30分 · yue 1小時30分鐘 · th 1 ชม. 30 นาที · id 1 jam 30 mnt ·
-/// ms 1 jam 30 min (format.ts minToHM).
+/// ms 1 jam 30 min · ru 1 ч 30 мин · es 1 h 30 min · vi 1 giờ 30 phút
+/// (format.ts minToHM).
 String minToHM(int m, [AppLocale? locale]) {
   final h = m ~/ 60, r = m % 60;
   return switch (_l(locale)) {
@@ -25,6 +26,9 @@ String minToHM(int m, [AppLocale? locale]) {
     AppLocale.th => m < 60 ? '$m นาที' : '$h ชม.${r != 0 ? ' $r นาที' : ''}',
     AppLocale.id => m < 60 ? '$m mnt' : '$h jam${r != 0 ? ' $r mnt' : ''}',
     AppLocale.ms => m < 60 ? '$m min' : '$h jam${r != 0 ? ' $r min' : ''}',
+    AppLocale.ru => m < 60 ? '$m мин' : '$h ч${r != 0 ? ' $r мин' : ''}',
+    AppLocale.es => m < 60 ? '$m min' : '$h h${r != 0 ? ' $r min' : ''}',
+    AppLocale.vi => m < 60 ? '$m phút' : '$h giờ${r != 0 ? ' $r phút' : ''}',
     AppLocale.ko => m < 60 ? '$m분' : '$h시간${r != 0 ? ' $r분' : ''}',
   };
 }
@@ -40,7 +44,9 @@ String durLabel(int m, [AppLocale? locale]) {
       AppLocale.yue => '0分鐘',
       AppLocale.th => '0 นาที',
       AppLocale.id => '0 mnt',
-      AppLocale.ms => '0 min',
+      AppLocale.ms || AppLocale.es => '0 min',
+      AppLocale.ru => '0 мин',
+      AppLocale.vi => '0 phút',
       AppLocale.ko => '0분',
     };
   }
@@ -76,6 +82,21 @@ const msMonths = [
   'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', //
   'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis',
 ];
+
+/// format.ts RU_WEEKDAYS · ES_WEEKDAYS · VI_WEEKDAYS (Sunday first).
+const ruWeekdays = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const esWeekdays = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const viWeekdays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+/// RU_MONTHS — the genitive short form that follows a day (16 ноя).
+const ruMonths = [
+  'янв', 'фев', 'мар', 'апр', 'мая', 'июн', //
+  'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+];
+const esMonths = [
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', //
+  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+];
 const _enWeekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const _enMonths = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -100,6 +121,9 @@ String weekdayName(int wd, [AppLocale? locale]) => switch (_l(locale)) {
   AppLocale.th => _thWeekdays[wd],
   AppLocale.id => idWeekdays[wd],
   AppLocale.ms => msWeekdays[wd],
+  AppLocale.ru => ruWeekdays[wd],
+  AppLocale.es => esWeekdays[wd],
+  AppLocale.vi => viWeekdays[wd],
   AppLocale.ko => '일월화수목금토'[wd],
 };
 
@@ -109,7 +133,8 @@ String weekday(String iso, [AppLocale? locale]) =>
 
 /// Date label — ko 11월 16일(월) · en Nov 16 (Mon) · ja 11月16日(月) ·
 /// zh 11月16日(周一) · zh-TW 11月16日(週一) · yue 11月16日(星期一) ·
-/// th 16 พ.ย. (จ.) · id 16 Nov (Sen) · ms 16 Nov (Isn) (schedule.ts dateLabel).
+/// th 16 พ.ย. (จ.) · id 16 Nov (Sen) · ms 16 Nov (Isn) · ru 16 ноя (пн) ·
+/// es 16 nov (lun) · vi T2, 16/11 (schedule.ts dateLabel).
 String dateLabel(String iso, [AppLocale? locale]) {
   final p = iso.split('-');
   final m = int.tryParse(p.length > 1 ? p[1] : '') ?? 1;
@@ -125,6 +150,9 @@ String dateLabel(String iso, [AppLocale? locale]) {
     AppLocale.th => '$d ${_thMonths[m - 1]} ($w)',
     AppLocale.id => '$d ${idMonths[m - 1]} ($w)',
     AppLocale.ms => '$d ${msMonths[m - 1]} ($w)',
+    AppLocale.ru => '$d ${ruMonths[m - 1]} ($w)',
+    AppLocale.es => '$d ${esMonths[m - 1]} ($w)',
+    AppLocale.vi => '$w, $d/$m',
     AppLocale.ko => '$m월 $d일($w)',
   };
 }
@@ -136,17 +164,26 @@ String nightsLabel(num nights, [AppLocale? locale]) =>
 /// Tomorrow in Jeju, 'YYYY-MM-DD'.
 String tomorrow([DateTime? now]) => Kst.addDays(Kst.today(now), 1);
 
-/// Day-first locales (03/04 is 3 April).
-bool dayFirst(AppLocale l) => l == AppLocale.id || l == AppLocale.ms;
+/// Day-first locales (03/04 is 3 April) — local-weather.ts DAY_FIRST.
+bool dayFirst(AppLocale l) => const {
+  AppLocale.id,
+  AppLocale.ms,
+  AppLocale.ru,
+  AppLocale.es,
+  AppLocale.vi,
+}.contains(l);
 
 final _kmaStamp = RegExp(r'^\d{12}$');
 
-/// KMA time (yyyyMMddHHmm) →「11/17 12:00」(「17/11 12:00」for id/ms);
-/// '–' when unreadable.
+/// KMA time (yyyyMMddHHmm) →「11/17 12:00」(day-first languages「17/11 12:00」,
+/// Russian with a dot「17.11 12:00」); '–' when unreadable.
 String stampLabel(String? stamp, [AppLocale? locale]) {
   if (stamp == null || !_kmaStamp.hasMatch(stamp)) return '–';
   final mm = stamp.substring(4, 6), dd = stamp.substring(6, 8);
-  final date = dayFirst(_l(locale)) ? '$dd/$mm' : '$mm/$dd';
+  final l = _l(locale);
+  final date = dayFirst(l)
+      ? '$dd${l == AppLocale.ru ? '.' : '/'}$mm'
+      : '$mm/$dd';
   return '$date ${stamp.substring(8, 10)}:${stamp.substring(10, 12)}';
 }
 

@@ -31,6 +31,9 @@ const _weekdays = <AppLocale, List<String>>{
   AppLocale.th: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
   AppLocale.id: idWeekdays,
   AppLocale.ms: msWeekdays,
+  AppLocale.ru: ruWeekdays,
+  AppLocale.es: esWeekdays,
+  AppLocale.vi: viWeekdays,
 };
 
 /// The 14-day rule: a return day must stay within MAX_DAYS of the start.

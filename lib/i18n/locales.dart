@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 /// - zh = Simplified Chinese (mainland), zh-TW = Traditional (Taiwan),
 ///   yue = Cantonese (Hong Kong, written in Traditional characters);
 /// - id = Bahasa Indonesia, ms = Bahasa Melayu (Malaysia) — kept apart because
-///   the two standards differ in words and spelling.
+///   the two standards differ in words and spelling;
+/// - ru = Russian, es = Spanish, vi = Vietnamese (the es/vi dictionaries are
+///   partial on purpose: a missing key goes to machine translation, then
+///   English — docs/cross-service-locales.md).
 enum AppLocale {
   ko('ko', '한국어', 'KO', '한국어', 'ko', 'ko-KR'),
   en('en', 'English', 'EN', 'English', 'en', 'en-US'),
@@ -15,7 +18,10 @@ enum AppLocale {
   yue('yue', '廣東話', 'HK', '廣東話(香港粵語，繁體字)', 'zh-HK', 'zh-HK'),
   th('th', 'ไทย', 'TH', 'ภาษาไทย (Thai)', 'th', 'th-TH'),
   id('id', 'Bahasa Indonesia', 'ID', 'Bahasa Indonesia', 'id', 'id-ID'),
-  ms('ms', 'Bahasa Melayu', 'MS', 'Bahasa Melayu (Malaysia)', 'ms', 'ms-MY');
+  ms('ms', 'Bahasa Melayu', 'MS', 'Bahasa Melayu (Malaysia)', 'ms', 'ms-MY'),
+  ru('ru', 'Русский', 'RU', 'Русский (Russian)', 'ru', 'ru-RU'),
+  es('es', 'Español', 'ES', 'Español (Spanish)', 'es', 'es-ES'),
+  vi('vi', 'Tiếng Việt', 'VI', 'Tiếng Việt (Vietnamese)', 'vi', 'vi-VN');
 
   const AppLocale(
     this.code,
@@ -90,6 +96,9 @@ enum AppLocale {
     th => const Locale('th', 'TH'),
     id => const Locale('id', 'ID'),
     ms => const Locale('ms', 'MY'),
+    ru => const Locale('ru', 'RU'),
+    es => const Locale('es', 'ES'),
+    vi => const Locale('vi', 'VN'),
   };
 
   /// Web code → locale; null for anything else ('zh-HK' is not a UI locale).
@@ -122,7 +131,8 @@ String htmlLang(String l) => AppLocale.parse(l).htmlLang;
 /// LOCALE_TAG by web code ('ko' → 'ko-KR'); null for unknown codes.
 String? localeTag(String l) => AppLocale.tryParse(l)?.tag;
 
-/// The machine-translation targets (every UI locale except Korean).
+/// The machine-translation targets (every UI locale except Korean —
+/// client/i18n/engine.ts TARGET_SET).
 const mtTargets = [
   AppLocale.en,
   AppLocale.ja,
@@ -132,4 +142,7 @@ const mtTargets = [
   AppLocale.th,
   AppLocale.id,
   AppLocale.ms,
+  AppLocale.ru,
+  AppLocale.es,
+  AppLocale.vi,
 ];

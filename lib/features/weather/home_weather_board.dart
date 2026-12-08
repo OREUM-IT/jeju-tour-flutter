@@ -1637,6 +1637,7 @@ class _RegionPin extends StatelessWidget {
     }
     return switch (l) {
       AppLocale.en || AppLocale.id || AppLocale.ms => 13,
+      AppLocale.ru || AppLocale.es || AppLocale.vi => 13,
       AppLocale.th => 13.5,
       AppLocale.zh || AppLocale.zhTW || AppLocale.yue => 14,
       _ => 15,

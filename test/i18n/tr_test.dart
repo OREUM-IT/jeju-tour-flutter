@@ -49,9 +49,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('locales', () {
-    test('9 locales in the web order with tags and html lang', () {
+    test('12 locales in the web order with tags and html lang', () {
       expect(AppLocale.values.map((l) => l.code), [
         'ko', 'en', 'ja', 'zh', 'zh-TW', 'yue', 'th', 'id', 'ms', //
+        'ru', 'es', 'vi',
       ]);
       expect(AppLocale.yue.htmlLang, 'zh-HK');
       expect(AppLocale.yue.tag, 'zh-HK');
@@ -65,10 +66,11 @@ void main() {
       expect(AppLocale.parse('fr'), AppLocale.ko);
       expect(mtTargets.map((l) => l.code), [
         'en', 'ja', 'zh', 'zh-TW', 'yue', 'th', 'id', 'ms', //
+        'ru', 'es', 'vi',
       ]);
       expect(AppLocale.yue.flutterLocale.toLanguageTag(), 'zh-Hant-HK');
       expect(AppLocale.zh.flutterLocale.toLanguageTag(), 'zh-Hans-CN');
-      expect(AppLocale.supportedLocales, hasLength(9));
+      expect(AppLocale.supportedLocales, hasLength(12));
       expect(AppLocale.values.where((l) => l.noSpaces).map((l) => l.code), [
         'ja',
         'zh',
@@ -264,8 +266,11 @@ void main() {
 
   group('bundled dictionaries', () {
     test(
-      'all 16 web files are bundled and load merged {...places, ...ui}',
+      'all 22 web files are bundled and load merged {...places, ...ui}',
       () async {
+        // Spanish and Vietnamese are partial on the web too (1,312 screen
+        // strings and 28 places each — docs/cross-service-locales.md).
+        const partial = {AppLocale.es, AppLocale.vi};
         for (final l in mtTargets) {
           for (final f in [
             DictionaryLoader.uiFile(l),
@@ -274,7 +279,12 @@ void main() {
             final body = await rootBundle.loadString('assets/i18n/$f');
             final d = parseDictionary(body);
             expect(d, isNotNull, reason: f);
-            expect(d!.length, greaterThan(500), reason: f);
+            final least = !partial.contains(l)
+                ? 500
+                : f.startsWith('places.')
+                ? 28
+                : 1312;
+            expect(d!.length, greaterThanOrEqualTo(least), reason: f);
           }
         }
         final loader = DictionaryLoader(

@@ -103,4 +103,46 @@ const appOnlyStrings = <String, Map<String, String>>{
     '닉네임·위치·사진을 오름잇 인증 서버에 전송합니다.': '昵称、位置和照片将发送至 OREUM IT 认证服务器。',
     '사진과 위치는 인증 버튼을 누를 때 전송됩니다.': '照片和位置会在按下认证按钮时发送。',
   },
+  'ru': {
+    '이 기기에 남아 있는 예전 앱의 등반 일정을 현재 계정으로 가져올 수 있어요.':
+        'Графики восхождений, оставшиеся от прежнего приложения на этом устройстве, можно перенести в текущий аккаунт.',
+    '이 기기의 예전 등반 일정을 현재 로그인한 계정으로 가져올까요?':
+        'Перенести прежние графики восхождений с этого устройства в аккаунт, в который вы вошли?',
+    '기존 등반 일정 가져오기': 'Импортировать прежние графики восхождений',
+    '위치를 다시 측정해 주세요. 인증에는 최근 2분 이내 위치를 사용합니다.':
+        'Определите местоположение ещё раз. Для подтверждения используется местоположение, полученное за последние 2 минуты.',
+    '전송 동의를 확인해 주세요.': 'Подтвердите согласие на отправку.',
+    '닉네임·위치·사진을 오름잇 인증 서버에 전송합니다.':
+        'Никнейм, местоположение и фото отправляются на сервер подтверждения OREUM IT.',
+    '사진과 위치는 인증 버튼을 누를 때 전송됩니다.':
+        'Фото и местоположение отправляются при нажатии кнопки подтверждения.',
+  },
+  'es': {
+    '이 기기에 남아 있는 예전 앱의 등반 일정을 현재 계정으로 가져올 수 있어요.':
+        'Puedes importar a tu cuenta actual los itinerarios de senderismo que la app anterior dejó en este dispositivo.',
+    '이 기기의 예전 등반 일정을 현재 로그인한 계정으로 가져올까요?':
+        '¿Importar los itinerarios de senderismo anteriores de este dispositivo a la cuenta con la que has iniciado sesión?',
+    '기존 등반 일정 가져오기': 'Importar itinerarios de senderismo anteriores',
+    '위치를 다시 측정해 주세요. 인증에는 최근 2분 이내 위치를 사용합니다.':
+        'Vuelve a medir tu ubicación. La verificación usa una ubicación de los últimos 2 minutos.',
+    '전송 동의를 확인해 주세요.': 'Confirma que aceptas el envío.',
+    '닉네임·위치·사진을 오름잇 인증 서버에 전송합니다.':
+        'Tu apodo, tu ubicación y tu foto se envían al servidor de verificación de OREUM IT.',
+    '사진과 위치는 인증 버튼을 누를 때 전송됩니다.':
+        'La foto y la ubicación se envían al pulsar el botón de verificación.',
+  },
+  'vi': {
+    '이 기기에 남아 있는 예전 앱의 등반 일정을 현재 계정으로 가져올 수 있어요.':
+        'Bạn có thể nhập các lịch trình leo núi mà ứng dụng cũ còn lưu trên thiết bị này vào tài khoản hiện tại.',
+    '이 기기의 예전 등반 일정을 현재 로그인한 계정으로 가져올까요?':
+        'Nhập các lịch trình leo núi cũ trên thiết bị này vào tài khoản bạn đang đăng nhập?',
+    '기존 등반 일정 가져오기': 'Nhập lịch trình leo núi cũ',
+    '위치를 다시 측정해 주세요. 인증에는 최근 2분 이내 위치를 사용합니다.':
+        'Vui lòng đo lại vị trí. Việc xác minh dùng vị trí trong vòng 2 phút gần nhất.',
+    '전송 동의를 확인해 주세요.': 'Vui lòng xác nhận đồng ý gửi dữ liệu.',
+    '닉네임·위치·사진을 오름잇 인증 서버에 전송합니다.':
+        'Biệt danh, vị trí và ảnh của bạn sẽ được gửi đến máy chủ xác minh của OREUM IT.',
+    '사진과 위치는 인증 버튼을 누를 때 전송됩니다.':
+        'Ảnh và vị trí được gửi khi bạn nhấn nút xác minh.',
+  },
 };

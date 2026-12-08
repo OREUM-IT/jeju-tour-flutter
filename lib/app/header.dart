@@ -567,7 +567,8 @@ class ThemeSwitch extends ConsumerWidget {
   }
 }
 
-/// 언어 선택 (9 languages) + 자동 번역 switch with its status line.
+/// 언어 선택 (12 languages — the list scrolls inside [HeaderPopover] on short
+/// screens) + 자동 번역 switch with its status line.
 class LocaleSwitch extends ConsumerWidget {
   const LocaleSwitch({super.key});
 

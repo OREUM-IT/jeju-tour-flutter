@@ -263,6 +263,34 @@ const _months = {
     'พฤศจิกายน',
     'ธันวาคม',
   ],
+  AppLocale.ru: [
+    'января',
+    'февраля',
+    'марта',
+    'апреля',
+    'мая',
+    'июня',
+    'июля',
+    'августа',
+    'сентября',
+    'октября',
+    'ноября',
+    'декабря',
+  ],
+  AppLocale.es: [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ],
 };
 
 /// displayDate — month name + day in Jeju time
@@ -279,6 +307,8 @@ String displayDate(String iso, AppLocale locale) {
     AppLocale.zhTW ||
     AppLocale.yue => '$m月$day日',
     AppLocale.en => '${_months[AppLocale.en]![m - 1]} $day',
+    AppLocale.es => '$day de ${_months[AppLocale.es]![m - 1]}',
+    AppLocale.vi => '$day tháng $m',
     _ => '$day ${_months[locale]![m - 1]}',
   };
 }

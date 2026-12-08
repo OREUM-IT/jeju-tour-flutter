@@ -58,7 +58,9 @@ String postedKst(String iso, [AppLocale locale = AppLocale.ko]) {
     AppLocale.yue => '$d/$m/$y $hm',
     AppLocale.th => '$d/$m/${y + 543} $hm',
     AppLocale.id => '$d/$m/$y, ${p(k.hour)}.${p(k.minute)}',
-    AppLocale.ms => '$d/$m/$y, $hm',
+    AppLocale.ms || AppLocale.es => '$d/$m/$y, $hm',
+    AppLocale.ru => '$d.$m.$y, $hm',
+    AppLocale.vi => '$hm $d/$m/$y',
   };
 }
 

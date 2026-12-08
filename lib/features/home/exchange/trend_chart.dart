@@ -497,15 +497,7 @@ class _TrendPainter extends CustomPainter {
     canvas.drawCircle(Offset(x(p.date), y(p.krw)), 3, Paint()..color = color);
   }
 
-  String _shortDate(DateTime d) => switch (locale) {
-    AppLocale.ko => '${d.month}. ${d.day}.',
-    AppLocale.en => '${d.month}/${d.day}',
-    AppLocale.ja ||
-    AppLocale.zh ||
-    AppLocale.zhTW ||
-    AppLocale.yue => '${d.month}/${d.day}',
-    AppLocale.th || AppLocale.id || AppLocale.ms => '${d.day}/${d.month}',
-  };
+  String _shortDate(DateTime d) => trendShortDate(d, locale);
 
   static void _dashed(
     Canvas c,
@@ -531,3 +523,19 @@ class _TrendPainter extends CustomPainter {
       old.color != color ||
       old.days != days;
 }
+
+/// The chart's date ticks — ExchangeTrendChart.tsx shortDate:
+/// Intl.DateTimeFormat(LOCALE_TAG, {month:'numeric', day:'numeric'}).
+/// Russian writes both parts with two digits and a dot (ICU 78「04.03」).
+String trendShortDate(DateTime d, AppLocale locale) => switch (locale) {
+  AppLocale.ko => '${d.month}. ${d.day}.',
+  AppLocale.en => '${d.month}/${d.day}',
+  AppLocale.ja ||
+  AppLocale.zh ||
+  AppLocale.zhTW ||
+  AppLocale.yue => '${d.month}/${d.day}',
+  AppLocale.th || AppLocale.id || AppLocale.ms => '${d.day}/${d.month}',
+  AppLocale.es || AppLocale.vi => '${d.day}/${d.month}',
+  AppLocale.ru =>
+    '${'${d.day}'.padLeft(2, '0')}.${'${d.month}'.padLeft(2, '0')}',
+};

@@ -25,7 +25,10 @@ const homeCurrencies = [
   'CAD',
 ];
 
-/// The screen language's currency ('auto'); Korean shows none.
+/// The screen language's currency ('auto'); Korean shows none. Russian and
+/// Vietnamese estimate in USD — neither the rouble nor the dong is in the rate
+/// list ([homeCurrencies]) — and Spanish in EUR (home-currency.ts
+/// LOCALE_CURRENCY). A currency the user picked always wins.
 const localeCurrency = <AppLocale, String?>{
   AppLocale.ko: null,
   AppLocale.en: 'USD',
@@ -36,6 +39,9 @@ const localeCurrency = <AppLocale, String?>{
   AppLocale.th: 'THB',
   AppLocale.id: 'IDR',
   AppLocale.ms: 'MYR',
+  AppLocale.ru: 'USD',
+  AppLocale.es: 'EUR',
+  AppLocale.vi: 'USD',
 };
 
 /// Home-currency estimates next to won amounts (client/lib/home-currency.ts).
@@ -137,26 +143,32 @@ const _num =
     r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3}){2,}|\d+(?:\.\d+)?';
 
 /// 12,000원 · 12,000 원 · 1.2만원 · 5천원 · 12,000~15,000원 · ₩12,000 ·
-/// KRW 12,000 · 12,000 won · 12,000 KRW, in translated text too. A unit
-/// followed by another word still matches (「11,000 wonGroup」in tourism
-/// data) unless lowercase letters continue it (wonder).
+/// KRW 12,000 · 12,000 won · 12,000 KRW · 12.000 wones · 12,000 вон, in
+/// translated text too (the Spanish dictionary writes wones, the Russian one
+/// вон). A unit followed by another word still matches (「11,000 wonGroup」in
+/// tourism data) unless lowercase letters continue it (wonder · вонами).
 final krwPattern = RegExp(
   '(?:(?:₩|KRW)\\s?($_num)|($_num)(?:\\s?[~〜\\-–]\\s?($_num))?(\\s?(?:만|천))?\\s?'
-  '(?:원|[Ww]on(?![a-z])|WON(?![A-Z])|KRW(?![A-Za-z])|韓国ウォン|ウォン|韩元|韓元|韓圜|韓圓|วอน))'
+  '(?:원|[Ww]on(?:es)?(?![a-z])|WON(?![A-Z])|KRW(?![A-Za-z])|韓国ウォン|ウォン|韩元|韓元|韓圜|韓圓|วอน|вон(?![а-яё])))'
   '(?!\\s?\\(≈)',
 );
 
 final _dotThousands2 = RegExp(r'^\d{1,3}(?:\.\d{3}){2,}$');
 final _dotThousands1 = RegExp(r'^\d{1,3}\.\d{3}$');
 
-/// toNum — [dotGroups]: Indonesian text groups thousands with dots
-/// (12.000 won = 12,000원); only exact 3-digit dot groups read that way.
+/// toNum — [dotGroups]: Indonesian, Spanish and Vietnamese text groups
+/// thousands with dots (12.000 won = 12,000원); only exact 3-digit dot groups
+/// read that way (12.5 stays a decimal).
 double krwNumber(String s, {bool dotGroups = false}) {
   final dots =
       _dotThousands2.hasMatch(s) || (dotGroups && _dotThousands1.hasMatch(s));
   final clean = dots ? s.replaceAll('.', '') : s.replaceAll(',', '');
   return double.tryParse(clean) ?? double.nan;
 }
+
+/// Screen languages whose text groups thousands with a dot
+/// (home-currency.ts annotateKrw `dots`).
+const _dotGroupLocales = {'id', 'es', 'vi'};
 
 final _idDot = RegExp(r'\d\.\d{3}(?!\d)');
 final _idComma = RegExp(r'\d,\d{3}(?!\d)');
@@ -175,7 +187,7 @@ String annotateKrw(String text, String locale, String currency, double rate) {
         : scale != null && scale.contains('천')
         ? 1000
         : 1;
-    final dots = locale == 'id' && scale == null;
+    final dots = _dotGroupLocales.contains(locale) && scale == null;
     final lo = krwNumber(pre ?? a ?? '0', dotGroups: dots) * mul;
     final hi = b != null ? krwNumber(b, dotGroups: dots) * mul : null;
     if (!(lo > 0)) return m[0]!;
@@ -213,7 +225,8 @@ String formatCurrency(
 const _nbsp = ' ';
 
 /// Currency prefix per BCP47 tag (ICU 78, currencyDisplay 'symbol', narrow for
-/// IDR/MYR). Every pattern here is prefix + number; suffixes are empty.
+/// IDR/MYR). Every pattern here is prefix + number; the tags that write the
+/// symbol after the number are in [icuCurrencySuffix].
 const icuCurrencyPrefix = <String, Map<String, String>>{
   'ko-KR': {
     'USD': r'US$', 'EUR': '€', 'JPY': 'JP¥', 'CNY': 'CN¥', 'TWD': r'NT$', //
@@ -266,24 +279,73 @@ const icuCurrencyPrefix = <String, Map<String, String>>{
   },
 };
 
-/// Group / decimal separators per tag (id-ID swaps them).
-const _separators = <String, (String, String)>{'id-ID': ('.', ',')};
+/// Currency symbol per BCP47 tag for the languages that write number + no-break
+/// space + symbol (ICU 78: ru-RU「9 $」· es-ES「8 €」· vi-VN「9 US$」).
+const icuCurrencySuffix = <String, Map<String, String>>{
+  'ru-RU': {
+    'USD': r'$', 'EUR': '€', 'JPY': '¥', 'CNY': 'CN¥', 'TWD': r'NT$', //
+    'HKD': r'HK$', 'THB': '฿', 'IDR': 'Rp', 'MYR': 'RM',
+    'SGD': 'SGD', 'GBP': '£', 'AUD': r'A$', 'CAD': r'CA$',
+  },
+  'es-ES': {
+    'USD': r'US$', 'EUR': '€', 'JPY': 'JPY', 'CNY': 'CNY', 'TWD': 'TWD', //
+    'HKD': 'HKD', 'THB': '฿', 'IDR': 'Rp', 'MYR': 'RM',
+    'SGD': 'SGD', 'GBP': 'GBP', 'AUD': 'AUD', 'CAD': 'CAD',
+  },
+  'vi-VN': {
+    'USD': r'US$', 'EUR': '€', 'JPY': '¥', 'CNY': 'CN¥', 'TWD': r'NT$', //
+    'HKD': r'HK$', 'THB': '฿', 'IDR': 'Rp', 'MYR': 'RM',
+    'SGD': 'SGD', 'GBP': '£', 'AUD': r'AU$', 'CAD': r'CA$',
+  },
+};
+
+/// Number shape of a BCP47 tag: group and decimal separators and the smallest
+/// integer length that is grouped at all (CLDR minimumGroupingDigits — es-ES
+/// writes 1234 but 12.345).
+typedef IcuNumberShape = ({String group, String decimal, int minGrouping});
+
+const _shapes = <String, IcuNumberShape>{
+  'id-ID': (group: '.', decimal: ',', minGrouping: 1),
+  'ru-RU': (group: _nbsp, decimal: ',', minGrouping: 1),
+  'es-ES': (group: '.', decimal: ',', minGrouping: 2),
+  'vi-VN': (group: '.', decimal: ',', minGrouping: 1),
+};
+
+/// Separators of [tag] as Intl.NumberFormat prints them (comma thousands and
+/// a decimal point unless listed: id-ID · ru-RU · es-ES · vi-VN).
+IcuNumberShape icuNumberShape(String tag) =>
+    _shapes[tag] ?? (group: ',', decimal: '.', minGrouping: 1);
 
 String? _icuCurrency(double value, String currency, int digits, String tag) {
   final prefix = icuCurrencyPrefix[tag]?[currency];
-  if (prefix == null) return null;
-  final (group, decimal) = _separators[tag] ?? (',', '.');
-  return '$prefix${icuDecimal(value, digits, group: group, decimal: decimal)}';
+  final suffix = icuCurrencySuffix[tag]?[currency];
+  if (prefix == null && suffix == null) return null;
+  final n = icuNumber(value, digits, tag);
+  return prefix != null ? '$prefix$n' : '$n$_nbsp$suffix';
+}
+
+/// [icuDecimal] with the separators of [tag].
+String icuNumber(double value, int digits, String tag) {
+  final shape = icuNumberShape(tag);
+  return icuDecimal(
+    value,
+    digits,
+    group: shape.group,
+    decimal: shape.decimal,
+    minGrouping: shape.minGrouping,
+  );
 }
 
 /// Formats a non-negative [value] like ICU: rounds the shortest decimal
 /// representation half away from zero to at most [digits] fraction digits,
-/// drops trailing zeros (minimumFractionDigits 0) and groups thousands.
+/// drops trailing zeros (minimumFractionDigits 0) and groups thousands — only
+/// when the integer part has at least 3 + [minGrouping] digits.
 String icuDecimal(
   double value,
   int digits, {
   String group = ',',
   String decimal = '.',
+  int minGrouping = 1,
 }) {
   var s = value.abs().toString();
   if (s.contains('e') || s.contains('E')) s = value.abs().toStringAsFixed(20);
@@ -301,8 +363,9 @@ String icuDecimal(
   }
   frac = frac.replaceFirst(RegExp(r'0+$'), '');
   final grouped = StringBuffer();
+  final groups = intPart.length >= 3 + minGrouping;
   for (var i = 0; i < intPart.length; i++) {
-    if (i > 0 && (intPart.length - i) % 3 == 0) grouped.write(group);
+    if (groups && i > 0 && (intPart.length - i) % 3 == 0) grouped.write(group);
     grouped.write(intPart[i]);
   }
   return frac.isEmpty ? '$grouped' : '$grouped$decimal$frac';

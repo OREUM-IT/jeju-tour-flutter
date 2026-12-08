@@ -1,6 +1,6 @@
 // Widget tests for 규제 확인 — every tab at 360 and 1280 without overflow,
 // the acceptance texts, deep links, the place-sheet block and the report
-// scope segment in all nine languages.
+// scope segment in every screen language.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -338,7 +338,7 @@ void main() {
     },
   );
 
-  group('acceptance: report scope segment fits at 360 px in all 9 locales', () {
+  group('acceptance: report scope segment fits at 360 px in every locale', () {
     setUpAll(loadPretendard);
     for (final locale in AppLocale.values) {
       testWidgets(locale.code, (tester) async {
@@ -361,11 +361,10 @@ void main() {
         expect(tester.takeException(), isNull);
         final seg = find.byKey(const ValueKey('rules-report-scope'));
         expect(seg, findsOneWidget);
-        final dict = locale == AppLocale.ko
-            ? const <String, String>{}
-            : dictionary(locale);
+        // The engine's own lookup — the Spanish and Vietnamese dictionaries
+        // are partial, so a label they lack is drawn from the English one.
         final labels = [
-          for (final k in ['우도', '제주시', '서귀포시', '제주 전역']) dict[k] ?? k,
+          for (final k in ['우도', '제주시', '서귀포시', '제주 전역']) tr(locale, k),
         ];
         final tops = <double>{};
         for (final label in labels) {
