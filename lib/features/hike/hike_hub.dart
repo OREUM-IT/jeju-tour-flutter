@@ -6,8 +6,11 @@
 /// - The planner and 코스 그리기 stay mounted while hidden (IndexedStack), so
 ///   the form, the plan and a drawn route survive; 챌린지 and 실시간 기상 are
 ///   rebuilt on every visit.
-/// - The planner scrolls with the hub header like the web page; the other
-///   tabs (WP6 / WP7 entries scroll on their own) keep the header above them.
+/// - Every tab is one page flow, as on the web: the hub header scrolls with
+///   the tab's content. The planner has it as the first child of its own
+///   scroll; the other tabs (WP6 / WP7 entries bring their own PageScroll)
+///   get it as the start of that scroll, after what the shell puts there
+///   (the 점검 안내 띠) — see [_HubChrome].
 library;
 
 import 'package:flutter/material.dart';
@@ -70,18 +73,6 @@ class _HikeHubState extends ConsumerState<HikeHub> {
   Widget build(BuildContext context) {
     final shell = ref.watch(shellStateProvider);
     final tab = widget.tab;
-    Widget fixed(Widget child) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Centered(
-          child: Padding(
-            padding: EdgeInsets.only(top: context.screen.md ? 32 : 24),
-            child: HikeHubHeader(tab: tab),
-          ),
-        ),
-        Expanded(child: child),
-      ],
-    );
     Widget pane(HikeTab t) => switch (t) {
       HikeTab.plan =>
         widget.alive.contains(t)
@@ -99,14 +90,24 @@ class _HikeHubState extends ConsumerState<HikeHub> {
             : const SizedBox.shrink(),
       HikeTab.route =>
         widget.alive.contains(t)
-            ? fixed(RouteEntry(lastPlan: shell.lastPlan))
+            ? _HubChrome(
+                tab: t,
+                active: tab == t,
+                child: RouteEntry(lastPlan: shell.lastPlan),
+              )
             : const SizedBox.shrink(),
       HikeTab.cert =>
         tab == t
-            ? fixed(CertEntry(prefill: shell.certPrefill))
+            ? _HubChrome(
+                tab: t,
+                active: true,
+                child: CertEntry(prefill: shell.certPrefill),
+              )
             : const SizedBox.shrink(),
       HikeTab.weather =>
-        tab == t ? fixed(const WeatherLiveEntry()) : const SizedBox.shrink(),
+        tab == t
+            ? _HubChrome(tab: t, active: true, child: const WeatherLiveEntry())
+            : const SizedBox.shrink(),
     };
     return IndexedStack(
       index: HikeTab.values.indexOf(tab),
@@ -116,8 +117,81 @@ class _HikeHubState extends ConsumerState<HikeHub> {
   }
 }
 
+/// A tab whose entry brings its own [PageScroll]: the hub header becomes the
+/// start of that scroll, so the tab is one page like HikeHub.tsx — the 점검
+/// 안내 띠 first, directly under the app header as on the planner tab, then
+/// the hub header, the entry's content and the footer at the end.
+///
+/// Done through [PageChrome]: the entry's PageScroll takes its start from
+/// the nearest one, and this one's [PageChrome.top] is the shell's own start
+/// followed by the header. The builder is kept for as long as what it shows
+/// is the same, so a rebuild of the hub does not rebuild the page.
+class _HubChrome extends StatefulWidget {
+  const _HubChrome({
+    required this.tab,
+    required this.active,
+    required this.child,
+  });
+
+  /// The tab this pane is.
+  final HikeTab tab;
+
+  /// This pane is the one on stage (a kept-alive pane can be hidden).
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_HubChrome> createState() => _HubChromeState();
+}
+
+class _HubChromeState extends State<_HubChrome> {
+  /// On the header inside the pane's scroll: the way to that scroll.
+  final _header = GlobalKey();
+  WidgetBuilder? _shellTop;
+  WidgetBuilder? _top;
+
+  @override
+  void didUpdateWidget(_HubChrome old) {
+    super.didUpdateWidget(old);
+    if (old.tab != widget.tab) _top = null;
+    // Tab tap → go(tab) scrolls to the top (App.tsx go()): a kept-alive pane
+    // keeps its offset while hidden, and the tab strip is in its scroll.
+    if (widget.active && !old.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final header = _header.currentContext;
+        if (header == null) return;
+        Scrollable.maybeOf(header, axis: Axis.vertical)?.position.jumpTo(0);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = PageChrome.maybeOf(context);
+    if (_top == null || shell?.top != _shellTop) {
+      final shellTop = _shellTop = shell?.top;
+      final tab = widget.tab;
+      _top = (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (shellTop != null) Builder(builder: shellTop),
+          _Centered(
+            key: _header,
+            child: Padding(
+              padding: EdgeInsets.only(top: context.screen.md ? 32 : 24),
+              child: HikeHubHeader(tab: tab),
+            ),
+          ),
+        ],
+      );
+    }
+    return PageChrome(top: _top, footer: shell?.footer, child: widget.child);
+  }
+}
+
 class _Centered extends StatelessWidget {
-  const _Centered({required this.child});
+  const _Centered({super.key, required this.child});
   final Widget child;
   @override
   Widget build(BuildContext context) => Align(

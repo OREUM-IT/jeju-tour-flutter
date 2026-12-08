@@ -334,29 +334,52 @@ void main() {
     expect(await api.recordOwner!.token(), starts.first);
   });
 
-  test('a storage read that fails once: this run uses one device-made '
-      'cookie, and the next start sends the stored one again', () async {
-    final storage = _FailingOnce()..values[ownerKey] = ownerToken;
-    final seen = <String?>[];
-    ApiClient make() => ApiClient(
-      client: MockClient((r) async {
-        seen.add(sentOwner(r));
-        return ok();
-      }),
-      baseUri: Uri.parse('https://www.oreumit.com/api/'),
-      cookies: CommunityCookieJar(storage: storage),
-      recordOwner: RecordOwnerCookieJar(storage: storage),
-    );
-    final api = make();
-    await api.post('/challenge/start', {}, auth: ApiAuth.none);
-    await api.post('/challenge/sessions/1/finish', {}, auth: ApiAuth.none);
-    expect(seen[0], matches(tokenRule));
-    expect(seen[0], isNot(ownerToken));
-    expect(seen[1], seen[0]);
-    expect(storage.values, {ownerKey: ownerToken});
+  group('a storage read that fails at start-up', () {
+    /// Two starts of the app on [storage]; the list is the cookie of every
+    /// request. The wait between two tries of the read ends at once.
+    (ApiClient Function(), List<String?>) starts(_FailingReads storage) {
+      final seen = <String?>[];
+      Future<void> noWait(Duration _) async {}
+      ApiClient make() => ApiClient(
+        client: MockClient((r) async {
+          seen.add(sentOwner(r));
+          return ok();
+        }),
+        baseUri: Uri.parse('https://www.oreumit.com/api/'),
+        cookies: CommunityCookieJar(storage: storage, pause: noWait),
+        recordOwner: RecordOwnerCookieJar(storage: storage, pause: noWait),
+      );
+      return (make, seen);
+    }
 
-    await make().get('/records/access', auth: ApiAuth.none);
-    expect(seen[2], ownerToken);
+    test('once, then the storage answers: the stored cookie is sent in the '
+        'same run — the challenge started before can be finished', () async {
+      final storage = _FailingReads(1)..values[ownerKey] = ownerToken;
+      final (make, seen) = starts(storage);
+      final api = make();
+      await api.get('/records/access', auth: ApiAuth.none);
+      await api.post('/challenge/sessions/1/finish', {}, auth: ApiAuth.none);
+      expect(seen, [ownerToken, ownerToken]);
+      expect(storage.reads, 2);
+      expect(storage.values, {ownerKey: ownerToken});
+    });
+
+    test('at every try: this run uses one device-made cookie, and the next '
+        'start sends the stored one again', () async {
+      final storage = _FailingReads(3)..values[ownerKey] = ownerToken;
+      final (make, seen) = starts(storage);
+      final api = make();
+      await api.post('/challenge/start', {}, auth: ApiAuth.none);
+      await api.post('/challenge/sessions/1/finish', {}, auth: ApiAuth.none);
+      expect(seen[0], matches(tokenRule));
+      expect(seen[0], isNot(ownerToken));
+      expect(seen[1], seen[0]);
+      expect(storage.reads, 3);
+      expect(storage.values, {ownerKey: ownerToken});
+
+      await make().get('/records/access', auth: ApiAuth.none);
+      expect(seen[2], ownerToken);
+    });
   });
 
   test(
@@ -473,15 +496,20 @@ void main() {
   );
 }
 
-/// A storage whose first read fails (Keychain locked at start-up).
-class _FailingOnce extends MemorySecretStorage {
-  var _failed = false;
+/// A storage whose first [failures] reads of a key fail (Keychain locked at
+/// start-up).
+class _FailingReads extends MemorySecretStorage {
+  _FailingReads(this.failures);
+  final int failures;
+  final _asked = <String, int>{};
+
+  /// Reads of the record-owner key.
+  int get reads => _asked[ownerKey] ?? 0;
+
   @override
   Future<String?> read(String key) async {
-    if (!_failed) {
-      _failed = true;
-      throw StateError('could not read');
-    }
+    final n = _asked[key] = (_asked[key] ?? 0) + 1;
+    if (n <= failures) throw StateError('could not read');
     return super.read(key);
   }
 }

@@ -1,9 +1,10 @@
 // 점검 안내 띠 (src/shared/maintenance.ts maintenanceBannerHtml): shown while
 // GET /api/maintenance answers on, in the three screen modes at 360 px, at
 // the start of every page's scroll (the web puts it in the page flow above
-// the sticky header, so it scrolls away), said once to a screen reader when
-// maintenance turns on, and taken down when the app comes back after the
-// maintenance ended.
+// the sticky header, so it scrolls away) — on the 한라산 tabs before the hub
+// header, which scrolls with the tab —, said once to a screen reader when
+// maintenance turns on (after the intro, when one is up), and taken down when
+// the app comes back after the maintenance ended.
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -13,36 +14,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:jeju_tour_flutter/app/app.dart';
+import 'package:jeju_tour_flutter/app/footer.dart';
 import 'package:jeju_tour_flutter/app/header.dart';
+import 'package:jeju_tour_flutter/app/intro_splash.dart';
 import 'package:jeju_tour_flutter/app/router.dart';
 import 'package:jeju_tour_flutter/app/shell.dart';
 import 'package:jeju_tour_flutter/app/shell_state.dart';
 import 'package:jeju_tour_flutter/core/maintenance.dart';
+import 'package:jeju_tour_flutter/features/hike/hike_hub.dart';
+import 'package:jeju_tour_flutter/features/route/entry.dart';
 import 'package:jeju_tour_flutter/theme/theme_controller.dart';
+import 'package:jeju_tour_flutter/ui/page_scroll.dart';
 
 import 'app_harness.dart';
 
-/// The harness backend, with /api/maintenance answered by [on] and every
-/// requested path kept in [asked].
-MockClient backend({required bool Function() on, List<String>? asked}) =>
-    MockClient((request) async {
-      asked?.add(request.url.path);
-      if (request.url.path.endsWith('/maintenance')) {
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'data': {'on': on()},
-          }),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      }
-      return mockHttp().send(request).then(http.Response.fromStream);
-    });
+/// The harness backend, with /api/maintenance answered by [on] ([delay]
+/// after it was asked) and every requested path kept in [asked].
+MockClient backend({
+  required bool Function() on,
+  List<String>? asked,
+  Duration? delay,
+}) => MockClient((request) async {
+  asked?.add(request.url.path);
+  if (request.url.path.endsWith('/maintenance')) {
+    if (delay != null) await Future<void>.delayed(delay);
+    return http.Response(
+      jsonEncode({
+        'success': true,
+        'data': {'on': on()},
+      }),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  }
+  return mockHttp().send(request).then(http.Response.fromStream);
+});
 
 final banner = find.byKey(const ValueKey('maintenance-banner'));
 final header = find.byType(AppHeader);
 final spoken = find.byKey(const ValueKey('maintenance-spoken'));
+final intro = find.byType(IntroSplash);
 
 const bothSentences = '$maintenanceMessage\n$maintenanceMessageEn';
 
@@ -69,12 +81,36 @@ List<String> recordAnnouncements(WidgetTester tester) {
   return said;
 }
 
+ProviderContainer containerOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(AppShell).first));
+
 Future<void> go(WidgetTester tester, String location) async {
-  ProviderScope.containerOf(
-    tester.element(find.byType(AppShell)),
-  ).read(routerProvider).go(location);
+  containerOf(tester).read(routerProvider).go(location);
   await tester.pumpAndSettle();
 }
+
+/// Lets [time] pass on the test clock, a frame every 50 ms: timers fire and
+/// animations run as they would, and nothing waits in real time.
+Future<void> pass(WidgetTester tester, Duration time) async {
+  const step = Duration(milliseconds: 50);
+  for (var left = time; left > Duration.zero; left -= step) {
+    await tester.pump(left < step ? left : step);
+  }
+}
+
+/// The app comes back to the foreground: the server is asked again.
+void resume(WidgetTester tester) {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+}
+
+/// The intro is up for this start (the file's setUp starts without one).
+void withIntro() {
+  ShellState.resetForTest();
+  ShellState.welcomeHandled = true;
+}
+
+const ms = Duration(milliseconds: 1);
 
 void main() {
   // Pretendard, so the strip and the pages are measured as on a device.
@@ -264,6 +300,160 @@ void main() {
     await unpumpApp(tester);
   });
 
+  // The 한라산 hub is one page flow on every tab (HikeHub.tsx): the strip is
+  // the first thing under the app header and the hub header (back link,
+  // title, tab strip) follows it in the same scroll.
+  testWidgets('한라산 경로 · 인증 · 날씨: the strip is at the start of the page '
+      'as on 플래너, before the hub header; one strip on stage', (tester) async {
+    await pumpApp(
+      tester,
+      width: 360,
+      height: 640,
+      location: '/theme/hike/plan',
+      client: backend(on: () => true),
+    );
+    await tester.pumpAndSettle();
+    expect(banner, findsOneWidget);
+    final onPlan = tester.getRect(banner);
+    // Under the app header (and the shell's line about the failed meta
+    // request, which the harness backend causes on the hub).
+    expect(onPlan.top, greaterThanOrEqualTo(tester.getRect(header).bottom));
+    expect(onPlan.top, lessThan(tester.getRect(header).bottom + 60));
+
+    for (final tab in ['route', 'cert', 'weather']) {
+      await go(tester, '/theme/hike/$tab');
+      // The planner (and after it 코스 그리기) stay mounted while hidden:
+      // only the strip of the tab on stage is found.
+      expect(banner, findsOneWidget, reason: tab);
+      final strip = tester.getRect(banner);
+      expect(strip, onPlan, reason: tab);
+      final page = find.ancestor(
+        of: banner,
+        matching: find.byType(CustomScrollView),
+      );
+      expect(page, findsOneWidget, reason: tab);
+      expect(tester.getRect(page).top, strip.top, reason: tab);
+      // The hub header follows in the same scroll, with its top padding.
+      expect(find.byType(HikeHubHeader), findsOneWidget, reason: tab);
+      expect(
+        find.descendant(of: page, matching: find.byType(HikeHubHeader)),
+        findsOneWidget,
+        reason: tab,
+      );
+      expect(
+        tester.getRect(find.byType(HikeHubHeader)).top,
+        strip.bottom + 24,
+        reason: tab,
+      );
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+    await unpumpApp(tester);
+  });
+
+  testWidgets('한라산 tabs without maintenance: the hub header scrolls with '
+      'the tab and the footer ends the scroll', (tester) async {
+    await pumpApp(
+      tester,
+      width: 360,
+      height: 640,
+      location: '/theme/hike/cert',
+      client: backend(on: () => false),
+    );
+    await tester.pumpAndSettle();
+    for (final tab in ['cert', 'weather', 'route']) {
+      await go(tester, '/theme/hike/$tab');
+      expect(banner, findsNothing);
+      final tabs = find.byType(HikeTabs);
+      expect(tabs, findsOneWidget, reason: tab);
+      // (Found through the tab strip now; it has to be found without it
+      // once the strip is scrolled away.)
+      final page = find.byWidget(
+        tester.widget(
+          find.ancestor(of: tabs, matching: find.byType(CustomScrollView)),
+        ),
+      );
+      expect(page, findsOneWidget, reason: tab);
+      // The page's scroll is everything under the app header's area.
+      final area = tester.getRect(page);
+      expect(
+        tester.getRect(find.byType(HikeHubHeader)).top,
+        area.top + 24,
+        reason: tab,
+      );
+      // Scrolled to its end: the hub header is gone and the footer is the
+      // last thing on the page.
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: page, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      expect(position.maxScrollExtent, greaterThan(400), reason: tab);
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.byType(HikeTabs), findsNothing, reason: tab);
+      final footer = find.descendant(
+        of: page,
+        matching: find.byType(AppFooter),
+      );
+      expect(footer, findsOneWidget, reason: tab);
+      expect(tester.getRect(footer).bottom, area.bottom, reason: tab);
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+    await unpumpApp(tester);
+  });
+
+  testWidgets('코스 그리기 is back at its top when the tab is opened again: '
+      'the tab strip is in view', (tester) async {
+    await pumpApp(
+      tester,
+      width: 360,
+      height: 640,
+      location: '/theme/hike/route',
+      client: backend(on: () => true),
+    );
+    await tester.pumpAndSettle();
+    Finder page() =>
+        find.ancestor(of: banner, matching: find.byType(CustomScrollView));
+    // Where the strip and the tab strip are, measured from the page's top
+    // (the shell's line about the failed meta request comes and goes above).
+    double fromTop(Finder what) =>
+        tester.getRect(what).top - tester.getRect(page()).top;
+    expect(fromTop(banner), 0);
+    final tabs = fromTop(find.byType(HikeTabs));
+    expect(tabs, greaterThan(tester.getRect(banner).height));
+    // What the hub gives the tab's page as its start (strip, hub header):
+    // the nearest PageChrome above the tab; the shell's is the outermost.
+    Finder chromes() => find.ancestor(
+      of: find.byType(RouteEntry, skipOffstage: false),
+      matching: find.byType(PageChrome, skipOffstage: false),
+    );
+    WidgetBuilder? start() => tester.widget<PageChrome>(chromes().first).top;
+    final builder = start();
+    expect(builder, isNotNull);
+    expect(chromes(), findsNWidgets(2));
+    expect(tester.widget<PageChrome>(chromes().last).top, isNot(same(builder)));
+
+    await tester.drag(page(), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing, reason: 'scrolled out of view');
+    expect(find.byType(HikeTabs), findsNothing, reason: 'scrolled with it');
+
+    // To the planner (코스 그리기 stays mounted, with its offset) and back.
+    await go(tester, '/theme/hike/plan');
+    expect(banner, findsOneWidget);
+    expect(start(), same(builder));
+    await go(tester, '/theme/hike/route');
+    expect(banner, findsOneWidget);
+    expect(fromTop(banner), 0);
+    expect(find.byType(HikeTabs), findsOneWidget);
+    expect(fromTop(find.byType(HikeTabs)), tabs);
+    // The hub was rebuilt twice; the page was not told that its start
+    // changed (PageChrome notifies when the builder is another one).
+    expect(start(), same(builder));
+    expect(tester.takeException(), isNull);
+    await unpumpApp(tester);
+  });
+
   testWidgets('landscape with a notch: the text keeps clear of the side '
       'insets, the colour runs from edge to edge', (tester) async {
     tester.view.padding = const FakeViewPadding(top: 24, left: 44, right: 44);
@@ -448,6 +638,239 @@ void main() {
     expect(tester.takeException(), isNull);
     handle.dispose();
     await unpumpApp(tester);
+  });
+
+  // A cold start has the intro (3 s and its fade) on stage when the answer
+  // arrives. What is said then is cut off when the intro closes, so the
+  // notice waits until a second after it.
+  group('with the intro on stage', () {
+    testWidgets('maintenance on at start: nothing is said while the intro is '
+        'up, once a second after it has closed, and not again under '
+        'REPLAY', (tester) async {
+      withIntro();
+      final handle = tester.ensureSemantics();
+      final said = recordAnnouncements(tester);
+      await pumpApp(tester, client: backend(on: () => true));
+      await pass(tester, ms * 500);
+      expect(intro, findsOneWidget);
+      expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+      expect(said, isEmpty);
+      await pass(tester, ms * 2400);
+      expect(intro, findsOneWidget);
+      expect(said, isEmpty);
+
+      // 3.5 s: the intro has closed (3 s and the 300 ms fade).
+      await pass(tester, ms * 600);
+      expect(intro, findsNothing);
+      expect(banner, findsOneWidget);
+      expect(said, isEmpty, reason: 'not in the moment the intro closes');
+      await pass(tester, ms * 700);
+      expect(said, isEmpty, reason: 'less than a second after the close');
+      await pass(tester, ms * 300);
+      expect(said, [bothSentences]);
+      // The platform call is the notice: no live region next to it.
+      expect(spoken, findsNothing);
+
+      // REPLAY: the intro runs again, the notice is not said again.
+      containerOf(tester).read(shellStateProvider).replayIntro();
+      await pass(tester, ms * 500);
+      expect(intro, findsOneWidget);
+      await pass(tester, const Duration(seconds: 6));
+      expect(intro, findsNothing);
+      expect(said, [bothSentences]);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+      await unpumpApp(tester);
+    });
+
+    testWidgets('where the platform takes no announcement: the answer '
+        'neither starts the intro again nor mounts the live region under '
+        'it; the region comes a second after the intro has closed and is '
+        'the same node under REPLAY', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      withIntro();
+      final handle = tester.ensureSemantics();
+      final said = recordAnnouncements(tester);
+      // The server answers one second into the intro.
+      await pumpApp(
+        tester,
+        client: backend(on: () => true, delay: const Duration(seconds: 1)),
+      );
+      await pass(tester, ms * 500);
+      final running = tester.state(intro);
+      expect(containerOf(tester).read(maintenanceProvider).on, isFalse);
+      await pass(tester, ms * 1000);
+      expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+      expect(tester.state(intro), same(running));
+      expect(spoken, findsNothing);
+      await pass(tester, ms * 1400);
+      expect(tester.state(intro), same(running));
+
+      // 3.5 s after the start — not after the answer — the intro is closed.
+      await pass(tester, ms * 600);
+      expect(intro, findsNothing);
+      expect(spoken, findsNothing, reason: 'not in the frame the intro closes');
+      await pass(tester, ms * 700);
+      expect(spoken, findsNothing);
+      await pass(tester, ms * 300);
+      expect(spoken, findsOneWidget);
+      final node = tester.getSemantics(spoken);
+      expect(node.flagsCollection.isLiveRegion, isTrue);
+      expect(node.label, bothSentences);
+      final element = tester.element(spoken);
+
+      // REPLAY: the region is not taken away and put back (it would be
+      // spoken again), under the intro and after it.
+      containerOf(tester).read(shellStateProvider).replayIntro();
+      await pass(tester, ms * 500);
+      expect(intro, findsOneWidget);
+      expect(tester.element(spoken), same(element));
+      expect(tester.getSemantics(spoken).id, node.id);
+      await pass(tester, const Duration(seconds: 6));
+      expect(intro, findsNothing);
+      expect(tester.element(spoken), same(element));
+      expect(tester.getSemantics(spoken).id, node.id);
+      expect(said, isEmpty);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+      await unpumpApp(tester);
+    });
+
+    for (final announce in [true, false]) {
+      final platform = announce
+          ? 'a platform that takes announcements'
+          : 'a platform that takes none';
+
+      /// Whether the notice has been given, the way of this platform.
+      void expectNotice(List<String> said, {required bool given}) {
+        if (announce) {
+          expect(said, given ? [bothSentences] : isEmpty);
+          expect(spoken, findsNothing);
+        } else {
+          expect(said, isEmpty);
+          expect(spoken, given ? findsOneWidget : findsNothing);
+        }
+      }
+
+      testWidgets('$platform: a maintenance that ends while the intro is up '
+          'is not announced; one that starts later is, at once', (
+        tester,
+      ) async {
+        if (!announce) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures();
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        withIntro();
+        final said = recordAnnouncements(tester);
+        var on = true;
+        await pumpApp(tester, client: backend(on: () => on));
+        await pass(tester, ms * 500);
+        expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+
+        // Over before the intro is.
+        on = false;
+        resume(tester);
+        await pass(tester, ms * 500);
+        expect(intro, findsOneWidget);
+        expect(containerOf(tester).read(maintenanceProvider).on, isFalse);
+        await pass(tester, const Duration(seconds: 5));
+        expect(intro, findsNothing);
+        expectNotice(said, given: false);
+
+        // No intro on stage now: a maintenance that starts is said at once.
+        on = true;
+        resume(tester);
+        await pass(tester, ms * 100);
+        expect(banner, findsOneWidget);
+        expectNotice(said, given: true);
+        await pass(tester, const Duration(seconds: 2));
+        expectNotice(said, given: true);
+        expect(tester.takeException(), isNull);
+        await unpumpApp(tester);
+      });
+
+      testWidgets('$platform: a maintenance that ends in the second after '
+          'the intro closed is not announced', (tester) async {
+        if (!announce) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures();
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        withIntro();
+        final said = recordAnnouncements(tester);
+        var on = true;
+        await pumpApp(tester, client: backend(on: () => on));
+        await pass(tester, ms * 3500);
+        expect(intro, findsNothing);
+        expect(banner, findsOneWidget);
+        on = false;
+        resume(tester);
+        await pass(tester, const Duration(seconds: 3));
+        expect(banner, findsNothing);
+        expectNotice(said, given: false);
+        expect(tester.takeException(), isNull);
+        await unpumpApp(tester);
+      });
+    }
+
+    // REPLAY while the live region is mounted: the region goes when the
+    // maintenance ends, and the layer in front of it — the intro — must stay
+    // the widget it was (it started again from its first frame).
+    testWidgets('the live region going or coming under a replayed intro '
+        'leaves the intro running; a maintenance that starts under it waits '
+        'for its end', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      var on = true;
+      await pumpApp(tester, client: backend(on: () => on));
+      await tester.pumpAndSettle();
+      // No intro at this start: the region is there at once.
+      expect(spoken, findsOneWidget);
+
+      containerOf(tester).read(shellStateProvider).replayIntro();
+      await pass(tester, ms * 500);
+      final running = tester.state(intro);
+      expect(spoken, findsOneWidget);
+
+      on = false;
+      resume(tester);
+      await pass(tester, ms * 300);
+      expect(spoken, findsNothing);
+      expect(tester.state(intro), same(running));
+
+      on = true;
+      resume(tester);
+      await pass(tester, ms * 300);
+      expect(containerOf(tester).read(maintenanceProvider).on, isTrue);
+      expect(spoken, findsNothing, reason: 'held while the intro is up');
+      expect(tester.state(intro), same(running));
+
+      // 3.6 s after REPLAY the intro is closed; the region a second later.
+      await pass(tester, ms * 2500);
+      expect(intro, findsNothing);
+      expect(spoken, findsNothing);
+      await pass(tester, ms * 1200);
+      expect(spoken, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unpumpApp(tester);
+    });
+
+    test('the notice waits one second after the intro, as Flutter\'s Form '
+        'does before its own announcement', () {
+      expect(maintenanceNoticeDelay, const Duration(seconds: 1));
+    });
   });
 }
 

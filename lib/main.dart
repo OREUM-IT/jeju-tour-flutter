@@ -25,9 +25,18 @@ Future<void> main() async {
   // site's own query addresses (/?theme, /?rules=eco …) are mapped by the
   // router. A start address that opens a screen skips the intro + welcome.
   var initialLocation = AppPaths.home;
+  var overridePlatformStart = false;
   if (kIsWeb) {
     usePathUrlStrategy();
     ShellState.deepStart = isDeepStart(Uri.base);
+    // The router starts at the browser address, except an app path whose
+    // query it could not read (/theme?quiz=%FF): that one starts readable.
+    final start = webStart(
+      Uri.base,
+      baseHref: BrowserPlatformLocation().getBaseHref(),
+    );
+    initialLocation = start.location;
+    overridePlatformStart = start.overridePlatformDefault;
   } else {
     final link = await _initialSiteLink();
     if (link != null) {
@@ -55,6 +64,7 @@ Future<void> main() async {
     overrides: [
       sharedPreferencesProvider.overrideWithValue(preferences),
       initialLocationProvider.overrideWithValue(initialLocation),
+      overridePlatformStartProvider.overrideWithValue(overridePlatformStart),
     ],
   );
   // Bearer hook + account-change bus.

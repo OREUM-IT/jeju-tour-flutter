@@ -27,11 +27,20 @@ import 'shell.dart';
 import 'shell_state.dart';
 
 /// Where the router starts on native (a universal link from main()); the
-/// web build starts at the browser address.
+/// web build starts at the browser address, unless
+/// [overridePlatformStartProvider] says otherwise.
 final initialLocationProvider = Provider<String>((ref) => AppPaths.home);
 
+/// The web build starts at [initialLocationProvider] instead of the browser
+/// address — set by main() for the one kind of address the router cannot
+/// start from (lib/app/locations.dart webStart).
+final overridePlatformStartProvider = Provider<bool>((ref) => false);
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = buildRouter(ref.read(initialLocationProvider));
+  final router = buildRouter(
+    ref.read(initialLocationProvider),
+    overridePlatformDefault: ref.read(overridePlatformStartProvider),
+  );
   ref.onDispose(router.dispose);
   return router;
 });
@@ -48,8 +57,15 @@ Widget _shell<T>(
       build(ref.watch(shellStateProvider.select(pick))),
 );
 
-GoRouter buildRouter(String initialLocation) => GoRouter(
+/// [overridePlatformDefault]: start at [initialLocation] even when the
+/// platform names another start address (the browser's, on the web build);
+/// see [overridePlatformStartProvider].
+GoRouter buildRouter(
+  String initialLocation, {
+  bool overridePlatformDefault = false,
+}) => GoRouter(
   initialLocation: initialLocation,
+  overridePlatformDefaultLocation: overridePlatformDefault,
   // Web addresses (/?theme, /?community=<id>, /?rules=eco …) and unknown
   // paths map to app paths; app paths pass through.
   redirect: (context, state) => webLocation(state.uri),

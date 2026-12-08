@@ -285,6 +285,54 @@ String? webLocation(Uri uri) {
   return AppPaths.home;
 }
 
+/// Where the router starts on the Flutter web build, and whether that takes
+/// the place of the browser's own address.
+///
+/// The router starts from the address the browser is at (go_router's platform
+/// default) and its redirect maps it with [webLocation]; that is kept for
+/// every start but one kind. An app path whose query cannot be read
+/// (`/theme?quiz=%FF`, a cut-off link) is answered by the redirect with the
+/// readable form on the same path, and go_router, comparing the two, reads
+/// the query of the address it started from (information_provider.dart
+/// `_valueHasChanged`) and throws — after the first frame and at every later
+/// go() to that path. For such a start the router is given the readable
+/// location instead (`GoRouter.overridePlatformDefaultLocation`), fragment
+/// included; its first report then puts that form in the address bar.
+///
+/// [address] is the page's address (`Uri.base`) and [baseHref] the
+/// document's base (`<base href>`: where the build is served). The engine
+/// takes the base's path off the address before the router sees it
+/// (PathUrlStrategy.getPath), so the same is done here: under `/web/` the
+/// address `/web/theme?quiz=%FF` is the app path `/theme`.
+({String location, bool overridePlatformDefault}) webStart(
+  Uri address, {
+  String? baseHref,
+}) {
+  const platformDefault = (
+    location: AppPaths.home,
+    overridePlatformDefault: false,
+  );
+  var path = address.path;
+  var base = baseHref == null ? '' : (Uri.tryParse(baseHref)?.path ?? '');
+  if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+  if (base.isNotEmpty && path.startsWith(base)) {
+    path = path.substring(base.length);
+  }
+  if (!path.startsWith('/')) path = '/$path';
+  if (path == '/' || isSharePath(path) || !AppPaths.isAppPath(path)) {
+    return platformDefault;
+  }
+  final start = Uri(
+    path: path,
+    query: address.hasQuery ? address.query : null,
+    fragment: address.hasFragment ? address.fragment : null,
+  );
+  if (_queryReadable(start)) return platformDefault;
+  final location = webLocation(start);
+  if (location == null) return platformDefault;
+  return (location: location, overridePlatformDefault: true);
+}
+
 /// The web address of the screen at a location: the inverse of
 /// [webLocation] where the web has one, else the site root. The link the web
 /// hands out for sharing is this query under [sharePath] (share-link.ts

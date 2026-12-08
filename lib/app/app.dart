@@ -73,6 +73,13 @@ final serverWarmUpProvider = Provider<ServerWarmUp>(
   ),
 );
 
+/// How long after the intro has closed the 점검 notice is given to the screen
+/// reader. Closing the intro changes the route the screen reader is on (and
+/// the welcome modal may open in the same frame), which stops what it is
+/// saying; Flutter's own Form waits this long before its iOS announcement
+/// "so that the announcement won't be interrupted" (widgets/form.dart).
+const maintenanceNoticeDelay = Duration(seconds: 1);
+
 /// Intro over everything, then the daily welcome modal; the guide slides on
 /// request; universal links and the password-recovery jump. Start-up also
 /// asks whether the service is in maintenance (and says so once to a screen
@@ -97,6 +104,16 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   StreamSubscription<Uri>? _links;
   bool _guideShowing = false;
   bool _recovery = false;
+
+  /// The notice of the maintenance that is on now has been given to the
+  /// screen reader. One way for as long as that maintenance lasts — REPLAY
+  /// neither says it again nor takes the live region away — and back to
+  /// false only when maintenance turns off.
+  bool _noticeGiven = false;
+
+  /// Runs for [maintenanceNoticeDelay] after the intro has closed while a
+  /// notice is waiting.
+  Timer? _noticeTimer;
 
   BuildContext? get _navContext =>
       widget.router.routerDelegate.navigatorKey.currentContext;
@@ -125,6 +142,7 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   void dispose() {
     _shell.removeListener(_onShell);
     _links?.cancel();
+    _noticeTimer?.cancel();
     super.dispose();
   }
 
@@ -139,11 +157,44 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
   /// answer turns maintenance on. Said from here because this layer lives as
   /// long as the app; the strip is rebuilt with every page (lib/app/shell.dart).
   ///
+  /// With no intro on stage (a deep start, or maintenance that starts later)
+  /// that is at once. While the intro is up the notice waits: at a cold start
+  /// the answer arrives a moment into the 3 s intro, and what is said then is
+  /// cut off when the intro closes. [_onShell] gives it
+  /// [maintenanceNoticeDelay] after the intro has closed; a maintenance that
+  /// ends before that takes its notice with it.
+  void _onMaintenance(bool? before, bool on) {
+    if (!mounted) return;
+    if (!on) {
+      _noticeTimer?.cancel();
+      _noticeTimer = null;
+      _noticeGiven = false;
+      return;
+    }
+    if (before == true || _shell.introOpen) return;
+    _giveNotice();
+  }
+
+  /// A notice is waiting and the intro is closed: gives it after
+  /// [maintenanceNoticeDelay]. An intro that is up again by then (REPLAY)
+  /// makes it wait for the next close.
+  void _maybeNotice() {
+    if (_noticeGiven || _noticeTimer != null || _shell.introOpen) return;
+    if (!ref.read(maintenanceProvider).on) return;
+    _noticeTimer = Timer(maintenanceNoticeDelay, () {
+      _noticeTimer = null;
+      if (!mounted || _noticeGiven || _shell.introOpen) return;
+      if (!ref.read(maintenanceProvider).on) return;
+      _giveNotice();
+    });
+  }
+
   /// SemanticsService: not every platform takes announcements — Android has
   /// deprecated them — so [MediaQuery.supportsAnnounceOf] is asked first.
-  /// Where it says no, the live region in [build] speaks instead.
-  void _onMaintenance(bool? before, bool on) {
-    if (!on || before == true || !mounted) return;
+  /// Where it says no, the live region in [build] speaks instead: it is
+  /// mounted from now on.
+  void _giveNotice() {
+    setState(() => _noticeGiven = true);
     if (!MediaQuery.supportsAnnounceOf(context)) return;
     unawaited(
       SemanticsService.sendAnnouncement(
@@ -158,6 +209,7 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
     if (!mounted) return;
     _maybeWelcome();
     _maybeGuide();
+    _maybeNotice();
   }
 
   void _maybeWelcome() {
@@ -213,11 +265,16 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
     // own (a Navigator takes the policy of the group around it).
     final order =
         FocusTraversalGroup.maybeOf(context) ?? ReadingOrderTraversalPolicy();
+    // Each layer has a key: a layer that comes or goes (the live region
+    // when maintenance starts or ends, the intro) must not make the framework
+    // take another layer for it — the intro behind a new live region would be
+    // built anew and start again from its first frame.
     return FocusTraversalGroup(
       policy: WidgetOrderTraversalPolicy(),
       child: Stack(
         children: [
           Positioned.fill(
+            key: const ValueKey('startup-app'),
             child: FocusTraversalGroup(
               policy: order,
               child: ExcludeSemantics(
@@ -226,8 +283,11 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
               ),
             ),
           ),
-          if (maintenance && !MediaQuery.supportsAnnounceOf(context))
+          if (maintenance &&
+              _noticeGiven &&
+              !MediaQuery.supportsAnnounceOf(context))
             const Positioned(
+              key: ValueKey('startup-maintenance-spoken'),
               left: 0,
               top: 0,
               width: 1,
@@ -236,6 +296,7 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
             ),
           if (introOpen)
             Positioned.fill(
+              key: const ValueKey('startup-intro'),
               child: FocusTraversalGroup(
                 policy: order,
                 child: IntroSplash(onDone: _shell.closeIntro),
@@ -250,8 +311,9 @@ class _StartupLayerState extends ConsumerState<StartupLayer> {
 /// Where the platform takes no announcement (Android): the two sentences of
 /// the 점검 안내 띠 as a live region, which the screen reader speaks when it
 /// appears — once, because this node stays while maintenance is on, whatever
-/// page is open. Nothing to see and nothing to move to: the readable text is
-/// the strip on the page (the pattern of Flutter's own CalendarDatePicker).
+/// page is open and also under a replayed intro. Nothing to see and nothing
+/// to move to: the readable text is the strip on the page (the pattern of
+/// Flutter's own CalendarDatePicker).
 class _MaintenanceSpoken extends StatelessWidget {
   const _MaintenanceSpoken();
 

@@ -48,12 +48,15 @@ class _Bytes implements Random {
   double nextDouble() => throw UnimplementedError();
 }
 
-/// Counts what the jar does to the storage; [failRead] / [failWrite] make
-/// the next calls throw, as a locked Keychain does.
+/// Counts what the jar does to the storage. [failRead] / [failWrite] make
+/// every call throw while they are set, as a locked Keychain does;
+/// [failNextReads] makes only that many reads throw (a Keychain that is not
+/// ready for a moment).
 class _Storage implements SecretStorage {
   _Storage([Map<String, String>? values]) : values = values ?? {};
   final Map<String, String> values;
   var failRead = false, failWrite = false;
+  var failNextReads = 0;
   var reads = 0, writes = 0, deletes = 0;
 
   /// When set, a read answers only once it completes.
@@ -64,6 +67,10 @@ class _Storage implements SecretStorage {
     reads++;
     await gate?.future;
     if (failRead) throw StateError('could not read');
+    if (failNextReads > 0) {
+      failNextReads--;
+      throw StateError('could not read');
+    }
     return values[key];
   }
 
@@ -81,6 +88,22 @@ class _Storage implements SecretStorage {
     values.remove(key);
   }
 }
+
+/// Stands in for the wait between two tries of the first read: it records
+/// what was asked for and ends at once, so no test waits in real time.
+class _Pauses {
+  final asked = <Duration>[];
+  Future<void> call(Duration wait) async => asked.add(wait);
+}
+
+/// The time the later reads are spaced by, moved by the test.
+class _Clock {
+  var now = DateTime.utc(2026, 12, 8, 9);
+  DateTime call() => now;
+  void pass(Duration time) => now = now.add(time);
+}
+
+const pause200 = Duration(milliseconds: 200);
 
 /// The shape of SecureSecretStorage: `read` turns an error into null (other
 /// code relies on that), `readOrThrow` lets the jar see it.
@@ -194,21 +217,139 @@ void main() {
     expect(tampered.values, {ownerKey: made});
   });
 
-  group('a storage read that fails does not cost the device its identity', () {
-    for (final (kind, make) in <(String, _Storage Function())>[
-      ('a storage that tells an error from an empty one', _CheckedStorage.new),
-      ('a storage whose read throws', _Storage.new),
-    ]) {
+  test('the read is tried three times, 200 ms apart, and later reads are at '
+      'least 30 s apart', () {
+    expect(GuestTokenCookieJar.readTries, 3);
+    expect(GuestTokenCookieJar.readPause, pause200);
+    expect(GuestTokenCookieJar.rereadEvery, const Duration(seconds: 30));
+  });
+
+  final kinds = <(String, _Storage Function())>[
+    ('a storage that tells an error from an empty one', _CheckedStorage.new),
+    ('a storage whose read throws', _Storage.new),
+  ];
+
+  group('a storage read that fails for a moment is tried again before the '
+      'jar gives anything out', () {
+    for (final (kind, make) in kinds) {
+      for (final failures in [1, 2]) {
+        test('record-owner jar, $kind: $failures failed read(s), then the '
+            'stored token is the one of this run — no write, no '
+            'delete', () async {
+          final storage = make()
+            ..values[ownerKey] = tokenA
+            ..failNextReads = failures;
+          final pauses = _Pauses();
+          final jar = RecordOwnerCookieJar(
+            storage: storage,
+            pause: pauses.call,
+          );
+          expect(await jar.token(), tokenA);
+          expect(await jar.cookieHeader(), 'oreum_record_owner_v1=$tokenA');
+          expect(storage.reads, failures + 1);
+          expect(pauses.asked, List.filled(failures, pause200));
+          expect(storage.writes, 0);
+          expect(storage.deletes, 0);
+          expect(storage.values, {ownerKey: tokenA});
+        });
+      }
+
+      test('community jar, $kind: one failed read, then the stored token is '
+          'sent', () async {
+        final storage = make()
+          ..values[communityKey] = tokenA
+          ..failNextReads = 1;
+        final pauses = _Pauses();
+        final jar = CommunityCookieJar(storage: storage, pause: pauses.call);
+        expect(await jar.cookieHeader(), 'oreum_community_guest_v1=$tokenA');
+        expect(storage.reads, 2);
+        expect(pauses.asked, [pause200]);
+        expect(storage.writes, 0);
+        expect(storage.deletes, 0);
+        // The storage was read: what the server sends now is stored as usual.
+        await jar.absorb(communityCookie(tokenB));
+        expect(storage.values, {communityKey: tokenB});
+      });
+
+      test('record-owner jar, $kind: nothing stored and one failed read — '
+          'the token made is written, and the next start reads it', () async {
+        final storage = make()..failNextReads = 1;
+        final pauses = _Pauses();
+        final jar = RecordOwnerCookieJar(storage: storage, pause: pauses.call);
+        final made = await jar.token();
+        expect(made, matches(tokenRule));
+        expect(storage.reads, 2);
+        expect(pauses.asked, [pause200]);
+        expect(storage.writes, 1);
+        expect(storage.values, {ownerKey: made});
+
+        final next = RecordOwnerCookieJar(storage: storage, pause: pauses.call);
+        expect(await next.token(), made);
+        expect(storage.writes, 1);
+        expect(pauses.asked, [pause200]);
+      });
+    }
+
+    test('a read that succeeds at once is one read and no pause', () async {
+      final storage = _CheckedStorage({ownerKey: tokenA});
+      final pauses = _Pauses();
+      final jar = RecordOwnerCookieJar(storage: storage, pause: pauses.call);
+      expect(await jar.token(), tokenA);
+      expect(await jar.token(), tokenA);
+      expect(storage.reads, 1);
+      expect(pauses.asked, isEmpty);
+    });
+
+    test('callers that ask together share the one load and its tries; an '
+        'answer absorbed meanwhile waits for it too', () async {
+      final storage = _CheckedStorage({ownerKey: tokenA})
+        ..gate = Completer<void>()
+        ..failNextReads = 2;
+      final pauses = _Pauses();
+      final jar = RecordOwnerCookieJar(storage: storage, pause: pauses.call);
+      final asked = [jar.token(), jar.cookieHeader(), jar.token()];
+      final taken = jar.absorb(ownerCookie(tokenB), sent: null);
+      await pumpEventQueue();
+      expect(storage.reads, 1);
+      storage.gate!.complete();
+      expect(await Future.wait(asked), [
+        tokenA,
+        'oreum_record_owner_v1=$tokenA',
+        tokenA,
+      ]);
+      await taken;
+      expect(storage.reads, 3);
+      expect(pauses.asked, [pause200, pause200]);
+      // The server's token answered a request that did not carry the stored
+      // one: it is dropped.
+      expect(await jar.token(), tokenA);
+      expect(storage.writes, 0);
+      expect(storage.deletes, 0);
+    });
+  });
+
+  group('a storage read that fails every time does not cost the device its '
+      'identity', () {
+    for (final (kind, make) in kinds) {
       test('record-owner jar, $kind: one token in memory for this run; the '
           'stored one is neither overwritten nor deleted', () async {
         final storage = make()
           ..values[ownerKey] = tokenA
           ..failRead = true;
-        final jar = RecordOwnerCookieJar(storage: storage);
+        final pauses = _Pauses();
+        final clock = _Clock();
+        final jar = RecordOwnerCookieJar(
+          storage: storage,
+          pause: pauses.call,
+          clock: clock.call,
+        );
         final run = await jar.token();
         expect(run, matches(tokenRule));
         expect(run, isNot(tokenA));
-        // The storage works again at once: this run still keeps its token
+        // Three tries, two pauses, and only then a token of its own.
+        expect(storage.reads, 3);
+        expect(pauses.asked, [pause200, pause200]);
+        // The storage works again right after: this run still keeps its token
         // (a second identity in the middle of a run would orphan what was
         // written with the first).
         storage.failRead = false;
@@ -221,10 +362,11 @@ void main() {
         final again = await jar.token();
         expect(again, matches(tokenRule));
         expect(again, isNot(tokenB));
+        await pumpEventQueue();
         expect(storage.values, {ownerKey: tokenA});
         expect(storage.writes, 0);
         expect(storage.deletes, 0);
-        expect(storage.reads, 1);
+        expect(storage.reads, 3);
 
         // The next start reads the identity the device always had.
         final next = RecordOwnerCookieJar(storage: storage);
@@ -236,9 +378,17 @@ void main() {
         final storage = make()
           ..values[communityKey] = tokenA
           ..failRead = true;
-        final jar = CommunityCookieJar(storage: storage);
+        final pauses = _Pauses();
+        final clock = _Clock();
+        final jar = CommunityCookieJar(
+          storage: storage,
+          pause: pauses.call,
+          clock: clock.call,
+        );
         // Nothing to send: the server issues a token in its answer.
         expect(await jar.token(), isNull);
+        expect(storage.reads, 3);
+        expect(pauses.asked, [pause200, pause200]);
         storage.failRead = false;
         await jar.absorb(communityCookie(tokenB));
         expect(await jar.cookieHeader(), 'oreum_community_guest_v1=$tokenB');
@@ -246,9 +396,11 @@ void main() {
           'oreum_community_guest_v1=; Max-Age=0; Path=/api/community',
         );
         expect(await jar.token(), isNull);
+        await pumpEventQueue();
         expect(storage.values, {communityKey: tokenA});
         expect(storage.writes, 0);
         expect(storage.deletes, 0);
+        expect(storage.reads, 3);
 
         final next = CommunityCookieJar(storage: storage);
         expect(await next.cookieHeader(), 'oreum_community_guest_v1=$tokenA');
@@ -260,8 +412,12 @@ void main() {
       final storage = _CheckedStorage({ownerKey: tokenA, communityKey: tokenA})
         ..gate = Completer<void>()
         ..failRead = true;
-      final owner = RecordOwnerCookieJar(storage: storage);
-      final community = CommunityCookieJar(storage: storage);
+      final pauses = _Pauses();
+      final owner = RecordOwnerCookieJar(storage: storage, pause: pauses.call);
+      final community = CommunityCookieJar(
+        storage: storage,
+        pause: pauses.call,
+      );
       final taken = Future.wait([
         owner.absorb(ownerCookie(tokenB)),
         community.absorb(communityCookie(tokenB)),
@@ -299,16 +455,249 @@ void main() {
       expect(await storage.read(ownerKey), isNull);
       calls.clear();
 
-      final owner = RecordOwnerCookieJar();
+      final pauses = _Pauses();
+      final owner = RecordOwnerCookieJar(pause: pauses.call);
       final run = await owner.token();
       expect(run, matches(tokenRule));
       expect(await owner.token(), run);
-      final community = CommunityCookieJar();
+      final community = CommunityCookieJar(pause: pauses.call);
       await community.absorb(communityCookie(tokenB));
       expect(await community.token(), tokenB);
       await community.clear();
-      // One read per jar; no write, no delete.
-      expect(calls, ['read', 'read']);
+      // Three tries per jar; no write, no delete.
+      expect(calls, List.filled(6, 'read'));
+      expect(pauses.asked, List.filled(4, pause200));
+    });
+  });
+
+  group('while the jar works in memory the storage is asked again later, '
+      'in the background', () {
+    /// A jar whose three first reads failed, with the token of this run.
+    Future<(RecordOwnerCookieJar, String)> memoryOnly(
+      _Storage storage,
+      _Clock clock,
+    ) async {
+      storage.failRead = true;
+      final jar = RecordOwnerCookieJar(
+        storage: storage,
+        pause: _Pauses().call,
+        clock: clock.call,
+      );
+      final run = await jar.token();
+      expect(storage.reads, 3);
+      storage.failRead = false;
+      return (jar, run);
+    }
+
+    for (final (kind, make) in kinds) {
+      test('$kind, nothing stored: the token of this run is written 30 s '
+          'later, no request waits for it, and the next start is the same '
+          'author', () async {
+        final storage = make();
+        final clock = _Clock();
+        final (jar, run) = await memoryOnly(storage, clock);
+
+        // Not before 30 s have passed.
+        clock.pass(const Duration(seconds: 29));
+        expect(await jar.token(), run);
+        await pumpEventQueue();
+        expect(storage.reads, 3);
+        expect(storage.values, isEmpty);
+
+        // The caller has its token while the read is still running.
+        clock.pass(const Duration(seconds: 1));
+        storage.gate = Completer<void>();
+        expect(await jar.token(), run);
+        expect(await jar.cookieHeader(), 'oreum_record_owner_v1=$run');
+        await pumpEventQueue();
+        expect(storage.reads, 4);
+        expect(storage.writes, 0);
+        storage.gate!.complete();
+        await pumpEventQueue();
+        expect(storage.values, {ownerKey: run});
+        expect(storage.writes, 1);
+        expect(storage.deletes, 0);
+
+        // The jar writes as usual again and does not ask a third time.
+        clock.pass(const Duration(minutes: 5));
+        expect(await jar.token(), run);
+        await pumpEventQueue();
+        expect(storage.reads, 4);
+        expect(storage.writes, 1);
+        final next = RecordOwnerCookieJar(storage: storage);
+        expect(await next.token(), run);
+        await jar.absorb(ownerCookie(tokenB), sent: run);
+        expect(storage.values, {ownerKey: tokenB});
+      });
+
+      test('$kind, a token is stored: this run keeps its own to the end, '
+          'nothing is written, and the storage is not asked again', () async {
+        final storage = make()..values[ownerKey] = tokenA;
+        final clock = _Clock();
+        final (jar, run) = await memoryOnly(storage, clock);
+        expect(run, isNot(tokenA));
+
+        clock.pass(const Duration(seconds: 30));
+        expect(await jar.token(), run);
+        await pumpEventQueue();
+        expect(storage.reads, 4);
+        expect(await jar.token(), run);
+
+        clock.pass(const Duration(minutes: 10));
+        expect(await jar.token(), run);
+        await pumpEventQueue();
+        expect(storage.reads, 4);
+        // Still in memory only: a server token and a clear leave the stored
+        // identity alone.
+        await jar.absorb(ownerCookie(tokenB), sent: run);
+        expect(await jar.token(), tokenB);
+        await jar.clear();
+        expect(storage.values, {ownerKey: tokenA});
+        expect(storage.writes, 0);
+        expect(storage.deletes, 0);
+
+        final next = RecordOwnerCookieJar(storage: storage);
+        expect(await next.token(), tokenA);
+      });
+    }
+
+    test('a later read that fails too is tried again 30 s after it, one '
+        'read at a time', () async {
+      final storage = _CheckedStorage();
+      final clock = _Clock();
+      final (jar, run) = await memoryOnly(storage, clock);
+
+      storage
+        ..failRead = true
+        ..gate = Completer<void>();
+      clock.pass(const Duration(seconds: 30));
+      expect(await jar.token(), run);
+      // While that read is running no second one is started.
+      clock.pass(const Duration(seconds: 45));
+      expect(await jar.token(), run);
+      await pumpEventQueue();
+      expect(storage.reads, 4);
+      storage.gate!.complete();
+      storage.gate = null;
+      await pumpEventQueue();
+      // It failed, 45 s after it was started: the next call asks again.
+      expect(await jar.token(), run);
+      await pumpEventQueue();
+      expect(storage.reads, 5);
+      expect(storage.writes, 0);
+
+      // The storage works again, but 10 s after a read it is not asked.
+      storage.failRead = false;
+      clock.pass(const Duration(seconds: 10));
+      expect(await jar.token(), run);
+      await pumpEventQueue();
+      expect(storage.reads, 5);
+
+      clock.pass(const Duration(seconds: 20));
+      expect(await jar.token(), run);
+      await pumpEventQueue();
+      expect(storage.reads, 6);
+      expect(storage.values, {ownerKey: run});
+      expect(storage.writes, 1);
+    });
+
+    test('a token taken while the later read is running is the one '
+        'written', () async {
+      final storage = _CheckedStorage();
+      final clock = _Clock();
+      final (jar, run) = await memoryOnly(storage, clock);
+
+      clock.pass(const Duration(seconds: 30));
+      storage.gate = Completer<void>();
+      expect(await jar.token(), run);
+      await jar.absorb(ownerCookie(tokenB), sent: run);
+      expect(storage.writes, 0);
+      storage.gate!.complete();
+      await pumpEventQueue();
+      expect(await jar.token(), tokenB);
+      expect(storage.values, {ownerKey: tokenB});
+      expect(storage.writes, 1);
+    });
+
+    test('a later write that fails leaves the token in memory for this '
+        'run', () async {
+      final storage = _CheckedStorage();
+      final clock = _Clock();
+      final (jar, run) = await memoryOnly(storage, clock);
+
+      storage.failWrite = true;
+      clock.pass(const Duration(seconds: 30));
+      expect(await jar.token(), run);
+      await pumpEventQueue();
+      expect(storage.writes, 1);
+      expect(storage.values, isEmpty);
+      expect(await jar.token(), run);
+    });
+
+    test('a stored value that is not a token counts as none: it is replaced '
+        'by the token of this run', () async {
+      final storage = _CheckedStorage({ownerKey: 'not-a-token'});
+      final clock = _Clock();
+      final (jar, run) = await memoryOnly(storage, clock);
+
+      clock.pass(const Duration(seconds: 30));
+      expect(await jar.token(), run);
+      await pumpEventQueue();
+      expect(storage.values, {ownerKey: run});
+    });
+
+    test('community jar: a token the server sent meanwhile is written when '
+        'none is stored; with none held the jar just stores again; a stored '
+        'token is left alone', () async {
+      Future<CommunityCookieJar> failed(_Storage storage, _Clock clock) async {
+        storage.failRead = true;
+        final jar = CommunityCookieJar(
+          storage: storage,
+          pause: _Pauses().call,
+          clock: clock.call,
+        );
+        expect(await jar.token(), isNull);
+        storage.failRead = false;
+        return jar;
+      }
+
+      // Holds the server's token, nothing stored.
+      var storage = _CheckedStorage();
+      var clock = _Clock();
+      var jar = await failed(storage, clock);
+      await jar.absorb(communityCookie(tokenB));
+      expect(storage.values, isEmpty);
+      clock.pass(const Duration(seconds: 30));
+      expect(await jar.token(), tokenB);
+      await pumpEventQueue();
+      expect(storage.values, {communityKey: tokenB});
+
+      // Holds none, nothing stored: the next token from the server is
+      // stored.
+      storage = _CheckedStorage();
+      clock = _Clock();
+      jar = await failed(storage, clock);
+      clock.pass(const Duration(seconds: 30));
+      expect(await jar.token(), isNull);
+      await pumpEventQueue();
+      expect(storage.reads, 4);
+      expect(storage.writes, 0);
+      await jar.absorb(communityCookie(tokenB));
+      expect(storage.values, {communityKey: tokenB});
+
+      // A token is stored: this run does not take it over and does not
+      // replace it.
+      storage = _CheckedStorage({communityKey: tokenA});
+      clock = _Clock();
+      jar = await failed(storage, clock);
+      clock.pass(const Duration(seconds: 30));
+      expect(await jar.token(), isNull);
+      await pumpEventQueue();
+      expect(await jar.token(), isNull);
+      await jar.absorb(communityCookie(tokenB));
+      expect(await jar.token(), tokenB);
+      expect(storage.values, {communityKey: tokenA});
+      expect(storage.writes, 0);
     });
   });
 
