@@ -276,7 +276,13 @@ void main() {
         'lineLogin': true,
         'lineProviders': ['custom:line', 'custom:line-tw'],
       });
-      final on = providerAvailability({
+      // Both sources have answered (SocialAuth.tsx on()).
+      Map<SocialProvider, bool> answered(Object? settings, AppConfig? config) =>
+          const SocialSwitches()
+              .withSettings(settings)
+              .withConfig(config)
+              .enabled;
+      final on = answered({
         'external': {'google': true, 'kakao': false, 'custom:line-th': true},
       }, cfg);
       expect(on[SocialProvider.google], isTrue);
@@ -285,13 +291,10 @@ void main() {
       expect(on[SocialProvider.line], isTrue);
       expect(on[SocialProvider.lineTw], isTrue);
       expect(on[SocialProvider.lineTh], isTrue);
-      final legacy = providerAvailability(
-        {},
-        AppConfig.fromJson({'lineLogin': true}),
-      );
+      final legacy = answered({}, AppConfig.fromJson({'lineLogin': true}));
       expect(legacy[SocialProvider.line], isTrue);
       expect(legacy[SocialProvider.lineTw], isFalse);
-      expect(providerAvailability(null, null).values.every((v) => !v), isTrue);
+      expect(answered(null, null).values.every((v) => !v), isTrue);
       expect(LineRegion.ordered(on, 'zh-TW').map((r) => r.id), [
         'tw',
         'jp',
@@ -382,11 +385,11 @@ void main() {
         final backend = FakeBackend()..user = null;
         final opened = <Uri>[];
         final s = service(backend, opened: opened);
-        await s.start(SocialProvider.google);
-        expect(opened, isEmpty, reason: 'providers not loaded yet');
+        await s.start(SocialProvider.naver);
+        expect(opened, isEmpty, reason: 'naver needs an answer that it is on');
         await s.loadProviders();
-        expect(s.providers?[SocialProvider.google], isTrue);
-        expect(s.providers?[SocialProvider.naver], isFalse);
+        expect(s.providers[SocialProvider.google], isTrue);
+        expect(s.providers[SocialProvider.naver], isFalse);
         await s.start(SocialProvider.naver);
         expect(opened, isEmpty, reason: 'naver is off');
         await s.start(SocialProvider.google);
@@ -437,7 +440,9 @@ void main() {
       );
       await s.loadProviders();
       expect(s.settingsError, isTrue);
-      expect(s.providers, isNull);
+      // 답을 받지 못하면 Google · 카카오를 끈다 (no config source here either).
+      expect(s.providers.values.every((v) => !v), isTrue);
+      expect(s.switches.external, isNull);
     });
 
     test(

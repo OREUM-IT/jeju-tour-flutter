@@ -81,26 +81,87 @@ enum LineRegion {
   }
 }
 
-/// Which buttons to show: Supabase /auth/v1/settings `external` switches,
-/// OR'ed with /api/config for the custom providers (SocialAuth.tsx).
-Map<SocialProvider, bool> providerAvailability(
-  Object? settings,
-  AppConfig? config,
-) {
-  final external = asMap(asMap(settings)['external']);
-  bool on(String id) => external[id] == true;
-  final lineProviders = config?.lineProviders;
-  return {
-    SocialProvider.google: on('google'),
-    SocialProvider.kakao: on('kakao'),
-    SocialProvider.naver: on('custom:naver') || config?.naverLogin == true,
-    for (final r in LineRegion.values)
-      r.provider:
-          on(r.provider.id) ||
-          (lineProviders?.contains(r.provider.id) ?? false) ||
-          (r.provider == SocialProvider.line &&
-              config?.lineLogin == true &&
-              lineProviders == null),
+/// What the two sources behind the buttons have answered so far, and the
+/// web's rules over them (SocialAuth.tsx `external` · `config` ·
+/// `settingsError`, `on()` and `waiting()`).
+///
+/// Supabase `/auth/v1/settings` (Google · 카카오, and custom providers it
+/// lists) and the server's `/api/config` (네이버 · LINE) are asked together
+/// and each answer is used as soon as it arrives.
+@immutable
+class SocialSwitches {
+  const SocialSwitches({
+    this.external,
+    this.settingsError = false,
+    this.configAnswered = false,
+    this.config,
+  });
+
+  /// The `external` object of the Supabase settings; null while there is no
+  /// answer (still asking, or the call failed — then [settingsError]).
+  final Map<String, Object?>? external;
+
+  /// The settings call failed (HTTP error, unreadable body, 10 s).
+  final bool settingsError;
+
+  /// `/api/config` has answered; [config] is then null when it could not be
+  /// read (the web's `undefined` → `null` / value).
+  final bool configAnswered;
+  final AppConfig? config;
+
+  /// The `external` of a settings body (anything odd counts as "all off").
+  static Map<String, Object?> externalOf(Object? settings) =>
+      asMap(asMap(settings)['external']);
+
+  SocialSwitches withSettings(Object? settings) => SocialSwitches(
+    external: externalOf(settings),
+    configAnswered: configAnswered,
+    config: config,
+  );
+
+  SocialSwitches withSettingsError() => SocialSwitches(
+    external: external,
+    settingsError: true,
+    configAnswered: configAnswered,
+    config: config,
+  );
+
+  SocialSwitches withConfig(AppConfig? answer) => SocialSwitches(
+    external: external,
+    settingsError: settingsError,
+    configAnswered: true,
+    config: answer,
+  );
+
+  /// on() — 누를 수 있는 수단. Google · 카카오 count as enabled until a
+  /// settings answer arrives (they are the always-on basics) and are off
+  /// when the answer says so or the call failed. 네이버 · LINE need a "yes":
+  /// listed in the Supabase settings, or enabled by `/api/config` alone.
+  bool on(SocialProvider p) {
+    final lineProviders = config?.lineProviders;
+    return external?[p.id] == true ||
+        (!p.isCustom && external == null && !settingsError) ||
+        (p == SocialProvider.naver && config?.naverLogin == true) ||
+        (p.isLine &&
+            ((lineProviders?.contains(p.id) ?? false) ||
+                (p == SocialProvider.line &&
+                    config?.lineLogin == true &&
+                    lineProviders == null)));
+  }
+
+  /// waiting() — 아직 답을 기다리는 네이버 · LINE: the place is shown but
+  /// cannot be pressed (once both answers say "off" the place goes away).
+  bool waiting(SocialProvider p) =>
+      !on(p) && (!configAnswered || (external == null && !settingsError));
+
+  /// '준비 중' — only Google · 카카오, and only once a settings answer says
+  /// they are off (not while waiting and not after a failed call).
+  bool notReady(SocialProvider p) =>
+      external != null && p != SocialProvider.naver && !on(p);
+
+  /// [on] for every provider (the input of [LineRegion.ordered]).
+  Map<SocialProvider, bool> get enabled => {
+    for (final p in SocialProvider.values) p: on(p),
   };
 }
 

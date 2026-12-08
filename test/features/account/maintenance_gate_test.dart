@@ -113,6 +113,7 @@ void main() {
     await tester.enterText(field('signup-nickname'), '한라봉');
     await tester.enterText(field('member-password'), 'secret-pass');
     await tester.enterText(field('member-confirm'), 'secret-pass');
+    await tapIn(tester, find.byKey(const ValueKey('signup-agree')));
     await tapIn(tester, find.byKey(const ValueKey('member-submit')));
     await settle(tester);
     expect(s.asked, 1);
@@ -148,6 +149,7 @@ void main() {
     await tester.enterText(field('signup-nickname'), '한라봉');
     await tester.enterText(field('member-password'), 'secret-pass');
     await tester.enterText(field('member-confirm'), 'other-pass');
+    await tapIn(tester, find.byKey(const ValueKey('signup-agree')));
     await tapIn(tester, find.byKey(const ValueKey('member-submit')));
     await settle(tester);
     expect(find.text('비밀번호가 일치하지 않습니다.'), findsOneWidget);
@@ -271,7 +273,7 @@ void main() {
     final service = ProviderScope.containerOf(
       tester.element(find.byType(AccountPage)),
     ).read(socialAuthProvider);
-    expect(service.providers?[SocialProvider.google], isTrue);
+    expect(service.providers[SocialProvider.google], isTrue);
 
     await tapIn(tester, find.byKey(const ValueKey('social-google')));
     await settle(tester);

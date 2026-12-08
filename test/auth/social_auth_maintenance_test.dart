@@ -96,8 +96,8 @@ void main() {
 
   test('a provider that is off or a busy service does not ask', () async {
     final s = service();
-    await s.start(SocialProvider.google);
-    expect(asked, 0, reason: 'providers not loaded yet');
+    await s.start(SocialProvider.naver);
+    expect(asked, 0, reason: 'naver is not on before any answer');
     await s.loadProviders();
     await s.start(SocialProvider.naver);
     expect(asked, 0, reason: 'naver is off');

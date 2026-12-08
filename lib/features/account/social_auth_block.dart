@@ -1,6 +1,7 @@
 /// 간편 로그인 · 로그인 수단 연결 (client/features/auth/SocialAuth.tsx) — the
 /// UI over [SocialAuthService] (lib/auth): provider buttons in the brand
-/// colours, the LINE region sheet, and the callback messages.
+/// colours, the LINE region sheet, the deemed-consent sentence for a first
+/// social sign-up (signed out only), and the callback messages.
 library;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import '../../ui/icons/brand_marks.dart';
 import '../../ui/modal.dart';
 import '../../ui/pressable.dart';
 import 'form_kit.dart';
+import 'privacy_consent.dart';
 
 /// Naver login BI green and the LINE button green.
 const naverGreen = Color(0xFF03A94D);
@@ -90,16 +92,19 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
     final k = context.tokens;
     final auth = ref.watch(authControllerProvider).state;
     final session = auth.session;
-    final providers = _service.providers;
+    // 로그인 수단이 켜져 있는지 — the buttons do not wait for the answers:
+    // Google · 카카오 can be pressed from the start, 네이버 · LINE once an
+    // answer says they are on (SocialAuth.tsx on() / waiting()).
+    final switches = _service.switches;
     final busy = _service.busy;
     final linked = <String>{
       for (final i in session?.user.identities ?? const []) i.provider,
     };
     final locale = context.appLocale.code;
-    final lineRegions = providers == null
-        ? const <LineRegion>[]
-        : LineRegion.ordered(providers, locale);
+    final lineRegions = LineRegion.ordered(switches.enabled, locale);
     final lineOn = lineRegions.isNotEmpty;
+    final lineWaiting =
+        !lineOn && LineRegion.values.any((r) => switches.waiting(r.provider));
     final lineConnected =
         session != null &&
         LineRegion.values.any((r) => linked.contains(r.provider.id));
@@ -117,7 +122,7 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
           ? '연결됨'
           : busy == p
           ? '연결 중…'
-          : providers != null && providers[p] != true
+          : switches.notReady(p)
           ? '준비 중'
           : '';
       final enabled =
@@ -125,7 +130,7 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
           busy == null &&
           !auth.loading &&
           !connected &&
-          providers?[p] == true;
+          switches.on(p);
       final (bg, fg, ring) = switch (p) {
         SocialProvider.kakao => (
           const Color(0xFFFEE500),
@@ -152,7 +157,9 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
     final visible = [
       SocialProvider.google,
       SocialProvider.kakao,
-      if (providers?[SocialProvider.naver] == true) SocialProvider.naver,
+      if (switches.on(SocialProvider.naver) ||
+          switches.waiting(SocialProvider.naver))
+        SocialProvider.naver,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -178,11 +185,15 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
         ),
         const SizedBox(height: 12),
         for (final p in visible) ...[button(p), const SizedBox(height: 8)],
-        if (lineOn) ...[
+        if (lineOn || lineWaiting) ...[
           _BrandButton(
             key: const ValueKey('social-line'),
             onPressed:
-                widget.disabled || busy != null || auth.loading || lineConnected
+                widget.disabled ||
+                    busy != null ||
+                    auth.loading ||
+                    lineConnected ||
+                    !lineOn
                 ? null
                 : () => _openLine(lineRegions),
             background: lineGreen,
@@ -205,6 +216,22 @@ class _SocialAuthBlockState extends ConsumerState<SocialAuthBlock> {
               onPressed: _service.loadProviders,
             ),
           ),
+        // 간편 로그인 첫 가입 = 동의한 것으로 본다 (signed out only; not when
+        // linking a provider to the member's account).
+        if (!signedIn) ...[
+          const SizedBox(height: 4),
+          Text(
+            context.t('간편 로그인으로 처음 가입하면 만 14세 이상이며 개인정보처리방침에 동의한 것으로 봅니다.'),
+            style: OreumType.caption.copyWith(color: k.fgMuted),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PrivacyPolicyLink(
+              key: const ValueKey('social-privacy-link'),
+              color: k.fgMuted,
+            ),
+          ),
+        ],
         if (_service.message.isNotEmpty)
           Semantics(
             liveRegion: true,

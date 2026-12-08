@@ -1,15 +1,18 @@
 /// 화면 하단 (App.tsx footer) — 오름잇 (OREUM IT) + tagline, 데이터 출처 ·
-/// 규제 확인 links and the REPLAY button (intro again). Drawn at the end of
-/// every page scroll through PageChrome.
+/// 규제 확인 links, the 개인정보처리방침 link (external browser) and the
+/// REPLAY button (intro again). Drawn at the end of every page scroll
+/// through PageChrome.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/privacy.dart';
 import '../i18n/i18n.dart';
 import '../theme/breakpoints.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
+import '../ui/common.dart' show openLink;
 import '../ui/icons/oreum_icons.dart';
 import '../ui/pressable.dart';
 import 'intents.dart';
@@ -38,8 +41,14 @@ class AppFooter extends ConsumerWidget {
         ),
       ],
     );
-    Widget link(String label, VoidCallback onTap) => Pressable(
+    Widget link(
+      String label,
+      VoidCallback onTap, {
+      FontWeight weight = FontWeight.w500,
+      bool button = true,
+    }) => Pressable(
       onTap: onTap,
+      button: button,
       borderRadius: BorderRadius.circular(8),
       builder: (_, s) => Container(
         constraints: const BoxConstraints(minHeight: 44),
@@ -52,12 +61,24 @@ class AppFooter extends ConsumerWidget {
         child: Text(
           context.t(label),
           style: OreumType.caption
-              .weight(FontWeight.w500)
+              .weight(weight)
               .copyWith(
                 color: s.hovered ? k.fg : k.fgMuted,
                 decoration: s.hovered ? TextDecoration.underline : null,
               ),
         ),
+      ),
+    );
+    // `<a href={PRIVACY_URL} target="_blank">` — font-semibold, opens the
+    // policy outside the app.
+    final privacy = Semantics(
+      link: true,
+      linkUrl: Uri.parse(privacyUrl),
+      child: link(
+        '개인정보처리방침',
+        () => openLink(context, privacyUrl),
+        weight: FontWeight.w600,
+        button: false,
       ),
     );
     final replay = Pressable(
@@ -99,6 +120,7 @@ class AppFooter extends ConsumerWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final m in footerViews) link(m.label, () => intents.go(m.view)),
+          privacy,
           replay,
         ],
       ),

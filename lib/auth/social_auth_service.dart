@@ -145,16 +145,25 @@ class SocialAuthService extends ChangeNotifier {
   StreamSubscription<Uri>? _linkSub;
   bool _disposed = false;
 
-  Map<SocialProvider, bool>? _providers;
-  bool _settingsError = false;
+  SocialSwitches _switches = const SocialSwitches();
+  int _load = 0;
   SocialProvider? _busy;
   String _error = '';
   String _message = '';
   SocialReturn? _lastReturn;
 
-  /// Null until loaded.
-  Map<SocialProvider, bool>? get providers => _providers;
-  bool get settingsError => _settingsError;
+  /// What the two sources have answered so far (the rules are there).
+  SocialSwitches get switches => _switches;
+
+  /// Which providers can be pressed right now ([on] for each).
+  Map<SocialProvider, bool> get providers => _switches.enabled;
+
+  /// SocialAuth.tsx on() — [provider] can be pressed.
+  bool on(SocialProvider provider) => _switches.on(provider);
+
+  /// SocialAuth.tsx waiting() — shown, but not pressable yet.
+  bool waiting(SocialProvider provider) => _switches.waiting(provider);
+  bool get settingsError => _switches.settingsError;
   SocialProvider? get busy => _busy;
 
   /// i18n keys for the last outcome.
@@ -172,29 +181,48 @@ class SocialAuthService extends ChangeNotifier {
     _notify();
   }
 
-  /// Loads provider switches: Supabase /auth/v1/settings (10 s) OR'ed with
-  /// /api/config for the custom ones. A failure sets [settingsError] (the UI
-  /// offers '로그인 옵션 다시 불러오기').
+  /// Asks both sources at the same time and takes each answer as it comes
+  /// (SocialAuth.tsx): Supabase /auth/v1/settings (10 s) for Google · 카카오
+  /// and /api/config for 네이버 · LINE. Until the settings answer Google ·
+  /// 카카오 stay pressable; a settings failure sets [settingsError] (the UI
+  /// offers '로그인 옵션 다시 불러오기', which calls this again). Completes when
+  /// both have answered.
   Future<void> loadProviders() async {
-    _settingsError = false;
+    final load = ++_load;
+    bool stale() => _disposed || load != _load;
+    _switches = const SocialSwitches();
     _notify();
-    try {
-      final res = await _client
-          .get(
-            Uri.parse('${ApiConfig.supabaseUrl}/auth/v1/settings'),
-            headers: {'apikey': ApiConfig.supabasePublishableKey},
-          )
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        throw StateError('HTTP ${res.statusCode}');
+    Future<void> settings() async {
+      try {
+        final res = await _client
+            .get(
+              Uri.parse('${ApiConfig.supabaseUrl}/auth/v1/settings'),
+              headers: {'apikey': ApiConfig.supabasePublishableKey},
+            )
+            .timeout(const Duration(seconds: 10));
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          throw StateError('HTTP ${res.statusCode}');
+        }
+        final body = jsonDecode(utf8.decode(res.bodyBytes));
+        if (stale()) return;
+        _switches = _switches.withSettings(body);
+      } catch (_) {
+        if (stale()) return;
+        _switches = _switches.withSettingsError();
       }
-      final settings = jsonDecode(utf8.decode(res.bodyBytes));
-      final cfg = await _config?.getOrNull();
-      _providers = providerAvailability(settings, cfg);
-    } catch (_) {
-      _settingsError = true;
+      _notify();
     }
-    _notify();
+
+    // 서버 설정은 Supabase 답을 기다리지 않고 같이 묻는다 — 네이버 · LINE 은 이
+    // 답만으로 켠다. Null = could not be read.
+    Future<void> config() async {
+      final answer = await _config?.getOrNull();
+      if (stale()) return;
+      _switches = _switches.withConfig(answer);
+      _notify();
+    }
+
+    await Future.wait([settings(), config()]);
   }
 
   /// The pending attempt (null when none or expired).
@@ -218,7 +246,7 @@ class SocialAuthService extends ChangeNotifier {
   /// Starts sign-in (signed out) or linking (signed in) with [provider] and
   /// opens the provider page. Ignored while busy or when the provider is off.
   Future<void> start(SocialProvider provider, {bool disabled = false}) async {
-    if (disabled || _busy != null || _providers?[provider] != true) return;
+    if (disabled || _busy != null || !on(provider)) return;
     final backend = _backend;
     _busy = provider;
     _error = '';

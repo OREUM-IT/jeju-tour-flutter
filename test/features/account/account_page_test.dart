@@ -100,6 +100,7 @@ void main() {
     await tester.enterText(field('signup-nickname'), '  한라봉  ');
     await tester.enterText(field('member-password'), 'secret-pass');
     await tester.enterText(field('member-confirm'), 'secret-pass');
+    await tapIn(tester, find.byKey(const ValueKey('signup-agree')));
     await tapIn(tester, find.byKey(const ValueKey('member-submit')));
     await settle(tester);
     final signup = b.requests.where((r) => r.url.path.endsWith('/signup'));

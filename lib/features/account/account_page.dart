@@ -1,9 +1,10 @@
 /// 로그인 · 회원가입 · 내 계정 (client/features/auth/AccountPage.tsx).
 ///
-/// Signed out: login / 2-step sign-up (account info → e-mail code) / e-mail
-/// verification / password reset, and the password-recovery form after a
-/// reset link. Signed in: e-mail, 내 여행 sync status, social linking, the
-/// member profile, AI history, 내 여행 보기 and 로그아웃.
+/// Signed out: login / 2-step sign-up (account info with the required
+/// 만 14세 · 개인정보처리방침 consent → e-mail code) / e-mail verification /
+/// password reset, and the password-recovery form after a reset link.
+/// Signed in: e-mail, 내 여행 sync status, social linking, the member
+/// profile, AI history, 내 여행 보기 and 로그아웃.
 library;
 
 import 'dart:async';
@@ -34,6 +35,7 @@ import '../questionnaire/entry.dart' show AgentHistoryEntry;
 import '../../app/saved_plans.dart';
 import 'form_kit.dart';
 import 'member_profile_form.dart';
+import 'privacy_consent.dart';
 import 'profile_fields.dart';
 import 'social_auth_block.dart';
 
@@ -113,6 +115,16 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   String _message = '';
   String _error = '';
   ProfileFields _profile = ProfileFields.empty;
+
+  /// 만 14세 이상 · 개인정보처리방침 동의 — required in e-mail sign-up step 1
+  /// (legal/privacy.html 9항). As on the web it is the screen's state: it
+  /// stays as set while the screen is open (mode changes, the code step,
+  /// signing out) and starts unticked when the screen is opened again.
+  bool _agreed = false;
+
+  /// A sign-up was refused because the box is not ticked.
+  bool _agreeMissing = false;
+  final _agreeFocus = FocusNode();
   String? _sessionUser;
 
   bool get _verifying =>
@@ -136,6 +148,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     _confirm.dispose();
     _token.dispose();
     _emailFocus.dispose();
+    _agreeFocus.dispose();
     super.dispose();
   }
 
@@ -182,6 +195,26 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       return;
     }
     if (_verifying && !recovery && _token.text.trim().length < 6) return;
+    // The consent box is `required`: the browser does not submit, shows no
+    // message of the page's own and moves the focus to the box.
+    if (!recovery &&
+        _mode == AccountMode.signup &&
+        !_signupPending &&
+        !_agreed) {
+      setState(() => _agreeMissing = true);
+      _agreeFocus.requestFocus();
+      final box = _agreeFocus.context;
+      if (box != null) {
+        unawaited(
+          Scrollable.ensureVisible(
+            box,
+            alignment: .5,
+            duration: const Duration(milliseconds: 200),
+          ),
+        );
+      }
+      return;
+    }
     if (newPassword && _password.text != _confirm.text) {
       setState(() => _error = '비밀번호가 일치하지 않습니다.');
       return;
@@ -299,6 +332,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     _token.clear();
     _error = '';
     _message = '';
+    _agreeMissing = false;
     _clearPasswords();
   });
 
@@ -660,6 +694,17 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         ),
         Text(context.t('비밀번호는 8자 이상 입력해 주세요.'), style: muted),
       ],
+      if (!recovery && _mode == AccountMode.signup && !_signupPending)
+        PrivacyConsentCheck(
+          value: _agreed,
+          enabled: !_busy,
+          invalid: _agreeMissing,
+          focusNode: _agreeFocus,
+          onChanged: (v) => setState(() {
+            _agreed = v;
+            if (v) _agreeMissing = false;
+          }),
+        ),
       OreumButton(
         key: const ValueKey('member-submit'),
         block: true,
