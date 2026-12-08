@@ -1,6 +1,7 @@
 /// 취향 상담 — pure rules (src/shared/taste-chat.ts · client/features/taste).
 library;
 
+import '../../../models/ai_limit.dart';
 import '../../../models/json.dart';
 
 /// 취향 상담 테마 — 맛집 · 카페 · 관광명소 · 숙소.
@@ -72,6 +73,7 @@ class TasteChatReply {
     this.cards = const [],
     this.engine = 'none',
     this.fallback,
+    this.limit,
   });
   final String reply;
   final List<TasteChatCard> cards;
@@ -82,6 +84,9 @@ class TasteChatReply {
   /// unavailable · limit · error.
   final String? fallback;
 
+  /// fallback 이 limit 일 때 어느 한도인지 (없으면 service).
+  final AiLimitKind? limit;
+
   factory TasteChatReply.fromJson(Object? json) {
     final m = asMap(json);
     return TasteChatReply(
@@ -89,6 +94,7 @@ class TasteChatReply {
       cards: [for (final c in asList(m['cards'])) ?TasteChatCard.tryParse(c)],
       engine: asString(m['engine'], 'none'),
       fallback: asText(m['fallback']),
+      limit: aiLimitKindOf(m['limit']),
     );
   }
 }
@@ -248,6 +254,30 @@ const tasteFallback = <String, String>{
   'limit': '오늘 AI 상담 한도에 닿았어요. 자료에서 찾은 곳만 보여 드려요.',
   'error': 'AI 상담사가 잠시 답하지 못했어요. 자료에서 찾은 곳만 보여 드려요.',
 };
+
+/// The grey notice under an assistant turn (TasteChat.tsx `notice`); '' when
+/// there is none. 한 사람의 1분 · 하루 한도에 걸렸으면 찾은 곳이 없어도 그
+/// 안내(언제 다시 되는지)를 보여 준다. [empty] is the theme's "nothing found"
+/// sentence (TASTE_UI[theme].empty).
+String tasteTurnNotice(
+  TasteTurn m, {
+  required String empty,
+  required String Function(String) t,
+}) {
+  final r = m.reply;
+  final hasCards = r != null && r.cards.isNotEmpty;
+  final limit = aiPersonalLimitNotice(r?.fallback, r?.limit);
+  if (limit != null) {
+    return '${t(limit)}${hasCards ? ' ${t('자료에서 찾은 곳만 보여 드려요.')}' : ''}';
+  }
+  final fb = r?.fallback;
+  if (fb != null) {
+    return hasCards
+        ? t(tasteFallback[fb] ?? tasteFallback['error']!)
+        : t(empty);
+  }
+  return m.text.isEmpty ? t('알맞은 답을 찾지 못했어요. 조금 다르게 말해 주세요.') : '';
+}
 
 // ── 화면 설정 (client/features/taste/themes.ts) ─────────────────────────
 

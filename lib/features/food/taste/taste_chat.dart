@@ -733,14 +733,7 @@ class _TasteChatPanelState extends ConsumerState<TasteChatPanel> {
       );
     }
     final cards = m.reply?.cards ?? const <TasteChatCard>[];
-    final fb = m.reply?.fallback;
-    final notice = fb != null
-        ? (cards.isNotEmpty
-              ? t(tasteFallback[fb] ?? tasteFallback['error']!)
-              : t(ui.empty))
-        : m.text.isEmpty
-        ? t('알맞은 답을 찾지 못했어요. 조금 다르게 말해 주세요.')
-        : '';
+    final notice = tasteTurnNotice(m, empty: ui.empty, t: t);
     const bubble = BorderRadius.only(
       topLeft: Radius.circular(16),
       topRight: Radius.circular(16),

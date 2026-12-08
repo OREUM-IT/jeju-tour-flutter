@@ -262,12 +262,7 @@ class _AssistantPanelState extends ConsumerState<AssistantPanel> {
       _set([
         ...next,
         AssistantTurn.assistant(
-          r.fallback != null
-              ? t(
-                  assistantFallbackText[r.fallback] ??
-                      assistantFallbackText['error']!,
-                )
-              : r.reply,
+          r.fallback != null ? assistantFallbackMessage(r, t) : r.reply,
           reply: r,
         ),
       ]);

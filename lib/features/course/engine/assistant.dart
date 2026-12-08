@@ -2,6 +2,7 @@
 /// models and how an accepted suggestion changes the course.
 library;
 
+import '../../../models/ai_limit.dart';
 import '../../../models/course_draft.dart';
 import '../../../models/json.dart';
 
@@ -43,6 +44,7 @@ class AssistantReply {
     this.engine = 'none',
     this.level,
     this.fallback,
+    this.limit,
   });
   final String reply;
   final AssistantAction action;
@@ -56,6 +58,9 @@ class AssistantReply {
 
   /// 'unavailable' | 'limit' | 'error'.
   final String? fallback;
+
+  /// fallback 이 limit 일 때 어느 한도인지 (없으면 service).
+  final AiLimitKind? limit;
 
   factory AssistantReply.fromJson(Object? json) {
     final m = asMap(json);
@@ -73,6 +78,7 @@ class AssistantReply {
       engine: asString(m['engine'], 'none'),
       level: asStringOrNull(m['level']),
       fallback: asStringOrNull(m['fallback']),
+      limit: aiLimitKindOf(m['limit']),
     );
   }
 }
@@ -95,6 +101,16 @@ const assistantFallbackText = {
   'limit': '오늘 AI 비서 사용 한도에 닿았어요. 관련 있어 보이는 장소만 보여 드려요.',
   'error': 'AI 비서가 잠시 답하지 못했어요. 관련 있어 보이는 장소만 보여 드려요.',
 };
+
+/// fallbackText — 한 사람의 1분 · 하루 한도에 걸렸으면 그 안내(언제 다시
+/// 되는지)를, 아니면 까닭별 안내를. Only for a reply with a fallback.
+String assistantFallbackMessage(AssistantReply r, String Function(String) t) {
+  final notice = aiPersonalLimitNotice(r.fallback, r.limit);
+  if (notice != null) return '${t(notice)} ${t('관련 있어 보이는 장소만 보여 드려요.')}';
+  return t(
+    assistantFallbackText[r.fallback] ?? assistantFallbackText['error']!,
+  );
+}
 
 /// EXAMPLE_GROUPS.
 const assistantExamples = [

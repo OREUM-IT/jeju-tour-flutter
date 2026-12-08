@@ -200,6 +200,7 @@ Future<void> pumpCourse(
   Map<String, Object> prefs = const {},
   List<http.Request>? log,
   MemberSession? session,
+  CourseRespond? respond,
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -213,7 +214,9 @@ Future<void> pumpCourse(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
         apiClientProvider.overrideWithValue(
-          ApiClient(client: courseHttp(log: log)),
+          ApiClient(
+            client: courseHttp(log: log, respond: respond),
+          ),
         ),
         ...overrides,
       ],
